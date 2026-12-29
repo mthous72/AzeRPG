@@ -693,6 +693,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
               : null),
       check: check,
       deathSaves: deathSaves,
+      action: playerInput,
     );
     for (final line in fight?.gear ?? const <String>[]) {
       yield TurnEvent.stateOutcome(line);

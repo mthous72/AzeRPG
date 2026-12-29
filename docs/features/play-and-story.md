@@ -418,7 +418,15 @@ In a relationship campaign the player can follow the relationship while playing
   never reached before) has the `event_type` `relationship_milestone`, shown as "A milestone in
   the relationship". A turn that finishes a beat of the arc stays `beat_finished`.
 
-Only the primary NPC is followed; the campaign's other NPCs are not. An adventure is as before.
+A player's relationship campaign can follow up to two more of its NPCs (#1158), chosen on the
+campaign's NPCs page with **Follow**. Each has their own feeling about the player character, kept
+as a relationship fact with its history: the same step limit, recent reasons, status line and
+journal milestones as the primary NPC's. The model is also asked to keep what the followed NPCs
+and the primary NPC feel about each other, for director mode only unless shown openly; those
+feelings have the step limit and no status line. A child is never followed. A campaign that
+follows none plays as before. Game master stories follow their pair only.
+
+An adventure is as before.
 
 ### When the arc is finished
 

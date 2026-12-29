@@ -77,7 +77,11 @@ class CampaignCharacters {
     this.narrative = false,
     this.rules,
     this.experience = false,
+    this.encumbrance = false,
   });
+
+  /// The campaign's engine rule for encumbrance (#1135).
+  final bool encumbrance;
 
   /// Player character, primary NPC, then the other NPCs in campaign order.
   final List<PlayCharacter> characters;
@@ -213,6 +217,7 @@ class CampaignCharactersService {
       narrative: campaignPlayStyle(campaign) == PlayStyle.narrative,
       rules: rules,
       experience: campaignEngineRules(campaign).usesExperience,
+      encumbrance: campaignEngineRules(campaign).encumbrance,
     );
   }
 

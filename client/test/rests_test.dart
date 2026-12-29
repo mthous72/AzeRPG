@@ -162,19 +162,13 @@ void main() {
       },
     );
 
-    test('a feature gives back what was spent, and no more', () {
+    test('the story alone gives no slot back (#1327)', () {
       final result = apply([
         change(resourceRestoredChange, resource: 'spell_slots_1', amount: 5),
-        change(resourceRestoredChange, resource: 'spell_slots_2'),
       ], player: caster(spent: {'spell_slots_1': 2}));
 
-      expect(ari(result).resourcesSpent, isEmpty);
-      expect(ari(result).json.containsKey('resources_spent'), isFalse);
-      expect(
-        result.outcomes.single.summary,
-        'Ari regains 2 level 1 spell slots (4 of 4).',
-      );
-      expect(result.rejected, isEmpty);
+      expect(ari(result).resourcesSpent, {'spell_slots_1': 2});
+      expect(result.rejected, hasLength(1));
     });
   });
 

@@ -4,11 +4,12 @@ import '../services/picked_file.dart';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show maxCampaignNpcs;
+import '../engine/engine.dart' show maxCampaignNpcs, maxFollowedNpcs;
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/user_messages.dart';
+import '../services/starter_characters/starter_character_ids.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'campaign_character_editing.dart';
@@ -121,7 +122,14 @@ class _CampaignCastPageState extends State<CampaignCastPage>
         },
         rebuildOn: favorites,
         sectionOf: (candidate) =>
-            favoriteSection(candidate, view.candidates, isFavorite, 'All NPCs'),
+            isStarterCharacterId(candidate.id) && !isFavorite(candidate)
+            ? starterCharactersHeading
+            : favoriteSection(
+                candidate,
+                view.candidates,
+                isFavorite,
+                'All NPCs',
+              ),
         leadingRow: (context) => ListTile(
           key: const Key('cast-new'),
           title: const Text('Create a new NPC'),
@@ -334,6 +342,32 @@ class _CampaignCastPageState extends State<CampaignCastPage>
               ],
             ),
           ),
+        if (view.canFollow && view.members.isNotEmpty) ...[
+          const SizedBox(height: StorybookSpacing.medium),
+          Text(
+            'Follow how up to $maxFollowedNpcs of them feel about you, as '
+            'the main NPC is followed.',
+            style: theme.textTheme.bodySmall,
+          ),
+          for (final member in view.members)
+            SwitchListTile(
+              key: Key('cast-follow-${member.id}'),
+              contentPadding: EdgeInsets.zero,
+              title: Text('Follow ${member.name}'),
+              value: view.followed.contains(member.id),
+              onChanged:
+                  view.followed.contains(member.id) ||
+                      view.followed.length < maxFollowedNpcs
+                  ? (on) => _change(
+                      () => widget.cast.follow(
+                        widget.campaignId,
+                        member.id,
+                        following: on,
+                      ),
+                    )
+                  : null,
+            ),
+        ],
         const SizedBox(height: StorybookSpacing.medium),
         Align(
           alignment: Alignment.centerLeft,

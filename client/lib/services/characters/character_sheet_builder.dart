@@ -10,6 +10,7 @@ import '../../engine/engine.dart'
         cutText,
         MechanicalState,
         PyRandom,
+        SheetFeat,
         SheetItem,
         SheetStats,
         SrdClass,
@@ -18,10 +19,16 @@ import '../../engine/engine.dart'
         SrdSpell,
         abilityKeys,
         characterSheetRuleset,
+        checkSeed,
         checkSheet,
         deriveSheet,
+        featBar,
         finalScores,
+        pickableFeats,
+        skilledSkillCount,
+        unspentChoices,
         formatTimestamp,
+        hitRollKey,
         improvementPoints,
         keenSensesSkills,
         keepHighestThree,
@@ -341,9 +348,79 @@ class CharacterSheetBuilder extends ChangeNotifier {
     }
   }
 
-  /// Ability Score Improvement points not yet spent.
+  /// Ability Score Improvement points not yet spent; each feat uses two.
   int get improvementPointsLeft =>
-      _improvementAllowance - improvements.values.fold(0, (a, b) => a + b);
+      _improvementAllowance -
+      2 * sheet.feats.length -
+      improvements.values.fold(0, (a, b) => a + b);
+
+  /// The feats taken in place of an Ability Score Improvement (#1136).
+  List<SheetFeat> get feats => sheet.feats;
+
+  /// The feats that may be taken now.
+  List<String> get featChoices => improvementPointsLeft < 2
+      ? const []
+      : [
+          for (final key in pickableFeats)
+            if (featBar(sheet, key, rules) == null) key,
+        ];
+
+  /// Takes the feat [key] in place of two points. Returns false, changing
+  /// nothing, when it may not be taken.
+  bool addFeat(String key) {
+    if (!featChoices.contains(key)) return false;
+    _setFeats([
+      ..._featJson,
+      {'feat': key},
+    ]);
+    return true;
+  }
+
+  void removeFeat(int index) => _setFeats([..._featJson]..removeAt(index));
+
+  /// Picks the ability the feat at [index] raises.
+  void setFeatAbility(int index, String ability) {
+    final list = [..._featJson];
+    list[index] = {...list[index], 'ability': ability};
+    _setFeats(list);
+  }
+
+  /// Gives or takes back a skill of the Skilled feat at [index].
+  void toggleFeatSkill(int index, String key) {
+    final list = [..._featJson];
+    final skills = [...feats[index].skills];
+    if (!skills.remove(key)) {
+      if (skills.length >= skilledSkillCount || sheet.allSkills.contains(key)) {
+        return;
+      }
+      skills.add(key);
+    }
+    list[index] = {...list[index], 'skills': skills};
+    _setFeats(list);
+  }
+
+  List<Map<String, dynamic>> get _featJson => [
+    for (final one in (_json['feats'] as List?) ?? const [])
+      Map<String, dynamic>.of(one as Map<String, dynamic>),
+  ];
+
+  void _setFeats(List<Map<String, dynamic>> list) {
+    if (list.isEmpty) {
+      _json.remove('feats');
+    } else {
+      _json['feats'] = list;
+    }
+    notifyListeners();
+  }
+
+  /// What is still to choose (#1136). It stops a level-up, not a sheet.
+  List<String> get unspent {
+    try {
+      return unspentChoices(CharacterSheet.validate(_json), rules);
+    } on Object {
+      return const [];
+    }
+  }
 
   /// The Ability Score Improvement points all the classes give.
   int get _improvementAllowance => [
@@ -529,9 +606,61 @@ class CharacterSheetBuilder extends ChangeNotifier {
   }
 
   void _afterLevelsChanged() {
+    _trimHitRolls();
     _trimSpells();
     _trimImprovements();
     _trimSkills();
+  }
+
+  // --- Hit points at a level-up (#1136) ------------------------------------
+
+  /// The class level the level-up gives, or null outside a level-up.
+  ({SrdClass cls, int level})? get levelUpLevel {
+    final target = _levelUpTarget;
+    if (target == null) return null;
+    final cls = rules.classNamed(target);
+    final entry = classEntries.where((e) => e.classKey == target).firstOrNull;
+    return cls == null || entry == null ? null : (cls: cls, level: entry.level);
+  }
+
+  /// The die rolled for the level-up's level, or null with the average.
+  int? get levelUpRoll => switch (levelUpLevel) {
+    final now? => sheet.hitRolls[hitRollKey(now.cls.key, now.level)],
+    null => null,
+  };
+
+  /// Rolls the hit die for the level-up's level, once: the same character
+  /// gets the same roll however often the builder is opened, and it stays.
+  void rollHitDie() {
+    final now = levelUpLevel;
+    if (now == null || levelUpRoll != null) return;
+    final seed = checkSeed(
+      'hp:${jsonEncode(baseScores)}:${sheet.species}:${sheet.background}:'
+      '${now.cls.key}:${now.level}',
+    );
+    _json['hit_rolls'] = {
+      ...sheet.hitRolls,
+      hitRollKey(now.cls.key, now.level): PyRandom(seed)
+          .randint(1, now.cls.hitDie),
+    };
+    notifyListeners();
+  }
+
+  /// Drops the rolls of levels the sheet no longer has.
+  void _trimHitRolls() {
+    final held = {
+      for (final e in classEntries)
+        for (var n = 1; n <= e.level; n++) hitRollKey(e.classKey, n),
+    };
+    final kept = {
+      for (final MapEntry(:key, :value) in sheet.hitRolls.entries)
+        if (held.contains(key)) key: value,
+    };
+    if (kept.isEmpty) {
+      _json.remove('hit_rolls');
+    } else {
+      _json['hit_rolls'] = kept;
+    }
   }
 
   // --- Taking and dropping classes (#873) ------------------------------------
@@ -797,7 +926,7 @@ class CharacterSheetBuilder extends ChangeNotifier {
 
     // Improvements go to the best ability up to 20, then the next.
     _json['improvements'] = <String, dynamic>{};
-    var points = _improvementAllowance;
+    var points = _improvementAllowance - 2 * sheet.feats.length;
     if (points > 0) {
       final scores = finalScores(sheet);
       final spent = <String, int>{};
@@ -873,17 +1002,44 @@ class CharacterSheetBuilder extends ChangeNotifier {
     return applied;
   }
 
+  /// Makes only the choices a level left open (#1136): unspent score points
+  /// go to the class's best abilities with room, and new spells are added.
+  /// What was already chosen stays.
+  void fillNewChoices() {
+    var points = improvementPointsLeft;
+    if (points > 0) {
+      final scores = finalScores(sheet);
+      final spent = {...improvements};
+      for (final ability in _orderFor(_class)) {
+        final room = (20 - (scores[ability] ?? 20)).clamp(0, points);
+        if (room > 0) spent[ability] = (spent[ability] ?? 0) + room;
+        points -= room;
+      }
+      _json['improvements'] = spent;
+    }
+    if (casters.isNotEmpty) _fillSpells();
+    notifyListeners();
+  }
+
   /// Replaces the spells with the favoured ones the classes allow, the
   /// highest spell levels first after the cantrips.
   void _chooseSpells() {
     _json['spells'] = <dynamic>[];
+    _fillSpells();
+  }
+
+  /// Adds favoured spells until the classes' numbers are met.
+  void _fillSpells() {
     int rank(SrdSpell s) {
       final i = _favouredSpells.indexOf(s.key);
       return i < 0 ? _favouredSpells.length : i;
     }
 
-    List<SrdSpell> ranked(int level) =>
-        availableSpells(level)..sort((a, b) => rank(a).compareTo(rank(b)));
+    // Without those held, which toggling would take off.
+    List<SrdSpell> ranked(int level) => [
+      for (final spell in availableSpells(level))
+        if (!hasSpell(spell.key)) spell,
+    ]..sort((a, b) => rank(a).compareTo(rank(b)));
 
     for (final spell in ranked(0)) {
       if (cantripsLeft <= 0) break;

@@ -14,6 +14,7 @@ library;
 
 import 'ability_generation.dart';
 import 'engine_rules.dart';
+import 'feats.dart';
 import 'history_cap.dart';
 import 'models.dart';
 import 'schema.dart';
@@ -177,6 +178,33 @@ String? _subclassProblem(int level, String? subclass) {
 /// The most levels a character has in all classes together.
 const maxSheetLevel = 20;
 
+/// One feat taken: its key, and what was picked for it (#1136).
+class SheetFeat extends EngineModel {
+  const SheetFeat.raw(super.json);
+
+  static final schema = Schema(
+    'SheetFeat',
+    [
+      Field('feat', _key),
+      _nullable('ability', _key),
+      _nullable('skills', const ListType(_key)),
+    ],
+    omittedWhenNull: const {'ability', 'skills'},
+  );
+
+  String get feat => json['feat'] as String;
+
+  /// The ability the feat raises by 1, if it raises one.
+  String? get ability => json['ability'] as String?;
+
+  /// The skills it gives, if it gives any.
+  List<String> get skills =>
+      ((json['skills'] as List?) ?? const []).cast<String>();
+}
+
+/// Where [CharacterSheet.hitRolls] keeps the roll for [level] of [classKey].
+String hitRollKey(String classKey, int level) => '$classKey:$level';
+
 class CharacterSheet extends EngineModel {
   const CharacterSheet.raw(super.json);
   factory CharacterSheet.validate(
@@ -210,6 +238,12 @@ class CharacterSheet extends EngineModel {
       // species, so such a sheet is stored as before.
       _nullable('species_bonuses', const MapType(IntType(ge: 0, le: 2))),
       _map('improvements', const IntType(ge: 0, le: 20)),
+      // Feats taken in place of an Ability Score Improvement (#1136). Absent
+      // with none, so such a sheet is stored as before.
+      _nullable('feats', ListType(ModelType(() => SheetFeat.schema))),
+      // Hit die rolls taken in place of the average, by `class:level`
+      // (#1136). Absent with none.
+      _nullable('hit_rolls', const MapType(IntType(ge: 1, le: 12))),
       _list('skill_proficiencies', _key),
       _list('saving_throw_proficiencies', _key),
       _nullable('class_equipment', const StrType(max: 5)),
@@ -227,6 +261,8 @@ class CharacterSheet extends EngineModel {
       'classes',
       'last_levelled_class',
       'species_bonuses',
+      'feats',
+      'hit_rolls',
     },
     after: (value) {
       final classes = value['classes'] as List?;
@@ -385,6 +421,22 @@ class CharacterSheet extends EngineModel {
       (json['improvements'] as Map).cast<String, int>();
   List<String> get skillProficiencies =>
       (json['skill_proficiencies'] as List).cast<String>();
+
+  /// The feats taken in place of an Ability Score Improvement (#1136).
+  List<SheetFeat> get feats => [
+    for (final one in (json['feats'] as List?) ?? const [])
+      SheetFeat.raw(one as Map<String, dynamic>),
+  ];
+
+  /// The hit die rolled for a level, by [hitRollKey]; a level without one
+  /// takes the average (#1136).
+  Map<String, int> get hitRolls =>
+      ((json['hit_rolls'] as Map?) ?? const {}).cast<String, int>();
+
+  /// Every skill the sheet is proficient in: those chosen, and those a
+  /// Skilled feat gives.
+  List<String> get allSkills =>
+      {...skillProficiencies, for (final one in feats) ...one.skills}.toList();
   List<String> get savingThrowProficiencies =>
       (json['saving_throw_proficiencies'] as List).cast<String>();
   String? get classEquipment => json['class_equipment'] as String?;
@@ -658,6 +710,18 @@ List<String> checkSheet(
             : 'Spend at most $allowed Ability Score Improvement points '
                   '($spent spent).',
       );
+    }
+  }
+
+  problems.addAll(featProblems(sheet, rules));
+  for (final c in taken) {
+    for (var n = 1; n <= c.level; n++) {
+      final roll = sheet.hitRolls[hitRollKey(c.cls.key, n)];
+      if (roll != null && roll > c.cls.hitDie) {
+        problems.add(
+          'A ${c.cls.name} rolls a d${c.cls.hitDie} for hit points.',
+        );
+      }
     }
   }
 

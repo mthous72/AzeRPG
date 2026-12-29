@@ -4,10 +4,11 @@ import 'dart:typed_data';
 import '../campaigns/campaign_cards.dart';
 import '../campaigns/campaign_row_repository.dart';
 import '../card_import/local_card_parser.dart';
-import '../engine_campaign.dart' show additionalNpcIds;
+import '../engine_campaign.dart' show additionalNpcIds, campaignTypeOf;
 import '../json_coerce.dart';
 import '../local_database_api.dart';
 import '../settings/favorite_characters_store.dart';
+import '../starter_characters/starter_character_ids.dart';
 import 'card_characters.dart';
 import 'character_card.dart';
 import 'character_copies.dart';
@@ -15,7 +16,15 @@ import 'hidden_characters.dart';
 
 /// A saved character and the campaigns that use it.
 class LibraryCharacter {
-  const LibraryCharacter(this.character, this.usedBy, {this.sourceName});
+  const LibraryCharacter(
+    this.character,
+    this.usedBy, {
+    this.sourceName,
+    this.usedInKinds = const {},
+  });
+
+  /// The types of the campaigns that reference the character (#1367).
+  final Set<String> usedInKinds;
 
   final SavedCharacter character;
 
@@ -55,11 +64,22 @@ class CharacterLibraryService {
   final FavoriteCharactersStore? favorites;
 
   /// Every saved character the player has not deleted, by lower-case name
-  /// then ID.
+  /// then ID, with the starter characters after the player's own.
   Future<List<LibraryCharacter>> list() async {
     final used = await _hidden.usedBy();
     final hidden = await _hidden.ids();
     final rows = await _database.list('characters');
+    final kinds = <String, Set<String>>{};
+    for (final campaign in await _database.list('campaigns')) {
+      final kind = campaignTypeOf(campaign);
+      for (final id in [
+        campaign['user_character_id'],
+        campaign['primary_npc_id'],
+        ...additionalNpcIds(campaign),
+      ]) {
+        if (id is String && id.isNotEmpty) (kinds[id] ??= {}).add(kind);
+      }
+    }
     final names = {
       for (final row in rows)
         if (row['id'] case final String id when id.isNotEmpty)
@@ -75,8 +95,11 @@ class CharacterLibraryService {
                 (used[id] ?? const <String>{}).toList()
                   ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
                 sourceName: sourceName(SourceCardLink.of(row), names),
+                usedInKinds: kinds[id] ?? const {},
               ),
         ]..sort((a, b) {
+          final byKind = compareStartersLast(a.id, b.id);
+          if (byKind != 0) return byKind;
           final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
           return byName != 0 ? byName : a.id.compareTo(b.id);
         });

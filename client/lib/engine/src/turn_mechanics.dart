@@ -36,11 +36,13 @@ import 'fight_round.dart'
         rollHealing;
 import 'held_bonuses.dart';
 import 'inventory.dart';
+import 'magic_items.dart';
 import 'mechanics.dart';
 import 'models.dart';
 import 'money_text.dart';
 import 'proposal_applier.dart';
 import 'py_text.dart';
+import 'restores.dart';
 import 'rests.dart';
 import 'schema.dart';
 import 'srd_rules.dart';
@@ -159,6 +161,7 @@ class MechanicalCharacter {
     final shown = [
       for (final MapEntry(:key, :value) in state.resources.entries)
         if (!key.startsWith(hitDiceResourcePrefix) &&
+            !restoreCounterResources.contains(key) &&
             (!_hasSheet || !key.startsWith(spellSlotResourcePrefix)) &&
             (!_hasSheet || !key.startsWith(pactSlotResourcePrefix)))
           '${key.replaceAll('_', ' ')} ${remaining[key]} of $value',
@@ -580,7 +583,8 @@ List<Map<String, dynamic>> answeredHealing(
     amount:
         cost.amount ??
         rollHealing(
-          using,
+          // A staff's healing is the spell it casts.
+          cost.charge == null ? using : 'Cure Wounds',
           seed: checkSeed('$turnId:heal:$index'),
           by: by,
           rules: rules,
@@ -834,6 +838,7 @@ MechanicalResult applyMechanicalProposals(
   // What the player picked to use, already applied: the story's own word of
   // it is passed over (#1317).
   ItemUse? used,
+  List<ItemUse> alsoUsed = const [],
   // Whether foes are still standing, so that nobody can rest, and the time
   // in the story in minutes: without it long rests are not limited (#1125).
   bool inFight = false,
@@ -844,6 +849,8 @@ MechanicalResult applyMechanicalProposals(
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
+  // What each feature has given back this turn (#1327).
+  final restored = <String, int>{};
   final changed = <String>{};
   final outcomes = <MechanicalOutcome>[];
   final rejected = <RejectedMechanicalProposal>[];
@@ -1021,7 +1028,10 @@ MechanicalResult applyMechanicalProposals(
           return true;
         }
       }
-      if (used != null && repeatsUse(proposal.payload, used, current)) {
+      if ([
+        ?used,
+        ...alsoUsed,
+      ].any((one) => repeatsUse(proposal.payload, one, current))) {
         return false;
       }
       if (paidByHealing(proposal)) return false;
@@ -1049,13 +1059,19 @@ MechanicalResult applyMechanicalProposals(
         if (!dose.cost.isFree) {
           pay = () {
             final caster = current[from]!;
-            current[from] = caster.withState(dose.cost.pay(caster.state));
+            current[from] = caster.withState(
+              dose.cost.pay(caster.state, seed: turn.id),
+            );
             changed.add(from);
             if (dose.cost.slot != null) casts[once] = dose.cost.slotLevel;
             final state = current[from]!.state;
             outcomes.add(
               MechanicalOutcome(from, switch (dose.cost) {
                 HealingCost(:final potion?) => '${caster.name} uses $potion.',
+                HealingCost(:final charge?) =>
+                  '${caster.name} uses the ${charge.name} '
+                      '(${chargesLeft(state, charge)} of ${charge.charges} '
+                      'charges left).',
                 HealingCost(:final use?, :final points)
                     when use == layOnHandsResource =>
                   '${caster.name} uses $points of Lay on Hands '
@@ -1184,6 +1200,11 @@ MechanicalResult applyMechanicalProposals(
           return false;
         }
         final mine = item.target == MechanicalTarget.player;
+        // A charge is not the item used up (#1135).
+        if (item.change == itemUsedChange &&
+            magicItem(item.item!)?.charges != null) {
+          return false;
+        }
         if (item.change == itemUsedChange &&
             (harm?.shooters.contains(item.target) ?? false) &&
             ammunitionOf(item.item!) != null) {
@@ -1267,6 +1288,40 @@ MechanicalResult applyMechanicalProposals(
         if (inFight &&
             (rest.change == shortRestChange || rest.change == longRestChange)) {
           throw const RestRejection('nobody can rest during a fight');
+        }
+        // Nothing comes back without a feature that gives it (#1327).
+        if (rest.change == resourceRestoredChange &&
+            ruledResource(rest.resource!)) {
+          if (isDead(before.state)) {
+            throw const RestRejection('the character is dead');
+          }
+          final back = featureRestore(
+            before,
+            rest.resource!,
+            rest.amount,
+            sheet: aid?.sheets[rest.target]?.sheet,
+            action: turn.playerInput,
+            shortRest:
+                !inFight &&
+                turn.proposedUpdates.any(
+                  (one) => one.payload['change'] == shortRestChange,
+                ),
+            used: restored,
+          );
+          if (back == null) return false;
+          final left = back.state.remainingResources[rest.resource!];
+          final most = back.state.resources[rest.resource!];
+          current[rest.target] = before.withState(back.state);
+          changed.add(rest.target);
+          outcomes.add(
+            MechanicalOutcome(
+              rest.target,
+              '${before.name} regains '
+              '${resourceWords(rest.resource!, back.regained)} '
+              '($left of $most).',
+            ),
+          );
+          return true;
         }
         final result = _applyRest(
           before,
@@ -2314,6 +2369,7 @@ _RestChange _readRest(
         reason: 'long rest',
         env: env,
       );
+      after = rechargeItems(after, seed: '$seed');
       final restored = !_same(state, after);
       final from = exhaustionLevelOf(state);
       final to = exhaustionLevelOf(after);

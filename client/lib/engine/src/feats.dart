@@ -1,0 +1,170 @@
+/// Feats (#1136, SRD 5.2.1 `feats.md`): which a character has, which they
+/// may take, what they do in play and what is still to choose.
+///
+/// The backend has no counterpart (ADR-009), so this has no parity fixtures.
+library;
+
+import 'ability_generation.dart';
+import 'character_sheet.dart';
+import 'srd_rules.dart';
+
+const alertFeat = 'alert';
+const savageAttackerFeat = 'savage-attacker';
+const skilledFeat = 'skilled';
+const grapplerFeat = 'grappler';
+
+/// How many skills one Skilled feat gives.
+const skilledSkillCount = 3;
+
+/// The abilities the Grappler feat may raise by 1.
+const grapplerAbilities = ['strength', 'dexterity'];
+
+/// The feats that can be picked in place of an Ability Score Improvement.
+/// Those whose effects are not modelled are left out: Magic Initiate, the
+/// Epic Boons and the Fighting Styles.
+const pickableFeats = [
+  alertFeat,
+  savageAttackerFeat,
+  skilledFeat,
+  grapplerFeat,
+];
+
+/// The key of the feat [sheet]'s background gives, or null. A background's
+/// feat may name a choice, as in `Magic Initiate (Cleric)`.
+String? backgroundFeatKey(CharacterSheet sheet, SrdRules? rules) {
+  final name = rules?.backgroundNamed(sheet.background)?.feat;
+  if (name == null) return null;
+  return name
+      .replaceFirst(RegExp(r'\s*\(.*\)$'), '')
+      .toLowerCase()
+      .replaceAll(' ', '-');
+}
+
+/// Whether [sheet] has the feat [key], from its background or a choice.
+bool hasFeat(CharacterSheet? sheet, String key, SrdRules? rules) =>
+    sheet != null &&
+    (backgroundFeatKey(sheet, rules) == key ||
+        sheet.feats.any((one) => one.feat == key));
+
+/// The name of the feat [key], as the rules data has it.
+String featName(String key, SrdRules rules) {
+  for (final feat in rules.feats) {
+    if (feat.key == key) return feat.name;
+  }
+  return key;
+}
+
+/// Why [sheet] may not take the feat [key], or null when it may.
+String? featBar(CharacterSheet sheet, String key, SrdRules rules) {
+  if (!pickableFeats.contains(key)) return 'That feat cannot be picked.';
+  if (key != skilledFeat && hasFeat(sheet, key, rules)) {
+    return '${featName(key, rules)} can be taken once.';
+  }
+  if (key == grapplerFeat) {
+    final scores = finalScores(sheet);
+    if (sheet.level < 4 || grapplerAbilities.every((a) => scores[a]! < 13)) {
+      return 'Grappler needs level 4 and Strength or Dexterity 13.';
+    }
+  }
+  return null;
+}
+
+/// The Ability Score Improvement points [sheet]'s classes give: two for each
+/// time one is offered.
+int improvementAllowance(CharacterSheet sheet, SrdRules rules) => [
+  for (final one in sheet.classes)
+    if (rules.classNamed(one.classKey) case final cls?)
+      improvementPoints(cls, one.level),
+].fold(0, (a, b) => a + b);
+
+/// The points still to spend: each feat taken uses two.
+int unspentImprovementPoints(CharacterSheet sheet, SrdRules rules) =>
+    improvementAllowance(sheet, rules) -
+    2 * sheet.feats.length -
+    sheet.improvements.values.fold(0, (a, b) => a + b);
+
+/// What is wrong with the feats [sheet] has taken.
+List<String> featProblems(CharacterSheet sheet, SrdRules rules) {
+  final problems = <String>[];
+  final taken = sheet.feats;
+  if (taken.isEmpty) return problems;
+  final allowed = improvementAllowance(sheet, rules);
+  final spent =
+      2 * taken.length + sheet.improvements.values.fold(0, (a, b) => a + b);
+  if (spent > allowed) {
+    problems.add(
+      'Too many feats and Ability Score Improvement points: a feat takes '
+      'the place of two points.',
+    );
+  }
+  final background = backgroundFeatKey(sheet, rules);
+  final seen = <String>{?background};
+  for (final one in taken) {
+    final name = featName(one.feat, rules);
+    if (!pickableFeats.contains(one.feat)) {
+      problems.add('$name cannot be picked.');
+      continue;
+    }
+    if (!seen.add(one.feat) && one.feat != skilledFeat) {
+      problems.add('$name can be taken once.');
+    }
+    if (one.feat == grapplerFeat) {
+      final scores = finalScores(sheet);
+      if (sheet.level < 4 || grapplerAbilities.every((a) => scores[a]! < 13)) {
+        problems.add('Grappler needs level 4 and Strength or Dexterity 13.');
+      }
+    }
+    if (one.feat == skilledFeat &&
+        (one.skills.length > skilledSkillCount ||
+            one.skills.any((k) => rules.skill(k) == null))) {
+      problems.add('Skilled gives $skilledSkillCount skills.');
+    }
+  }
+  return problems;
+}
+
+/// What [sheet] has still to choose (#1136): score points or a feat, a
+/// feat's own picks, and spells. A sheet with these can still be used.
+List<String> unspentChoices(CharacterSheet sheet, SrdRules rules) {
+  final left = <String>[];
+  final points = unspentImprovementPoints(sheet, rules);
+  if (points > 0) {
+    left.add(
+      points >= 2
+          ? 'Choose an Ability Score Improvement or a feat '
+                '($points points unspent).'
+          : 'Spend $points Ability Score Improvement point.',
+    );
+  }
+  for (final one in sheet.feats) {
+    if (one.feat == grapplerFeat && one.ability == null) {
+      left.add('Grappler: choose Strength or Dexterity.');
+    }
+    if (one.feat == skilledFeat && one.skills.length < skilledSkillCount) {
+      left.add(
+        'Skilled: choose ${skilledSkillCount - one.skills.length} more '
+        'skill${one.skills.length == skilledSkillCount - 1 ? '' : 's'}.',
+      );
+    }
+  }
+  var cantrips = 0;
+  var prepared = 0;
+  for (final one in sheet.classes) {
+    final cls = rules.classNamed(one.classKey);
+    if (cls?.spellcasting == null) continue;
+    cantrips += cls!.level(one.level).cantrips;
+    prepared += cls.level(one.level).preparedSpells;
+  }
+  for (final chosen in sheet.spells) {
+    final spell = rules.spell(chosen.spell);
+    if (spell == null) continue;
+    spell.level == 0 ? cantrips-- : prepared--;
+  }
+  if (cantrips > 0) {
+    left.add('Choose $cantrips more cantrip${cantrips == 1 ? '' : 's'}.');
+  }
+  if (prepared > 0) {
+    left.add('Choose $prepared more spell${prepared == 1 ? '' : 's'}.');
+  }
+  return left;
+}

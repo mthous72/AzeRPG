@@ -118,6 +118,37 @@ NpcState? seedRelationshipStart(
   );
 }
 
+/// [stored], the state kept of the second NPC [npcId] of a game master pair
+/// or null when there is none, made to agree with [score], how the
+/// relationship fact says they feel about [otherName] (#1159). The fact is
+/// what the player sees and may edit: a story with no state yet starts from
+/// it, and an edit of it counts as the player setting the relationship.
+NpcState? syncedFeeling(
+  NpcState? stored,
+  String npcId,
+  String otherName,
+  double? score, {
+  EngineEnv env = const EngineEnv(),
+}) {
+  if (score == null) return stored;
+  final held = playerScore(stored?.relationships, otherName);
+  if (held != null && (held - score).abs() <= _moved) return stored;
+  final base = stored ?? NpcState.validate({'character_id': npcId}, env);
+  return NpcStateEngine(env: env).apply(
+    base,
+    NpcStateUpdateProposal.validate({
+      'updates': {
+        'relationships': {...base.relationships, otherName: score},
+      },
+      'source': 'player',
+      'reason': stored == null
+          ? _relationshipSeedReason
+          : relationshipSetReason,
+      'status': NpcProposalStatus.approved,
+    }, env),
+  );
+}
+
 /// Added to a relationship campaign's engine instructions when the
 /// relationship did not start between strangers (#648): how [npcName]
 /// felt about [playerName] when the story began, so the model narrates a

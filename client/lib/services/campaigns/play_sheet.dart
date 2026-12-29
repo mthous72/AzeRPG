@@ -17,12 +17,17 @@ import '../../engine/engine.dart'
         experienceOf,
         copperOf,
         hitDiceResourcePrefix,
+        carriedWeight,
+        carryingCapacity,
+        encumbrance,
+        itemArmorBonus,
         itemEntry,
         itemsOf,
         pactSlotResourcePrefix,
         moneyEntries,
         parseItem,
         spellSlotResourcePrefix,
+        unspentChoices,
         wornSheet;
 import '../json_coerce.dart';
 import 'campaign_characters_service.dart';
@@ -82,6 +87,7 @@ PlaySheet playSheetOf(
   SrdRules? rules,
   bool narrative = false,
   bool experience = false,
+  bool encumbered = false,
 }) {
   final sheet = character.sheet;
   final stats = character.stats;
@@ -136,10 +142,35 @@ PlaySheet playSheetOf(
           : 'Experience: $xp of ${experienceForLevel(sheet.level + 1)} XP',
     );
   }
-  final armorClass = stats?.armorClass ?? state?.armorClass;
+  // What attuned items add is not in the sheet's numbers (#1135).
+  final armorClass = stats == null
+      ? state?.armorClass
+      : stats.armorClass +
+            (story == null || sheet == null
+                ? 0
+                : itemArmorBonus(
+                    story,
+                    wornSheet(sheet, story, rules: rules),
+                    rules,
+                  ));
   if (armorClass != null) vitals.add('Armor class $armorClass');
-  final speed = stats?.speed ?? state?.speed;
+  // Encumbrance, where the campaign plays with it (#1135).
+  final load = !encumbered || story == null || sheet == null || rules == null
+      ? null
+      : encumbrance(story, wornSheet(sheet, story, rules: rules), rules);
+  var speed = stats?.speed ?? state?.speed;
+  if (speed != null && load != null) {
+    speed = load.speed ?? (speed - load.slower).clamp(0, speed);
+  }
   if (speed != null) vitals.add('Speed: $speed ft.');
+  if (load != null) {
+    if (carryingCapacity(story!, sheet!, rules!) case final most?) {
+      vitals.add(
+        'Carried: ${carriedWeight(story, rules).round()} of $most lb.',
+      );
+    }
+    vitals.addAll(load.notes);
+  }
   final proficiency = stats?.proficiencyBonus ?? state?.proficiencyBonus;
   if (proficiency != null) {
     vitals.add('Proficiency bonus ${_signed(proficiency)}');
@@ -202,7 +233,7 @@ PlaySheet playSheetOf(
   // Skills.
   final skills = <String>[];
   if (stats != null) {
-    final proficient = sheet!.skillProficiencies.toSet();
+    final proficient = sheet!.allSkills.toSet();
     final ordered = rules == null
         ? [for (final key in stats.skills.keys) (key, _words(key))]
         : [for (final skill in rules.skills) (skill.key, skill.name)];
@@ -260,6 +291,10 @@ PlaySheet playSheetOf(
         'Level ${feature.level}: ${feature.name}',
       ...stats.features,
     ],
+    // What the sheet has still to choose (#1136).
+    if (sheet != null && rules != null)
+      for (final choice in unspentChoices(sheet, rules))
+        'Still to choose: $choice',
   ];
 
   // Equipment. Once the story has picked up, used or lost items or gold

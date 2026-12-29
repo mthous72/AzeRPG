@@ -61,7 +61,8 @@ Map<String, int> finalScores(CharacterSheet sheet) => {
       sheet.baseScores[ability]!,
       (sheet.speciesBonuses[ability] ?? 0) +
           (sheet.backgroundBonuses[ability] ?? 0) +
-          (sheet.improvements[ability] ?? 0),
+          (sheet.improvements[ability] ?? 0) +
+          sheet.feats.where((one) => one.ability == ability).length,
     ),
 };
 

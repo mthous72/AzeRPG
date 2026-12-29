@@ -755,6 +755,10 @@ class CampaignPorter {
             additionalNpcIdsKey: [
               for (final id in others) characterIds[id] ?? id,
             ],
+          if (source.campaign[followedNpcIdsKey] case final List followed)
+            followedNpcIdsKey: [
+              for (final id in followed) characterIds[id] ?? id,
+            ],
           if (copy) 'title': title,
           if (source.campaign[characterCopiesKey] is Map)
             characterCopiesKey: importedCopies,

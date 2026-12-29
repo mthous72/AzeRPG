@@ -141,9 +141,13 @@ What the code does today, and what the decisions have to keep working:
 
 10. **Not modelled** (as ADR-012, now for a multiclass sheet too): third-caster subclasses (the
     SRD 5.2.1 has one subclass per class, and neither Eldritch Knight nor Arcane Trickster is in
-    it), 2014 rules, feat choices, Fighting Styles, Metamagic, Eldritch Invocations, Weapon Mastery,
+    it), 2014 rules, Fighting Styles, Metamagic, Eldritch Invocations, Weapon Mastery,
     Expertise, and the rules that stop Extra Attack stacking. Features are listed by name, so
     nothing needs to stop it stacking. Multiclass NPCs (#784) keep one class.
+
+    Since #1136 a feat can be taken in place of an Ability Score Improvement (Alert, Savage
+    Attacker, Skilled, Grappler), and Alert and Savage Attacker also work when a background
+    gives them. The other feats are listed by name only.
 
 ## Consequences
 

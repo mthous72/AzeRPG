@@ -329,16 +329,17 @@
     "Ari no longer has Shield equipped.",
     "Hound attacks Ari with Bite: 8 + 5 = 13 against armor class 16, a miss.",
     "Hound attacks Ari with Bite: 17 + 5 = 22 against armor class 16, a hit for 8 piercing and 2 fire damage. Ari takes 10 damage (34/44 hit points).",
-    "Wolf attacks Ari with Bite: 3 + 4 = 7 against armor class 16, a miss.",
-    "Ogre attacks Ari with Greatclub: 8 + 6 = 14 against armor class 16, a miss.",
-    "Bandit attacks Ari with Light Crossbow: 12 + 3 = 15 against armor class 16, a miss.",
-    "Ari attacks Ogre with Longbow: 15 + 4 = 19 against armor class 13, behind half cover, a hit for 2 piercing damage. Ogre takes 2 damage (66/68 hit points).",
-    "Ari attacks Ogre with Longbow: 4 + 4 = 8 against armor class 13, behind half cover, a miss."
+    "Edrin attacks Ogre with Rapier: 3 + 2 = 5 against armor class 13, behind half cover, not proficient, a miss.",
+    "Wolf attacks Ari with Bite: 8 + 4 = 12 against armor class 16, a miss.",
+    "Ogre attacks Ari with Greatclub: 12 + 6 = 18 against armor class 16, a hit for 13 bludgeoning damage. Ari takes 13 damage (21/44 hit points).",
+    "Bandit attacks Ari with Light Crossbow: 4 + 3 = 7 against armor class 16, a miss.",
+    "Ari attacks Ogre with Longbow: 10 + 4 = 14 against armor class 13, behind half cover, a hit for 9 piercing damage, Savage Attacker. Ogre takes 9 damage (59/68 hit points).",
+    "Ari attacks Ogre with Longbow: 3 + 4 = 7 against armor class 13, behind half cover, a miss."
    ],
    "after": {
     "Ari": {
      "armor_class": 16,
-     "hit_points_current": 34,
+     "hit_points_current": 21,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -363,7 +364,7 @@
     "foes": [
      "Bandit: 11/11 hit points",
      "Wolf: 11/11 hit points",
-     "Ogre: 66/68 hit points",
+     "Ogre: 59/68 hit points",
      "Hound: 58/58 hit points"
     ]
    }
@@ -373,12 +374,171 @@
    "shown": [
     "Edrin gives Mara a Bardic Inspiration die, a d6 (1 of 3 uses left).",
     "Dexterity (Stealth) check with disadvantage (Chain Mail): d20 9 (rolled 15 and 9), ability +1, proficiency +3 = 13 against 15. Failure.",
-    "Hound attacks Ari with Bite: 13 + 5 = 18 against armor class 16, a hit for 6 piercing and 4 fire damage. Ari takes 10 damage (24/44 hit points).",
-    "Hound attacks Ari with Bite: 13 + 5 = 18 against armor class 16, a hit for 6 piercing and 4 fire damage. Ari takes 10 damage (14/44 hit points).",
+    "Hound attacks Ari with Bite: 13 + 5 = 18 against armor class 16, a hit for 6 piercing and 4 fire damage. Ari takes 10 damage (11/44 hit points).",
+    "Hound attacks Ari with Bite: 13 + 5 = 18 against armor class 16, a hit for 6 piercing and 4 fire damage. Ari takes 10 damage (1/44 hit points).",
     "Mara attacks Hound with an unarmed strike: 10 + 2 + 1 (Bardic Inspiration d6) = 13 against armor class 15, a miss.",
-    "Wolf attacks Ari with Bite: 14 + 4 = 18 against armor class 16, a hit for 3 piercing damage. Ari takes 3 damage (11/44 hit points).",
-    "Ogre attacks Ari with Greatclub: 17 + 6 = 23 against armor class 16, a hit for 6 bludgeoning damage. Ari takes 6 damage (5/44 hit points).",
-    "Bandit attacks Ari with Light Crossbow: 9 + 3 = 12 against armor class 16, a miss."
+    "Edrin attacks Ogre with Rapier: 14 + 2 = 16 against armor class 11, not proficient, a hit for 4 piercing damage, Savage Attacker. Ogre takes 4 damage (55/68 hit points).",
+    "Wolf attacks Ari with Bite: 1 + 4 = 5 against armor class 16, a miss.",
+    "Ogre attacks Ari with Greatclub: 9 + 6 = 15 against armor class 16, a miss.",
+    "Bandit attacks Ari with Light Crossbow: 14 + 3 = 17 against armor class 16, a hit for 9 piercing damage. Ari takes 9 damage and falls unconscious (0/44 hit points), dying."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 16,
+     "hit_points_current": 0,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [
+      "unconscious"
+     ],
+     "death_save_failures": 0,
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 21,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    },
+    "foes": [
+     "Bandit: 11/11 hit points",
+     "Wolf: 11/11 hit points",
+     "Ogre: 55/68 hit points",
+     "Hound: 58/58 hit points"
+    ]
+   }
+  },
+  {
+   "turn": 15,
+   "shown": [
+    "Hound attacks Ari with Bite: 13 + 5 = 18 against armor class 16, a hit for 11 piercing and 2 fire damage. Ari takes 13 damage (31/44 hit points).",
+    "Hound attacks Ari with Bite: 13 + 5 = 18 against armor class 16, a hit for 11 piercing and 3 fire damage. Ari takes 14 damage (17/44 hit points).",
+    "Edrin attacks Hound with Rapier: 3 + 2 = 5 against armor class 15, not proficient, a miss.",
+    "Wolf attacks Ari with Bite: 11 + 4 = 15 against armor class 16, a miss.",
+    "Ogre attacks Ari with Greatclub: 20 + 6 = 26 against armor class 16, a critical hit for 24 bludgeoning damage. Ari takes 24 damage and falls unconscious (0/44 hit points), dying.",
+    "Bandit attacks Mara with Light Crossbow: 7 + 3 = 10 against armor class 12, a miss.",
+    "Edrin spends a level 1 spell slot."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 16,
+     "hit_points_current": 0,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [
+      "unconscious"
+     ],
+     "death_save_failures": 0,
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 21,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    },
+    "foes": [
+     "Bandit: 11/11 hit points",
+     "Wolf: 11/11 hit points",
+     "Ogre: 55/68 hit points",
+     "Hound: 58/58 hit points"
+    ]
+   }
+  },
+  {
+   "turn": 16,
+   "shown": [
+    "Hound attacks Ari with Bite: 7 + 5 = 12 against armor class 16, a miss.",
+    "Hound attacks Ari with Bite: 18 + 5 = 23 against armor class 16, a hit for 4 piercing and 3 fire damage. Ari takes 7 damage (37/44 hit points).",
+    "Edrin attacks Hound with Vicious Mockery: wisdom save 8 + 1 = 9 against 13, failed. 4 psychic damage. Hound takes 4 damage (54/58 hit points).",
+    "Wolf attacks Ari with Bite: 19 + 4 = 23 against armor class 16, a hit for 5 piercing damage. Ari takes 5 damage (32/44 hit points).",
+    "Ogre attacks Ari with Greatclub: 5 + 6 = 11 against armor class 16, a miss.",
+    "Bandit attacks Mara with Light Crossbow: 14 + 3 = 17 against armor class 12, a hit for 4 piercing damage. Mara takes 4 damage (7/11 hit points).",
+    "Ari attacks Ogre with Longsword: 11 + 6 = 17 against armor class 11, a hit for 7 slashing damage, Savage Attacker. Ogre takes 7 damage (48/68 hit points).",
+    "Ari attacks Ogre with Longsword: 4 + 6 = 10 against armor class 11, a miss."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 16,
+     "hit_points_current": 32,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 21,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 7,
+     "resources": {},
+     "conditions": []
+    },
+    "foes": [
+     "Bandit: 11/11 hit points",
+     "Wolf: 11/11 hit points",
+     "Ogre: 48/68 hit points",
+     "Hound: 54/58 hit points"
+    ]
+   }
+  },
+  {
+   "turn": 17,
+   "shown": [
+    "Hound attacks Ari with Bite: 3 + 5 = 8 against armor class 16, a miss.",
+    "Hound attacks Ari with Bite: 20 + 5 = 25 against armor class 16, a critical hit for 8 piercing and 8 fire damage. Ari takes 16 damage (16/44 hit points).",
+    "Edrin attacks Hound with Vicious Mockery: wisdom save 19 + 1 = 20 against 13, saved. No damage.",
+    "Wolf attacks Ari with Bite: 4 + 4 = 8 against armor class 16, a miss.",
+    "Ogre attacks Ari with Greatclub: 13 + 6 = 19 against armor class 16, a hit for 11 bludgeoning damage. Ari takes 11 damage (5/44 hit points).",
+    "Bandit attacks Mara with Light Crossbow: 15 + 3 = 18 against armor class 12, a hit for 3 piercing damage. Mara takes 3 damage (4/11 hit points).",
+    "Ari attacks Hound with Longsword: 14 + 6 = 20 against armor class 15, a hit for 8 slashing damage, Savage Attacker. Hound takes 8 damage (46/58 hit points).",
+    "Ari attacks Hound with Longsword: 6 + 6 = 12 against armor class 15, a miss."
    ],
    "after": {
     "Ari": {
@@ -407,174 +567,14 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 4,
      "resources": {},
      "conditions": []
     },
     "foes": [
      "Bandit: 11/11 hit points",
      "Wolf: 11/11 hit points",
-     "Ogre: 66/68 hit points",
-     "Hound: 58/58 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 15,
-   "shown": [
-    "Hound attacks Ari with Bite: 13 + 5 = 18 against armor class 16, a hit for 11 piercing and 2 fire damage. Ari takes 13 damage and falls unconscious (0/44 hit points), dying.",
-    "Hound attacks Edrin with Bite: 13 + 5 = 18 against armor class 13, a hit for 11 piercing and 3 fire damage. Edrin takes 14 damage (7/21 hit points).",
-    "Edrin attacks Hound with Rapier: 3 + 2 = 5 against armor class 15, not proficient, a miss.",
-    "Wolf attacks Mara with Bite: 20 + 4 = 24 against armor class 12, a critical hit for 9 piercing damage. Mara takes 9 damage (2/11 hit points).",
-    "Ogre attacks Edrin with Greatclub: 18 + 6 = 24 against armor class 13, a hit for 16 bludgeoning damage. Edrin takes 16 damage and falls unconscious (0/21 hit points).",
-    "Bandit attacks Mara with Light Crossbow: 7 + 3 = 10 against armor class 12, a miss.",
-    "Edrin recovers 9 hit points (9/21) and is no longer unconscious.",
-    "Edrin spends a level 1 spell slot."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 16,
-     "hit_points_current": 0,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0,
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 9,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": []
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 2,
-     "resources": {},
-     "conditions": []
-    },
-    "foes": [
-     "Bandit: 11/11 hit points",
-     "Wolf: 11/11 hit points",
-     "Ogre: 66/68 hit points",
-     "Hound: 58/58 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 16,
-   "shown": [
-    "Hound attacks Ari with Bite: 7 + 5 = 12 against armor class 16, a miss.",
-    "Hound attacks Ari with Bite: 18 + 5 = 23 against armor class 16, a hit for 4 piercing and 3 fire damage. Ari takes 7 damage (37/44 hit points).",
-    "Edrin attacks Hound with Vicious Mockery: wisdom save 8 + 1 = 9 against 13, failed. 4 psychic damage. Hound takes 4 damage (54/58 hit points).",
-    "Wolf attacks Mara with Bite: 19 + 4 = 23 against armor class 12, a hit for 5 piercing damage. Mara takes 5 damage and falls unconscious (0/11 hit points).",
-    "Ogre attacks Edrin with Greatclub: 5 + 6 = 11 against armor class 13, a miss.",
-    "Bandit attacks Edrin with Light Crossbow: 5 + 3 = 8 against armor class 13, a miss.",
-    "Ari attacks Ogre with Longsword: 11 + 6 = 17 against armor class 11, a hit for 7 slashing damage. Ogre takes 7 damage (59/68 hit points).",
-    "Ari attacks Ogre with Longsword: 2 + 6 = 8 against armor class 11, a miss."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 16,
-     "hit_points_current": 37,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [],
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 9,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": []
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {},
-     "conditions": [
-      "unconscious"
-     ]
-    },
-    "foes": [
-     "Bandit: 11/11 hit points",
-     "Wolf: 11/11 hit points",
-     "Ogre: 59/68 hit points",
-     "Hound: 54/58 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 17,
-   "shown": [
-    "Hound attacks Ari with Bite: 3 + 5 = 8 against armor class 16, a miss.",
-    "Hound attacks Ari with Bite: 20 + 5 = 25 against armor class 16, a critical hit for 8 piercing and 8 fire damage. Ari takes 16 damage (21/44 hit points).",
-    "Edrin attacks Hound with Vicious Mockery: wisdom save 19 + 1 = 20 against 13, saved. No damage.",
-    "Wolf attacks Mara with Bite: 4 + 4 = 8 against armor class 12, a miss.",
-    "Ogre attacks Edrin with Greatclub: 13 + 6 = 19 against armor class 13, a hit for 11 bludgeoning damage. Edrin takes 11 damage and falls unconscious (0/21 hit points).",
-    "Bandit attacks Mara with Light Crossbow: 17 + 3 = 20 against armor class 12, a hit for 3 piercing damage. Mara takes 3 damage (8/11 hit points).",
-    "Ari attacks Hound with Longsword: 14 + 6 = 20 against armor class 15, a hit for 8 slashing damage. Hound takes 8 damage (46/58 hit points).",
-    "Ari attacks Hound with Longsword: 2 + 6 = 8 against armor class 15, a miss."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 16,
-     "hit_points_current": 21,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [],
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 0,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": [
-      "unconscious"
-     ]
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 8,
-     "resources": {},
-     "conditions": []
-    },
-    "foes": [
-     "Bandit: 11/11 hit points",
-     "Wolf: 11/11 hit points",
-     "Ogre: 59/68 hit points",
+     "Ogre: 48/68 hit points",
      "Hound: 46/58 hit points"
     ]
    }
@@ -582,11 +582,11 @@
   {
    "turn": 18,
    "shown": [
-    "Hound attacks Ari with Bite: 15 + 5 = 20 against armor class 16, a hit for 10 piercing and 6 fire damage. Ari takes 16 damage (5/44 hit points).",
-    "Hound attacks Ari with Bite: 13 + 5 = 18 against armor class 16, a hit for 9 piercing and 6 fire damage. Ari takes 15 damage and falls unconscious (0/44 hit points), dying.",
-    "Edrin attacks Hound with Vicious Mockery: wisdom save 19 + 1 = 20 against 13, saved. No damage.",
-    "Wolf attacks Mara with Bite: 11 + 4 = 15 against armor class 12, a hit for 8 piercing damage. Mara takes 8 damage and falls unconscious (0/11 hit points).",
-    "Ogre attacks Edrin with Greatclub: 7 + 6 = 13 against armor class 13, a hit for 10 bludgeoning damage. Edrin takes 10 damage (11/21 hit points).",
+    "Hound attacks Ari with Bite: 15 + 5 = 20 against armor class 16, a hit for 10 piercing and 6 fire damage. Ari takes 16 damage and falls unconscious (0/44 hit points), dying.",
+    "Hound attacks Edrin with Bite: 13 + 5 = 18 against armor class 13, a hit for 9 piercing and 6 fire damage. Edrin takes 15 damage (6/21 hit points).",
+    "Edrin uses Healing Word on Ari. Ari recovers 7 hit points (7/44) and is no longer unconscious. Edrin spends a level 1 spell slot.",
+    "Wolf attacks Ari with Bite: 18 + 4 = 22 against armor class 16, a hit for 7 piercing damage. Ari takes 7 damage and falls unconscious (0/44 hit points), dying.",
+    "Ogre attacks Mara with Greatclub: 7 + 6 = 13 against armor class 12, a hit for 10 bludgeoning damage. Mara takes 10 damage and falls unconscious (0/11 hit points).",
     "Bandit attacks Edrin with Light Crossbow: 4 + 3 = 7 against armor class 13, a miss."
    ],
    "after": {
@@ -609,7 +609,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 11,
+     "hit_points_current": 6,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -628,7 +628,7 @@
     "foes": [
      "Bandit: 11/11 hit points",
      "Wolf: 11/11 hit points",
-     "Ogre: 59/68 hit points",
+     "Ogre: 48/68 hit points",
      "Hound: 46/58 hit points"
     ]
    }
@@ -639,11 +639,11 @@
     "Hound attacks Ari with Bite: 11 + 5 = 16 against armor class 16, a hit for 10 piercing and 6 fire damage. Ari takes 16 damage (28/44 hit points).",
     "Hound attacks Ari with Bite: 4 + 5 = 9 against armor class 16, a miss.",
     "Edrin attacks Hound with Vicious Mockery: wisdom save 4 + 1 = 5 against 13, failed. 1 psychic damage. Hound takes 1 damage (45/58 hit points).",
-    "Wolf attacks Mara with Bite: 11 + 4 = 15 against armor class 12, a hit for 3 piercing damage. Mara takes 3 damage (8/11 hit points).",
-    "Ogre attacks Edrin with Greatclub: 8 + 6 = 14 against armor class 13, a hit for 10 bludgeoning damage. Edrin takes 10 damage (1/21 hit points).",
-    "Bandit attacks Edrin with Light Crossbow: 15 + 3 = 18 against armor class 13, a hit for 6 piercing damage. Edrin takes 6 damage and falls unconscious (0/21 hit points).",
-    "Ari attacks Hound with Longsword: 5 + 6 = 11 against armor class 15, a miss.",
-    "Ari attacks Hound with Longsword: 16 + 6 = 22 against armor class 15, a hit for 5 slashing damage. Hound takes 5 damage (40/58 hit points)."
+    "Wolf attacks Ari with Bite: 11 + 4 = 15 against armor class 16, a miss.",
+    "Ogre attacks Mara with Greatclub: 1 + 6 = 7 against armor class 12, a miss.",
+    "Bandit attacks Edrin with Light Crossbow: 8 + 3 = 11 against armor class 13, a miss.",
+    "Ari attacks Hound with Longsword: 2 + 6 = 8 against armor class 15, a miss.",
+    "Ari attacks Hound with Longsword: 9 + 6 = 15 against armor class 15, a hit for 11 slashing damage, Savage Attacker. Hound takes 11 damage (34/58 hit points)."
    ],
    "after": {
     "Ari": {
@@ -662,27 +662,25 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 0,
+     "hit_points_current": 6,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": [
-      "unconscious"
-     ]
+     "conditions": []
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 8,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
     "foes": [
      "Bandit: 11/11 hit points",
      "Wolf: 11/11 hit points",
-     "Ogre: 59/68 hit points",
-     "Hound: 40/58 hit points"
+     "Ogre: 48/68 hit points",
+     "Hound: 34/58 hit points"
     ]
    }
   },
@@ -694,14 +692,15 @@
     "Rockfall goes off: 4 damage. Ari takes 4 damage (24/44 hit points).",
     "Hound attacks Ari with Bite: 11 + 5 = 16 against armor class 12, a hit for 11 piercing and 3 fire damage. Ari takes 14 damage (10/44 hit points).",
     "Hound attacks Ari with Bite: 5 + 5 = 10 against armor class 12, a miss.",
-    "Wolf attacks Mara with Bite: 16 + 4 = 20 against armor class 12, a hit for 7 piercing damage. Mara takes 7 damage (1/11 hit points).",
-    "Ogre attacks Edrin with Greatclub: 9 + 6 = 15 against armor class 13, a hit for 15 bludgeoning damage. Edrin takes 15 damage (6/21 hit points).",
-    "Bandit attacks Edrin with Light Crossbow: 4 + 3 = 7 against armor class 13, a miss."
+    "Edrin attacks Bandit with Rapier: 16 + 2 = 18 against armor class 12, not proficient, a hit for 7 piercing damage, Savage Attacker. Bandit takes 7 damage (4/11 hit points).",
+    "Wolf attacks Ari with Bite: 16 + 4 = 20 against armor class 12, a hit for 3 piercing damage. Ari takes 3 damage (7/44 hit points).",
+    "Ogre attacks Mara with Greatclub: 17 + 6 = 23 against armor class 12, a hit for 14 bludgeoning damage. Mara takes 14 damage and falls unconscious (0/11 hit points).",
+    "Bandit attacks Edrin with Light Crossbow: 12 + 3 = 15 against armor class 13, a hit for 6 piercing damage. Edrin takes 6 damage and falls unconscious (0/21 hit points)."
    ],
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 10,
+     "hit_points_current": 7,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -716,25 +715,29 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 6,
+     "hit_points_current": 0,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": []
+     "conditions": [
+      "unconscious"
+     ]
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 0,
      "resources": {},
-     "conditions": []
+     "conditions": [
+      "unconscious"
+     ]
     },
     "foes": [
-     "Bandit: 11/11 hit points",
+     "Bandit: 4/11 hit points",
      "Wolf: 11/11 hit points",
-     "Ogre: 59/68 hit points",
-     "Hound: 40/58 hit points"
+     "Ogre: 48/68 hit points",
+     "Hound: 34/58 hit points"
     ]
    }
   },
@@ -742,8 +745,12 @@
    "turn": 21,
    "shown": [
     "Hound attacks Ari with Fire Breath: dexterity save 8 + 1 = 9 against 12, failed. 18 fire damage. Ari takes 18 damage and falls unconscious (0/44 hit points), dying.",
-    "Hound attacks Edrin with Fire Breath: dexterity save 3 + 4 = 7 against 12, failed. 18 fire damage. Edrin takes 18 damage and falls unconscious (0/21 hit points).",
-    "Hound attacks Mara with Fire Breath: dexterity save 8 + 0 = 8 against 12, failed. 18 fire damage. Mara takes 18 damage and falls unconscious (0/11 hit points)."
+    "Hound attacks Edrin with Fire Breath: dexterity save 3 + 4 = 7 against 12, failed. 18 fire damage. Edrin takes 18 damage (3/21 hit points).",
+    "Hound attacks Mara with Fire Breath: dexterity save 8 + 0 = 8 against 12, failed. 18 fire damage. Mara takes 18 damage and falls unconscious (0/11 hit points).",
+    "Edrin uses Healing Word on Ari. Ari recovers 5 hit points (5/44) and is no longer unconscious. Edrin spends a level 1 spell slot.",
+    "Wolf attacks Ari with Bite: 17 + 4 = 21 against armor class 12, a hit for 4 piercing damage. Ari takes 4 damage (1/44 hit points).",
+    "Ogre attacks Ari with Greatclub: 18 + 6 = 24 against armor class 12, a hit for 17 bludgeoning damage. Ari takes 17 damage and falls unconscious (0/44 hit points), dying.",
+    "Bandit attacks Edrin with Light Crossbow: 17 + 3 = 20 against armor class 13, a hit for 4 piercing damage. Edrin takes 4 damage and falls unconscious (0/21 hit points)."
    ],
    "after": {
     "Ari": {
@@ -785,10 +792,10 @@
      ]
     },
     "foes": [
-     "Bandit: 11/11 hit points",
+     "Bandit: 4/11 hit points",
      "Wolf: 11/11 hit points",
-     "Ogre: 59/68 hit points",
-     "Hound: 40/58 hit points"
+     "Ogre: 48/68 hit points",
+     "Hound: 34/58 hit points"
     ]
    }
   },
@@ -798,9 +805,9 @@
     "Dexterity (Stealth) check: d20 9, ability +1, proficiency +3 = 13 against 15. Failure.",
     "Hound attacks Ari with Bite: 18 + 5 = 23 against armor class 12, a hit for 11 piercing and 4 fire damage. Ari takes 15 damage (29/44 hit points).",
     "Hound attacks Ari with Bite: 11 + 5 = 16 against armor class 12, a hit for 8 piercing and 2 fire damage. Ari takes 10 damage (19/44 hit points).",
-    "Wolf attacks Mara with Bite: 10 + 4 = 14 against armor class 12, a hit for 3 piercing damage. Mara takes 3 damage (8/11 hit points).",
-    "Ogre attacks Edrin with Greatclub: 15 + 6 = 21 against armor class 13, a hit for 10 bludgeoning damage. Edrin takes 10 damage (11/21 hit points).",
-    "Bandit attacks Edrin with Light Crossbow: 2 + 3 = 5 against armor class 13, a miss."
+    "Edrin attacks Bandit with Rapier: 10 + 2 = 12 against armor class 12, not proficient, a hit for 10 piercing damage, Savage Attacker. Bandit takes 10 damage and dies.",
+    "Wolf attacks Ari with Bite: 7 + 4 = 11 against armor class 12, a miss.",
+    "Ogre attacks Ari with Greatclub: 3 + 6 = 9 against armor class 12, a miss."
    ],
    "after": {
     "Ari": {
@@ -820,7 +827,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 11,
+     "hit_points_current": 21,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -830,15 +837,15 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 8,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
     "foes": [
-     "Bandit: 11/11 hit points",
+     "Bandit: dead",
      "Wolf: 11/11 hit points",
-     "Ogre: 59/68 hit points",
-     "Hound: 40/58 hit points"
+     "Ogre: 48/68 hit points",
+     "Hound: 34/58 hit points"
     ]
    }
   },
@@ -847,126 +854,23 @@
    "shown": [
     "Ari now has Shield equipped.",
     "Hound attacks Ari with Fire Breath: dexterity save 12 + 1 = 13 against 12, saved. 6 fire damage. Ari takes 6 damage (13/44 hit points).",
-    "Hound attacks Edrin with Fire Breath: dexterity save 9 + 4 = 13 against 12, saved. 6 fire damage. Edrin takes 6 damage (5/21 hit points).",
+    "Hound attacks Edrin with Fire Breath: dexterity save 9 + 4 = 13 against 12, saved. 6 fire damage. Edrin takes 6 damage (15/21 hit points).",
     "Hound attacks Mara with Fire Breath: dexterity save 5 + 0 = 5 against 12, failed. 13 fire damage. Mara takes 13 damage and falls unconscious (0/11 hit points).",
-    "Wolf attacks Edrin with Bite: 20 + 4 = 24 against armor class 13, a critical hit for 10 piercing damage. Edrin takes 10 damage and falls unconscious (0/21 hit points).",
-    "Ogre attacks Ari with Greatclub: 8 + 6 = 14 against armor class 14, a hit for 11 bludgeoning damage. Ari takes 11 damage (2/44 hit points).",
-    "Bandit attacks Ari with Light Crossbow: 2 + 3 = 5 against armor class 14, a miss."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 14,
-     "hit_points_current": 2,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [],
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "leather armor": true,
-      "shield": true
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 0,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": [
-      "unconscious"
-     ]
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {},
-     "conditions": [
-      "unconscious"
-     ]
-    },
-    "foes": [
-     "Bandit: 11/11 hit points",
-     "Wolf: 11/11 hit points",
-     "Ogre: 59/68 hit points",
-     "Hound: 40/58 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 24,
-   "shown": [
-    "Ari no longer has Shield equipped.",
-    "Hound attacks Ari with Bite: 7 + 5 = 12 against armor class 12, a hit for 5 piercing and 3 fire damage. Ari takes 8 damage and falls unconscious (0/44 hit points), dying.",
-    "Hound attacks Edrin with Bite: 2 + 5 = 7 against armor class 13, a miss.",
-    "Wolf attacks Edrin with Bite: 3 + 4 = 7 against armor class 13, a miss.",
-    "Ogre attacks Edrin with Greatclub: 6 + 6 = 12 against armor class 13, a miss.",
-    "Bandit attacks Edrin with Light Crossbow: 16 + 3 = 19 against armor class 13, a hit for 4 piercing damage. Edrin takes 4 damage (17/21 hit points)."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0,
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "leather armor": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 17,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": []
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 11,
-     "resources": {},
-     "conditions": []
-    },
-    "foes": [
-     "Bandit: 11/11 hit points",
-     "Wolf: 11/11 hit points",
-     "Ogre: 59/68 hit points",
-     "Hound: 40/58 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 25,
-   "shown": [
-    "Ari now has Shield equipped.",
-    "Hound attacks Ari with Fire Breath: dexterity save 1 + 1 = 2 against 12, failed. 20 fire damage. Ari takes 20 damage (24/44 hit points).",
-    "Hound attacks Edrin with Fire Breath: dexterity save 19 + 4 = 23 against 12, saved. 10 fire damage. Edrin takes 10 damage (7/21 hit points).",
-    "Hound attacks Mara with Fire Breath: dexterity save 15 + 0 = 15 against 12, saved. 10 fire damage. Mara takes 10 damage (1/11 hit points).",
-    "Wolf attacks Edrin with Bite: 7 + 4 = 11 against armor class 13, a miss.",
-    "Ogre attacks Edrin with Greatclub: 19 + 6 = 25 against armor class 13, a hit for 7 bludgeoning damage. Edrin takes 7 damage and falls unconscious (0/21 hit points).",
-    "Bandit attacks Ari with Light Crossbow: 9 + 3 = 12 against armor class 14, a miss.",
+    "Edrin attacks Wolf with Rapier: 14 + 2 = 16 against armor class 12, not proficient, a hit for 6 piercing damage, Savage Attacker. Wolf takes 6 damage (5/11 hit points).",
+    "Wolf flees.",
+    "Edrin attacks Wolf with Rapier as it flees: 8 + 2 = 10 against armor class 12, not proficient, a miss.",
+    "Ogre surrenders.",
+    "Hound surrenders.",
+    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored.",
     "Ari recovers 1 of the Arrows.",
+    "Ari gains 27 GP (27 GP).",
+    "Ari gains 7 SP (27 GP, 7 SP).",
     "The fight is over."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 24,
+     "hit_points_current": 44,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -981,29 +885,28 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 0,
+     "hit_points_current": 15,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": [
-      "unconscious"
-     ]
+     "conditions": []
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 0,
      "resources": {},
-     "conditions": []
+     "conditions": [
+      "unconscious"
+     ]
     }
    }
   },
   {
-   "turn": 26,
+   "turn": 24,
    "shown": [
-    "Ari no longer has Shield equipped.",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored."
+    "Ari no longer has Shield equipped."
    ],
    "after": {
     "Ari": {
@@ -1023,7 +926,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 15,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -1033,7 +936,85 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    }
+   }
+  },
+  {
+   "turn": 25,
+   "shown": [
+    "Ari now has Shield equipped."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 14,
+     "hit_points_current": 44,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "leather armor": true,
+      "shield": true
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 15,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    }
+   }
+  },
+  {
+   "turn": 26,
+   "shown": [
+    "Ari no longer has Shield equipped."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 12,
+     "hit_points_current": 44,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "leather armor": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 15,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     }
@@ -1062,7 +1043,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 15,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -1072,7 +1053,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     }
@@ -1101,7 +1082,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 15,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -1111,7 +1092,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     }
@@ -1140,7 +1121,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 15,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -1150,7 +1131,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     }
@@ -1179,7 +1160,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 15,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -1189,7 +1170,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     }
@@ -1218,7 +1199,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 15,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -1228,7 +1209,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     }
@@ -1259,7 +1240,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 15,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -1269,7 +1250,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -1289,20 +1270,18 @@
     "Bandit Captain attacks Ari with Pistol: 11 + 5 = 16 against armor class 14, a hit for 12 piercing damage. Ari takes 12 damage (18/44 hit points).",
     "Bandit 1 attacks Ari with Light Crossbow: 13 + 3 = 16 against armor class 14, a hit for 7 piercing damage. Ari takes 7 damage (11/44 hit points).",
     "Bandit 2 attacks Ari with Light Crossbow: 11 + 3 = 14 against armor class 14, a hit for 9 piercing damage. Ari takes 9 damage (2/44 hit points).",
-    "Bandit 3 attacks Ari with Light Crossbow: 13 + 3 = 16 against armor class 14, a hit for 9 piercing damage. Ari takes 9 damage and falls unconscious (0/44 hit points), dying."
+    "Bandit 3 attacks Ari with Light Crossbow: 13 + 3 = 16 against armor class 14, a hit for 9 piercing damage. Ari takes 9 damage and falls unconscious (0/44 hit points), dying.",
+    "Edrin uses Healing Word on Ari. Ari recovers 18 hit points (18/44) and is no longer unconscious. Edrin spends a level 2 spell slot."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 0,
+     "hit_points_current": 18,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
      },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0,
+     "conditions": [],
      "gear_worn": {
       "chain mail": true,
       "longbow": true,
@@ -1312,7 +1291,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 15,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -1322,7 +1301,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -1339,15 +1318,13 @@
    "shown": [
     "Ari no longer has Shield equipped.",
     "Bandit Captain attacks Ari with Pistol: 4 + 5 = 9 against armor class 12, a miss.",
-    "Bandit Captain attacks Ari with Pistol: 20 + 5 = 25 against armor class 12, a critical hit for 20 piercing damage. Ari takes 20 damage (24/44 hit points).",
-    "Bandit 1 attacks Ari with Light Crossbow: 7 + 3 = 10 against armor class 12, a miss.",
-    "Bandit 2 attacks Ari with Light Crossbow: 15 + 3 = 18 against armor class 12, a hit for 6 piercing damage. Ari takes 6 damage (18/44 hit points).",
-    "Bandit 3 attacks Ari with Light Crossbow: 18 + 3 = 21 against armor class 12, a hit for 3 piercing damage. Ari takes 3 damage (15/44 hit points)."
+    "Bandit Captain attacks Ari with Pistol: 20 + 5 = 25 against armor class 12, a critical hit for 20 piercing damage. Ari takes 20 damage and falls unconscious (0/44 hit points), dying.",
+    "Edrin uses Healing Word on Ari. Ari recovers 13 hit points (13/44) and is no longer unconscious. Edrin spends a level 2 spell slot."
    ],
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 15,
+     "hit_points_current": 13,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -1362,7 +1339,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 15,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -1372,7 +1349,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -1388,21 +1365,19 @@
    "turn": 35,
    "shown": [
     "Ari now has Shield equipped.",
-    "Bandit Captain attacks Ari with Pistol: 9 + 5 = 14 against armor class 14, a hit for 8 piercing damage. Ari takes 8 damage (7/44 hit points).",
-    "Bandit Captain attacks Ari with Pistol: 12 + 5 = 17 against armor class 14, a hit for 8 piercing damage. Ari takes 8 damage and falls unconscious (0/44 hit points), dying."
+    "Bandit Captain attacks Ari with Pistol: 9 + 5 = 14 against armor class 14, a hit for 8 piercing damage. Ari takes 8 damage (5/44 hit points).",
+    "Bandit Captain attacks Ari with Pistol: 12 + 5 = 17 against armor class 14, a hit for 8 piercing damage. Ari takes 8 damage and falls unconscious (0/44 hit points), dying.",
+    "Edrin uses Potion of Healing on Ari. Ari recovers 9 hit points (9/44) and is no longer unconscious. Edrin uses Potion of Healing."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 0,
+     "hit_points_current": 9,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
      },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0,
+     "conditions": [],
      "gear_worn": {
       "chain mail": true,
       "longbow": true,
@@ -1412,7 +1387,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 15,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -1422,7 +1397,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -1440,14 +1415,15 @@
     "Ari no longer has Shield equipped.",
     "Bandit Captain attacks Ari with Pistol: 4 + 5 = 9 against armor class 12, a miss.",
     "Bandit Captain attacks Ari with Pistol: 5 + 5 = 10 against armor class 12, a miss.",
-    "Bandit 1 attacks Ari with Light Crossbow: 9 + 3 = 12 against armor class 12, a hit for 7 piercing damage. Ari takes 7 damage (37/44 hit points).",
+    "Bandit 1 attacks Ari with Light Crossbow: 9 + 3 = 12 against armor class 12, a hit for 7 piercing damage. Ari takes 7 damage (2/44 hit points).",
     "Bandit 2 attacks Ari with Light Crossbow: 3 + 3 = 6 against armor class 12, a miss.",
-    "Bandit 3 attacks Ari with Light Crossbow: 6 + 3 = 9 against armor class 12, a miss."
+    "Bandit 3 attacks Ari with Light Crossbow: 6 + 3 = 9 against armor class 12, a miss.",
+    "Edrin attacks Bandit 1 with Rapier: 6 + 2 = 8 against armor class 12, not proficient, a miss."
    ],
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 37,
+     "hit_points_current": 2,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -1462,7 +1438,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 15,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -1472,7 +1448,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -1490,19 +1466,22 @@
     "Ari now has Shield equipped.",
     "Bandit Captain attacks Ari with Pistol: 5 + 5 = 10 against armor class 14, a miss.",
     "Bandit Captain attacks Ari with Pistol: 7 + 5 = 12 against armor class 14, a miss.",
-    "Bandit 1 attacks Ari with Light Crossbow: 19 + 3 = 22 against armor class 14, a hit for 8 piercing damage. Ari takes 8 damage (29/44 hit points).",
-    "Bandit 2 attacks Ari with Light Crossbow: 14 + 3 = 17 against armor class 14, a hit for 9 piercing damage. Ari takes 9 damage (20/44 hit points).",
-    "Bandit 3 attacks Ari with Light Crossbow: 17 + 3 = 20 against armor class 14, a hit for 6 piercing damage. Ari takes 6 damage (14/44 hit points)."
+    "Bandit 1 attacks Ari with Light Crossbow: 19 + 3 = 22 against armor class 14, a hit for 8 piercing damage. Ari takes 8 damage and falls unconscious (0/44 hit points), dying.",
+    "Bandit 2 attacks Edrin with Light Crossbow: 14 + 3 = 17 against armor class 13, a hit for 9 piercing damage. Edrin takes 9 damage (6/21 hit points).",
+    "Bandit 3 attacks Edrin with Light Crossbow: 17 + 3 = 20 against armor class 13, a hit for 6 piercing damage. Edrin takes 6 damage and falls unconscious (0/21 hit points)."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 14,
+     "hit_points_current": 0,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
      },
-     "conditions": [],
+     "conditions": [
+      "unconscious"
+     ],
+     "death_save_failures": 0,
      "gear_worn": {
       "chain mail": true,
       "longbow": true,
@@ -1512,17 +1491,19 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 0,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": []
+     "conditions": [
+      "unconscious"
+     ]
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -1538,10 +1519,67 @@
    "turn": 38,
    "shown": [
     "Ari no longer has Shield equipped.",
-    "Bandit Captain attacks Ari with Pistol: 9 + 5 = 14 against armor class 12, a hit for 12 piercing damage. Ari takes 12 damage (2/44 hit points).",
-    "Bandit Captain attacks Ari with Pistol: 19 + 5 = 24 against armor class 12, a hit for 9 piercing damage. Ari takes 9 damage and falls unconscious (0/44 hit points), dying.",
+    "Bandit Captain attacks Ari with Pistol: 9 + 5 = 14 against armor class 12, a hit for 12 piercing damage. Ari takes 12 damage (32/44 hit points).",
+    "Bandit Captain attacks Ari with Pistol: 19 + 5 = 24 against armor class 12, a hit for 9 piercing damage. Ari takes 9 damage (23/44 hit points).",
+    "Bandit 1 attacks Ari with Light Crossbow: 18 + 3 = 21 against armor class 12, a hit for 7 piercing damage. Ari takes 7 damage (16/44 hit points).",
+    "Bandit 2 attacks Edrin with Light Crossbow: 11 + 3 = 14 against armor class 13, a hit for 7 piercing damage. Edrin takes 7 damage (14/21 hit points).",
+    "Bandit 3 attacks Edrin with Light Crossbow: 3 + 3 = 6 against armor class 13, a miss.",
+    "Edrin attacks Bandit 1 with Rapier: 6 + 2 = 8 against armor class 12, not proficient, a miss.",
     "Joining the fight: Manticore.",
     "Initiative: Mara 19, Bandit Captain 17, Ari 15, Bandit 1 8, Bandit 2 8, Bandit 3 8, Manticore 8, Edrin 7."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 12,
+     "hit_points_current": 16,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "leather armor": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 14,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    },
+    "foes": [
+     "Bandit Captain: 52/52 hit points",
+     "Bandit 1: 11/11 hit points",
+     "Bandit 2: 11/11 hit points",
+     "Bandit 3: 11/11 hit points",
+     "Manticore: 68/68 hit points"
+    ]
+   }
+  },
+  {
+   "turn": 39,
+   "shown": [
+    "Bandit Captain attacks Ari with Pistol: 8 + 5 = 13 against armor class 12, a hit for 10 piercing damage. Ari takes 10 damage (6/44 hit points).",
+    "Bandit Captain attacks Ari with Pistol: 6 + 5 = 11 against armor class 12, a miss.",
+    "Bandit 1 attacks Ari with Light Crossbow: 15 + 3 = 18 against armor class 12, a hit for 8 piercing damage. Ari takes 8 damage and falls unconscious (0/44 hit points), dying.",
+    "Bandit 2 attacks Edrin with Light Crossbow: 13 + 3 = 16 against armor class 13, a hit for 8 piercing damage. Edrin takes 8 damage (6/21 hit points).",
+    "Bandit 3 attacks Edrin with Light Crossbow: 7 + 3 = 10 against armor class 13, a miss.",
+    "Manticore attacks Edrin with Rend: 18 + 5 = 23 against armor class 13, a hit for 5 slashing damage. Edrin takes 5 damage (1/21 hit points).",
+    "Manticore attacks Edrin with Rend: 3 + 5 = 8 against armor class 13, a miss.",
+    "Manticore attacks Edrin with Rend: 13 + 5 = 18 against armor class 13, a hit for 5 slashing damage. Edrin takes 5 damage and falls unconscious (0/21 hit points)."
    ],
    "after": {
     "Ari": {
@@ -1564,67 +1602,19 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 0,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
-     },
-     "conditions": []
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 1,
-     "resources": {},
-     "conditions": []
-    },
-    "foes": [
-     "Bandit Captain: 52/52 hit points",
-     "Bandit 1: 11/11 hit points",
-     "Bandit 2: 11/11 hit points",
-     "Bandit 3: 11/11 hit points",
-     "Manticore: 68/68 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 39,
-   "shown": [
-    "Death save: 15, a success (1 success, 0 failures).",
-    "Ari takes 19 damage while dying: a failed death save (1 failure)."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
      },
      "conditions": [
       "unconscious"
-     ],
-     "death_save_failures": 1,
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "leather armor": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 21,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": []
+     ]
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -1640,58 +1630,8 @@
   {
    "turn": 40,
    "shown": [
-    "Death save: 17, a success (2 successes, 1 failure).",
-    "Ari takes 26 damage while dying: a failed death save (2 failures)."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 2,
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "leather armor": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 21,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": []
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 1,
-     "resources": {},
-     "conditions": []
-    },
-    "foes": [
-     "Bandit Captain: 52/52 hit points",
-     "Bandit 1: 11/11 hit points",
-     "Bandit 2: 11/11 hit points",
-     "Bandit 3: 11/11 hit points",
-     "Manticore: 68/68 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 41,
-   "shown": [
-    "Death save: 17, a third success: Ari is stable.",
-    "Ari takes 17 damage while dying: a failed death save (1 failure)."
+    "Death save: 17, a success (1 success, 0 failures).",
+    "Ari takes 26 damage while dying: a failed death save (1 failure)."
    ],
    "after": {
     "Ari": {
@@ -1714,17 +1654,19 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 0,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": []
+     "conditions": [
+      "unconscious"
+     ]
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -1738,10 +1680,10 @@
    }
   },
   {
-   "turn": 42,
+   "turn": 41,
    "shown": [
-    "Death save: 19, a success (1 success, 1 failure).",
-    "Ari takes 18 damage while dying: a failed death save (2 failures)."
+    "Death save: 17, a success (2 successes, 1 failure).",
+    "Ari takes 17 damage while dying: a failed death save (2 failures)."
    ],
    "after": {
     "Ari": {
@@ -1764,17 +1706,71 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 0,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": []
+     "conditions": [
+      "unconscious"
+     ]
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    },
+    "foes": [
+     "Bandit Captain: 52/52 hit points",
+     "Bandit 1: 11/11 hit points",
+     "Bandit 2: 11/11 hit points",
+     "Bandit 3: 11/11 hit points",
+     "Manticore: 68/68 hit points"
+    ]
+   }
+  },
+  {
+   "turn": 42,
+   "shown": [
+    "Death save: 19, a third success: Ari is stable.",
+    "Ari takes 18 damage while dying: a failed death save (1 failure)."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 12,
+     "hit_points_current": 0,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [
+      "unconscious"
+     ],
+     "death_save_failures": 1,
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "leather armor": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 0,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": [
+      "unconscious"
+     ]
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -1790,7 +1786,8 @@
   {
    "turn": 43,
    "shown": [
-    "Death save: 9, a third failure: Ari has died."
+    "Death save: 9, a failure (0 successes, 2 failures).",
+    "Ari takes 22 damage and dies."
    ],
    "after": {
     "Ari": {
@@ -1813,17 +1810,19 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 0,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": []
+     "conditions": [
+      "unconscious"
+     ]
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -1860,17 +1859,19 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 0,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": []
+     "conditions": [
+      "unconscious"
+     ]
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -1907,17 +1908,19 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 0,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": []
+     "conditions": [
+      "unconscious"
+     ]
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -1956,17 +1959,19 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 0,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": []
+     "conditions": [
+      "unconscious"
+     ]
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 1,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     }
@@ -2233,11 +2238,11 @@
    "turn": 12,
    "shown": [
     "Edrin attacks Wolf with Vicious Mockery: wisdom save 12 + 1 = 13 against 13, saved. No damage.",
-    "Ari attacks Bandit with Longsword: 15 + 6 = 21 against armor class 12, a hit for 11 slashing damage. Bandit takes 11 damage and dies.",
-    "Hound attacks Edrin with Fire Breath: dexterity save 19 + 4 = 23 against 12, saved. 5 fire damage. Edrin takes 5 damage (16/21 hit points).",
-    "Hound attacks Ari with Fire Breath: dexterity save 6 + 1 + 3 (Bardic Inspiration d6) = 10 against 12, failed. 11 fire damage. Ari takes 11 damage (27/44 hit points).",
-    "Hound attacks Mara with Fire Breath: dexterity save 10 + 0 = 10 against 12, failed. 11 fire damage. Mara takes 11 damage and falls unconscious (0/11 hit points), dying.",
-    "Wolf attacks Edrin with Bite: 10 + 4 = 14 against armor class 13, a hit for 5 piercing damage. Edrin takes 5 damage (11/21 hit points).",
+    "Ari attacks Bandit with Longsword: 15 + 6 = 21 against armor class 12, a hit for 11 slashing damage, Savage Attacker. Bandit takes 11 damage and dies.",
+    "Hound attacks Edrin with Fire Breath: dexterity save 19 + 4 = 23 against 12, saved. 6 fire damage. Edrin takes 6 damage (15/21 hit points).",
+    "Hound attacks Ari with Fire Breath: dexterity save 6 + 1 + 3 (Bardic Inspiration d6) = 10 against 12, failed. 13 fire damage. Ari takes 13 damage (25/44 hit points).",
+    "Hound attacks Mara with Fire Breath: dexterity save 10 + 0 = 10 against 12, failed. 13 fire damage. Mara takes 13 damage and falls unconscious (0/11 hit points), dying.",
+    "Wolf attacks Edrin with Bite: 10 + 4 = 14 against armor class 13, a hit for 5 piercing damage. Edrin takes 5 damage (10/21 hit points).",
     "Ogre attacks Ari with Greatclub: 9 + 6 = 15 against armor class 18, a miss.",
     "A fight begins: Bandit, Wolf, Ogre, Hound.",
     "Initiative: Edrin 22, Ari 18, Hound 16, Wolf 6, Ogre 2, Mara 1."
@@ -2245,7 +2250,7 @@
    "after": {
     "Ari": {
      "armor_class": 18,
-     "hit_points_current": 27,
+     "hit_points_current": 25,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -2257,7 +2262,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 11,
+     "hit_points_current": 10,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -2287,17 +2292,19 @@
    "shown": [
     "Ari now has Longbow equipped.",
     "Ari no longer has Shield equipped.",
-    "Ari attacks Ogre with Longbow: 16 + 4 = 20 against armor class 13, behind half cover, a hit for 3 piercing damage. Ogre takes 3 damage (65/68 hit points).",
-    "Ari attacks Ogre with Longbow: 7 + 4 = 11 against armor class 13, behind half cover, a miss.",
-    "Hound attacks Edrin with Bite: 9 + 5 = 14 against armor class 18, behind three-quarters cover, a miss.",
-    "Hound attacks Edrin with Bite: 13 + 5 = 18 against armor class 18, behind three-quarters cover, a hit for 6 piercing and 5 fire damage. Edrin takes 11 damage and falls unconscious (0/21 hit points), dying.",
-    "Wolf attacks Ari with Bite: 13 + 4 = 17 against armor class 16, a hit for 4 piercing damage. Ari takes 4 damage (23/44 hit points).",
-    "Ogre attacks Ari with Greatclub: 17 + 6 = 23 against armor class 16, a hit for 9 bludgeoning damage. Ari takes 9 damage (14/44 hit points)."
+    "Edrin attacks Wolf with Rapier: 16 + 2 = 18 against armor class 12, not proficient, a hit for 6 piercing damage, Savage Attacker. Wolf takes 6 damage (5/11 hit points).",
+    "Ari attacks Ogre with Longbow: 3 + 4 = 7 against armor class 13, behind half cover, a miss.",
+    "Ari attacks Ogre with Longbow: 9 + 4 = 13 against armor class 13, behind half cover, a hit for 8 piercing damage, Savage Attacker. Ogre takes 8 damage (60/68 hit points).",
+    "Hound attacks Edrin with Fire Breath: dexterity save 3 + 9 = 12 against 12, saved. 9 fire damage. Edrin takes 9 damage (1/21 hit points).",
+    "Hound attacks Ari with Fire Breath: dexterity save 6 + 1 = 7 against 12, failed. 18 fire damage. Ari takes 18 damage (7/44 hit points).",
+    "Hound attacks Mara with Fire Breath: dexterity save 2 + 0 = 2 against 12, failed. 18 fire damage. Mara takes 18 damage and falls unconscious (0/11 hit points), dying.",
+    "Wolf attacks Edrin with Bite: 5 + 4 = 9 against armor class 18, behind three-quarters cover, a miss.",
+    "Ogre attacks Ari with Greatclub: 5 + 6 = 11 against armor class 16, a miss."
    ],
    "after": {
     "Ari": {
      "armor_class": 16,
-     "hit_points_current": 14,
+     "hit_points_current": 7,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -2311,27 +2318,27 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 0,
+     "hit_points_current": 1,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 0,
+     "resources": {},
      "conditions": [
       "unconscious"
      ],
      "death_save_failures": 0
     },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 11,
-     "resources": {},
-     "conditions": []
-    },
     "foes": [
      "Bandit: dead",
-     "Wolf: 11/11 hit points",
-     "Ogre: 65/68 hit points",
+     "Wolf: 5/11 hit points",
+     "Ogre: 60/68 hit points",
      "Hound: 58/58 hit points"
     ]
    }
@@ -2341,11 +2348,62 @@
    "shown": [
     "Edrin gives Mara a Bardic Inspiration die, a d6 (1 of 3 uses left).",
     "Ari: Dexterity (Stealth) check with disadvantage (Chain Mail): d20 2 (rolled 2 and 9), ability +1, proficiency +3 = 6 against 15. Failure.",
-    "Hound attacks Edrin with Fire Breath: dexterity save 9 + 4 = 13 against 12, saved. 8 fire damage. Edrin takes 8 damage (13/21 hit points).",
-    "Hound attacks Ari with Fire Breath: dexterity save 6 + 1 = 7 against 12, failed. 17 fire damage. Ari takes 17 damage and falls unconscious (0/44 hit points), dying.",
-    "Hound attacks Mara with Fire Breath: dexterity save 6 + 0 + 5 (Bardic Inspiration d6) = 11 against 12, failed. 17 fire damage. Mara takes 17 damage and falls unconscious (0/11 hit points), dying.",
-    "Wolf attacks Edrin with Bite: 5 + 4 = 9 against armor class 13, a miss.",
-    "Ogre attacks Edrin with Greatclub: 20 + 6 = 26 against armor class 13, a critical hit for 20 bludgeoning damage. Edrin takes 20 damage and falls unconscious (0/21 hit points), dying."
+    "Edrin attacks Wolf with Rapier: 15 + 2 = 17 against armor class 12, not proficient, a hit for 9 piercing damage, Savage Attacker. Wolf takes 9 damage and dies.",
+    "Hound attacks Ari with Bite: 9 + 5 = 14 against armor class 16, a miss.",
+    "Hound attacks Ari with Bite: 6 + 5 = 11 against armor class 16, a miss.",
+    "Ogre attacks Ari with Greatclub: 6 + 6 = 12 against armor class 16, a miss.",
+    "Mara attacks Hound with an unarmed strike: 5 + 2 = 7 against armor class 15, a miss."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 16,
+     "hit_points_current": 7,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 1,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    },
+    "foes": [
+     "Bandit: dead",
+     "Wolf: dead",
+     "Ogre: 60/68 hit points",
+     "Hound: 58/58 hit points"
+    ]
+   }
+  },
+  {
+   "turn": 15,
+   "shown": [
+    "Edrin attacks Hound with Rapier: 10 + 2 = 12 against armor class 15, not proficient, a miss.",
+    "Ari attacks Ogre with Longsword: 20 + 6 = 26 against armor class 11, a critical hit for 14 slashing damage, Savage Attacker. Ogre takes 14 damage (46/68 hit points).",
+    "Ari attacks Ogre with Longsword: 4 + 6 = 10 against armor class 11, a miss.",
+    "Hound attacks Ari with Bite: 7 + 5 = 12 against armor class 16, a miss.",
+    "Hound attacks Ari with Bite: 14 + 5 = 19 against armor class 16, a hit for 8 piercing and 1 fire damage. Ari takes 9 damage and falls unconscious (0/44 hit points), dying.",
+    "Ogre attacks Edrin with Greatclub: 5 + 6 = 11 against armor class 13, a miss.",
+    "Edrin recovers 9 hit points (10/21).",
+    "Edrin spends a level 1 spell slot."
    ],
    "after": {
     "Ari": {
@@ -2367,65 +2425,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 0,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {},
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0
-    },
-    "foes": [
-     "Bandit: dead",
-     "Wolf: 11/11 hit points",
-     "Ogre: 65/68 hit points",
-     "Hound: 58/58 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 15,
-   "shown": [
-    "Edrin attacks Hound with Rapier: 10 + 2 = 12 against armor class 15, not proficient, a miss.",
-    "Ari attacks Ogre with Longsword: 20 + 6 = 26 against armor class 11, a critical hit for 13 slashing damage. Ogre takes 13 damage (52/68 hit points).",
-    "Ari attacks Ogre with Longsword: 14 + 6 = 20 against armor class 11, a hit for 7 slashing damage. Ogre takes 7 damage (45/68 hit points).",
-    "Hound attacks Edrin with Bite: 12 + 5 = 17 against armor class 13, a hit for 7 piercing and 4 fire damage. Edrin takes 11 damage (10/21 hit points).",
-    "Hound attacks Edrin with Bite: 10 + 5 = 15 against armor class 13, a hit for 5 piercing and 1 fire damage. Edrin takes 6 damage (4/21 hit points).",
-    "Wolf attacks Edrin with Bite: 5 + 4 = 9 against armor class 13, a miss.",
-    "Ogre attacks Edrin with Greatclub: 19 + 6 = 25 against armor class 13, a hit for 10 bludgeoning damage. Edrin takes 10 damage and falls unconscious (0/21 hit points), dying.",
-    "Edrin recovers 9 hit points (9/21) and is no longer unconscious.",
-    "Edrin spends a level 1 spell slot."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 16,
-     "hit_points_current": 44,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [],
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 9,
+     "hit_points_current": 10,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -2441,8 +2441,8 @@
     },
     "foes": [
      "Bandit: dead",
-     "Wolf: 11/11 hit points",
-     "Ogre: 45/68 hit points",
+     "Wolf: dead",
+     "Ogre: 46/68 hit points",
      "Hound: 58/58 hit points"
     ]
    }
@@ -2452,17 +2452,16 @@
    "shown": [
     "Edrin attacks Hound with Vicious Mockery: wisdom save 16 + 1 = 17 against 13, saved. No damage.",
     "Ari attacks Ogre with Longsword: 3 + 6 = 9 against armor class 11, a miss.",
-    "Ari attacks Ogre with Longsword: 14 + 6 = 20 against armor class 11, a hit for 6 slashing damage. Ogre takes 6 damage (39/68 hit points).",
-    "Hound attacks Edrin with Fire Breath: dexterity save 18 + 4 = 22 against 12, saved. 12 fire damage. Edrin takes 12 damage and falls unconscious (0/21 hit points), dying.",
-    "Hound attacks Ari with Fire Breath: dexterity save 15 + 1 = 16 against 12, saved. 12 fire damage. Ari takes 12 damage (32/44 hit points).",
-    "Hound attacks Mara with Fire Breath: dexterity save 5 + 0 = 5 against 12, failed. 24 fire damage. Mara takes 24 damage and dies.",
-    "Wolf attacks Ari with Bite: 18 + 4 = 22 against armor class 16, a hit for 3 piercing damage. Ari takes 3 damage (29/44 hit points).",
-    "Ogre attacks Ari with Greatclub: 3 + 6 = 9 against armor class 16, a miss."
+    "Ari attacks Ogre with Longsword: 14 + 6 = 20 against armor class 11, a hit for 6 slashing damage, Savage Attacker. Ogre takes 6 damage (40/68 hit points).",
+    "Hound attacks Edrin with Fire Breath: dexterity save 3 + 4 = 7 against 12, failed. 18 fire damage. Edrin takes 18 damage and falls unconscious (0/21 hit points), dying.",
+    "Hound attacks Ari with Fire Breath: dexterity save 16 + 1 = 17 against 12, saved. 9 fire damage. Ari takes 9 damage (35/44 hit points).",
+    "Hound attacks Mara with Fire Breath: dexterity save 2 + 0 = 2 against 12, failed. 18 fire damage. Mara takes 18 damage and falls unconscious (0/11 hit points), dying.",
+    "Ogre attacks Ari with Greatclub: 14 + 6 = 20 against armor class 16, a hit for 16 bludgeoning damage. Ari takes 16 damage (19/44 hit points)."
    ],
    "after": {
     "Ari": {
      "armor_class": 16,
-     "hit_points_current": 29,
+     "hit_points_current": 19,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -2492,14 +2491,14 @@
      "hit_points_current": 0,
      "resources": {},
      "conditions": [
-      "unconscious",
-      "dead"
-     ]
+      "unconscious"
+     ],
+     "death_save_failures": 0
     },
     "foes": [
      "Bandit: dead",
-     "Wolf: 11/11 hit points",
-     "Ogre: 39/68 hit points",
+     "Wolf: dead",
+     "Ogre: 40/68 hit points",
      "Hound: 58/58 hit points"
     ]
    }
@@ -2509,16 +2508,68 @@
    "shown": [
     "Edrin attacks Hound with Vicious Mockery: wisdom save 13 + 1 = 14 against 13, saved. No damage.",
     "Ari attacks Hound with Longsword: 6 + 6 = 12 against armor class 15, a miss.",
-    "Ari attacks Hound with Longsword: 17 + 6 = 23 against armor class 15, a hit for 10 slashing damage. Hound takes 10 damage (48/58 hit points).",
-    "Hound attacks Edrin with Bite: 5 + 5 = 10 against armor class 13, a miss.",
-    "Hound attacks Edrin with Bite: 3 + 5 = 8 against armor class 13, a miss.",
-    "Wolf attacks Ari with Bite: 18 + 4 = 22 against armor class 16, a hit for 4 piercing damage. Ari takes 4 damage (25/44 hit points).",
-    "Ogre attacks Ari with Greatclub: 8 + 6 = 14 against armor class 16, a miss."
+    "Ari attacks Hound with Longsword: 17 + 6 = 23 against armor class 15, a hit for 10 slashing damage, Savage Attacker. Hound takes 10 damage (48/58 hit points).",
+    "Hound attacks Ari with Bite: 3 + 5 = 8 against armor class 16, a miss.",
+    "Hound attacks Ari with Bite: 18 + 5 = 23 against armor class 16, a hit for 7 piercing and 2 fire damage. Ari takes 9 damage (10/44 hit points).",
+    "Ogre attacks Ari with Greatclub: 15 + 6 = 21 against armor class 16, a hit for 19 bludgeoning damage. Ari takes 19 damage and falls unconscious (0/44 hit points), dying."
    ],
    "after": {
     "Ari": {
      "armor_class": 16,
-     "hit_points_current": 25,
+     "hit_points_current": 0,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [
+      "unconscious"
+     ],
+     "death_save_failures": 0,
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 21,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    },
+    "foes": [
+     "Bandit: dead",
+     "Wolf: dead",
+     "Ogre: 40/68 hit points",
+     "Hound: 48/58 hit points"
+    ]
+   }
+  },
+  {
+   "turn": 18,
+   "shown": [
+    "Edrin attacks Hound with Vicious Mockery: wisdom save 9 + 1 = 10 against 13, failed. 4 psychic damage. Hound takes 4 damage (44/58 hit points).",
+    "Ari attacks Ogre with Longsword: 14 + 6 = 20 against armor class 11, a hit for 11 slashing damage, Savage Attacker. Ogre takes 11 damage (29/68 hit points).",
+    "Ari attacks Ogre with Longsword: 14 + 6 = 20 against armor class 11, a hit for 5 slashing damage. Ogre takes 5 damage (24/68 hit points).",
+    "Hound attacks Ari with Bite: 3 + 5 = 8 against armor class 16, a miss.",
+    "Hound attacks Ari with Bite: 20 + 5 = 25 against armor class 16, a critical hit for 7 piercing and 10 fire damage. Ari takes 17 damage (27/44 hit points).",
+    "Ogre flees.",
+    "Ari attacks Ogre with Longsword as it flees: 14 + 6 = 20 against armor class 11, a hit for 8 slashing damage, Savage Attacker. Ogre takes 8 damage (16/68 hit points)."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 16,
+     "hit_points_current": 27,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -2548,58 +2599,7 @@
     },
     "foes": [
      "Bandit: dead",
-     "Wolf: 11/11 hit points",
-     "Ogre: 39/68 hit points",
-     "Hound: 48/58 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 18,
-   "shown": [
-    "Edrin attacks Hound with Vicious Mockery: wisdom save 9 + 1 = 10 against 13, failed. 4 psychic damage. Hound takes 4 damage (44/58 hit points).",
-    "Ari attacks Ogre with Longsword: 14 + 6 = 20 against armor class 11, a hit for 11 slashing damage. Ogre takes 11 damage (28/68 hit points).",
-    "Ari attacks Ogre with Longsword: 14 + 6 = 20 against armor class 11, a hit for 10 slashing damage. Ogre takes 10 damage (18/68 hit points).",
-    "Hound attacks Edrin with Bite: 12 + 5 = 17 against armor class 13, a hit for 5 piercing and 5 fire damage. Edrin takes 10 damage (11/21 hit points).",
-    "Hound attacks Edrin with Bite: 18 + 5 = 23 against armor class 13, a hit for 6 piercing and 1 fire damage. Edrin takes 7 damage (4/21 hit points).",
-    "Wolf attacks Ari with Bite: 14 + 4 = 18 against armor class 16, a hit for 8 piercing damage. Ari takes 8 damage (17/44 hit points).",
-    "Ogre flees.",
-    "Ari attacks Ogre with Longsword as it flees: 14 + 6 = 20 against armor class 11, a hit for 8 slashing damage. Ogre takes 8 damage (10/68 hit points)."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 16,
-     "hit_points_current": 17,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [],
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 4,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": []
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 11,
-     "resources": {},
-     "conditions": []
-    },
-    "foes": [
-     "Bandit: dead",
-     "Wolf: 11/11 hit points",
+     "Wolf: dead",
      "Ogre: fled",
      "Hound: 44/58 hit points"
     ]
@@ -2611,9 +2611,8 @@
     "Edrin attacks Hound with Vicious Mockery: wisdom save 20 + 1 = 21 against 13, saved. No damage.",
     "Ari attacks Hound with Longsword: 2 + 6 = 8 against armor class 15, a miss.",
     "Ari attacks Hound with Longsword: 6 + 6 = 12 against armor class 15, a miss.",
-    "Hound attacks Edrin with Bite: 11 + 5 = 16 against armor class 13, a hit for 5 piercing and 6 fire damage. Edrin takes 11 damage and falls unconscious (0/21 hit points), dying.",
-    "Hound attacks Ari with Bite: 14 + 5 = 19 against armor class 16, a hit for 11 piercing and 5 fire damage. Ari takes 16 damage (1/44 hit points).",
-    "Wolf attacks Ari with Bite: 17 + 4 = 21 against armor class 16, a hit for 3 piercing damage. Ari takes 3 damage and falls unconscious (0/44 hit points), dying."
+    "Hound attacks Ari with Bite: 11 + 5 = 16 against armor class 16, a hit for 5 piercing and 6 fire damage. Ari takes 11 damage (16/44 hit points).",
+    "Hound attacks Ari with Bite: 14 + 5 = 19 against armor class 16, a hit for 11 piercing and 5 fire damage. Ari takes 16 damage and falls unconscious (0/44 hit points), dying."
    ],
    "after": {
     "Ari": {
@@ -2635,16 +2634,13 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 0,
+     "hit_points_current": 21,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0
+     "conditions": []
     },
     "Mara": {
      "armor_class": 12,
@@ -2654,7 +2650,7 @@
     },
     "foes": [
      "Bandit: dead",
-     "Wolf: 11/11 hit points",
+     "Wolf: dead",
      "Ogre: fled",
      "Hound: 44/58 hit points"
     ]
@@ -2666,15 +2662,66 @@
     "Ari now has Leather Armor equipped.",
     "Ari: Dexterity saving throw: d20 1, ability +1 = 2 against 20. Failure.",
     "Rockfall goes off: 3 damage. Ari takes 3 damage (41/44 hit points).",
-    "Hound attacks Edrin with Fire Breath: dexterity save 14 + 4 = 18 against 12, saved. 10 fire damage. Edrin takes 10 damage (11/21 hit points).",
-    "Hound attacks Ari with Fire Breath: dexterity save 9 + 1 = 10 against 12, failed. 20 fire damage. Ari takes 20 damage (21/44 hit points).",
-    "Hound attacks Mara with Fire Breath: dexterity save 4 + 0 = 4 against 12, failed. 20 fire damage. Mara takes 20 damage and falls unconscious (0/11 hit points), dying.",
-    "Wolf attacks Ari with Bite: 17 + 4 = 21 against armor class 12, a hit for 5 piercing damage. Ari takes 5 damage (16/44 hit points)."
+    "Edrin attacks Hound with Rapier: 7 + 2 = 9 against armor class 15, not proficient, a miss.",
+    "Ari attacks Hound with Longsword: 17 + 6 = 23 against armor class 15, a hit for 11 slashing damage, Savage Attacker. Hound takes 11 damage (33/58 hit points).",
+    "Ari attacks Hound with Longsword: 14 + 6 = 20 against armor class 15, a hit for 8 slashing damage. Hound takes 8 damage (25/58 hit points).",
+    "Hound attacks Ari with Bite: 9 + 5 = 14 against armor class 12, a hit for 5 piercing and 4 fire damage. Ari takes 9 damage (32/44 hit points).",
+    "Hound attacks Ari with Bite: 3 + 5 = 8 against armor class 12, a miss."
    ],
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 16,
+     "hit_points_current": 32,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "shield": false,
+      "leather armor": true
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 21,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    },
+    "foes": [
+     "Bandit: dead",
+     "Wolf: dead",
+     "Ogre: fled",
+     "Hound: 25/58 hit points"
+    ]
+   }
+  },
+  {
+   "turn": 21,
+   "shown": [
+    "Edrin attacks Hound with Rapier: 7 + 2 = 9 against armor class 15, not proficient, a miss.",
+    "Ari attacks Hound with Longsword: 12 + 6 = 18 against armor class 15, a hit for 9 slashing damage, Savage Attacker. Hound takes 9 damage (16/58 hit points).",
+    "Ari attacks Hound with Longsword: 19 + 6 = 25 against armor class 15, a hit for 4 slashing damage. Hound takes 4 damage (12/58 hit points).",
+    "Hound attacks Edrin with Fire Breath: dexterity save 20 + 4 = 24 against 12, saved. 10 fire damage. Edrin takes 10 damage (11/21 hit points).",
+    "Hound attacks Ari with Fire Breath: dexterity save 8 + 1 = 9 against 12, failed. 20 fire damage. Ari takes 20 damage (12/44 hit points).",
+    "Hound attacks Mara with Fire Breath: dexterity save 5 + 0 = 5 against 12, failed. 20 fire damage. Mara takes 20 damage and falls unconscious (0/11 hit points), dying."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 12,
+     "hit_points_current": 12,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -2708,62 +2755,9 @@
     },
     "foes": [
      "Bandit: dead",
-     "Wolf: 11/11 hit points",
+     "Wolf: dead",
      "Ogre: fled",
-     "Hound: 44/58 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 21,
-   "shown": [
-    "Hound attacks Edrin with Bite: 12 + 5 = 17 against armor class 13, a hit for 8 piercing and 6 fire damage. Edrin takes 14 damage and falls unconscious (0/21 hit points), dying.",
-    "Hound attacks Ari with Bite: 20 + 5 = 25 against armor class 12, a critical hit for 10 piercing and 9 fire damage. Ari takes 19 damage and falls unconscious (0/44 hit points), dying.",
-    "Wolf attacks Mara with Bite: 19 + 4 = 23 against armor class 12, a hit for 7 piercing damage. Mara takes 7 damage (4/11 hit points)."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0,
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "shield": false,
-      "leather armor": true
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 0,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 4,
-     "resources": {},
-     "conditions": []
-    },
-    "foes": [
-     "Bandit: dead",
-     "Wolf: 11/11 hit points",
-     "Ogre: fled",
-     "Hound: 44/58 hit points"
+     "Hound: 12/58 hit points"
     ]
    }
   },
@@ -2771,9 +2765,13 @@
    "turn": 22,
    "shown": [
     "Ari: Dexterity (Stealth) check: d20 9, ability +1, proficiency +3 = 13 against 15. Failure.",
-    "Hound attacks Edrin with Bite: 14 + 5 = 19 against armor class 13, a hit for 7 piercing and 2 fire damage. Edrin takes 9 damage (12/21 hit points).",
-    "Hound attacks Edrin with Bite: 12 + 5 = 17 against armor class 13, a hit for 8 piercing and 6 fire damage. Edrin takes 14 damage and falls unconscious (0/21 hit points), dying.",
-    "Wolf attacks Mara with Bite: 3 + 4 = 7 against armor class 12, a miss."
+    "Edrin attacks Hound with Rapier: 4 + 2 = 6 against armor class 15, not proficient, a miss.",
+    "Ari attacks Hound with Longsword: 14 + 6 = 20 against armor class 15, a hit for 7 slashing damage, Savage Attacker. Hound takes 7 damage (5/58 hit points).",
+    "Ari attacks Hound with Longsword: 12 + 6 = 18 against armor class 15, a hit for 8 slashing damage. Hound takes 8 damage and dies.",
+    "Mara no longer holds a Bardic Inspiration d6 from Edrin: its hour is over.",
+    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored.",
+    "Ari recovers 1 of the Arrows.",
+    "The fight is over."
    ],
    "after": {
     "Ari": {
@@ -2793,46 +2791,33 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 0,
+     "hit_points_current": 11,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0
+     "conditions": []
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 4,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
-    },
-    "foes": [
-     "Bandit: dead",
-     "Wolf: 11/11 hit points",
-     "Ogre: fled",
-     "Hound: 44/58 hit points"
-    ]
+    }
    }
   },
   {
    "turn": 23,
    "shown": [
     "Ari now has Shield equipped.",
-    "Hound attacks Edrin with Fire Breath: dexterity save 17 + 4 = 21 against 12, saved. 8 fire damage. Edrin takes 8 damage (13/21 hit points).",
-    "Hound attacks Ari with Fire Breath: dexterity save 14 + 1 = 15 against 12, saved. 8 fire damage. Ari takes 8 damage (36/44 hit points).",
-    "Hound attacks Mara with Fire Breath: dexterity save 6 + 0 = 6 against 12, failed. 17 fire damage. Mara takes 17 damage and dies.",
-    "Wolf attacks Ari with Bite: 6 + 4 = 10 against armor class 14, a miss.",
-    "Ari recovers 1 of the Arrows.",
-    "The fight is over."
+    "A fight begins: Basilisk.",
+    "Initiative: Edrin 22, Mara 20, Basilisk 17, Ari 2."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 36,
+     "hit_points_current": 44,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -2847,7 +2832,142 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 13,
+     "hit_points_current": 11,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    },
+    "foes": [
+     "Basilisk: 52/52 hit points"
+    ]
+   }
+  },
+  {
+   "turn": 24,
+   "shown": [
+    "Ari no longer has Shield equipped.",
+    "Basilisk attacks Mara with Bite: 10 + 5 = 15 against armor class 12, a hit for 15 piercing and 6 poison damage. Mara takes 21 damage and falls unconscious (0/11 hit points), dying."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 12,
+     "hit_points_current": 44,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "leather armor": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 11,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 0,
+     "resources": {},
+     "conditions": [
+      "unconscious"
+     ],
+     "death_save_failures": 0
+    },
+    "foes": [
+     "Basilisk: 52/52 hit points"
+    ]
+   }
+  },
+  {
+   "turn": 25,
+   "shown": [
+    "Ari now has Shield equipped.",
+    "Basilisk attacks Mara with Bite: 19 + 5 = 24 against armor class 12, a hit for 11 piercing and 8 poison damage. Mara takes 19 damage and falls unconscious (0/11 hit points), dying."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 14,
+     "hit_points_current": 44,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "leather armor": true,
+      "shield": true
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 11,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 0,
+     "resources": {},
+     "conditions": [
+      "unconscious"
+     ],
+     "death_save_failures": 0
+    },
+    "foes": [
+     "Basilisk: 52/52 hit points"
+    ]
+   }
+  },
+  {
+   "turn": 26,
+   "shown": [
+    "Ari no longer has Shield equipped.",
+    "Basilisk attacks Mara with Bite: 20 + 5 = 25 against armor class 12, a critical hit for 18 piercing and 8 poison damage. Mara takes 26 damage and dies."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 12,
+     "hit_points_current": 44,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "leather armor": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 11,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -2863,132 +2983,9 @@
       "unconscious",
       "dead"
      ]
-    }
-   }
-  },
-  {
-   "turn": 24,
-   "shown": [
-    "Ari no longer has Shield equipped.",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 12,
-     "hit_points_current": 44,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [],
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "leather armor": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 13,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": []
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 11,
-     "resources": {},
-     "conditions": []
-    }
-   }
-  },
-  {
-   "turn": 25,
-   "shown": [
-    "Ari now has Shield equipped."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 14,
-     "hit_points_current": 44,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [],
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "leather armor": true,
-      "shield": true
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 13,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": []
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 11,
-     "resources": {},
-     "conditions": []
-    }
-   }
-  },
-  {
-   "turn": 26,
-   "shown": [
-    "Ari no longer has Shield equipped.",
-    "A fight begins: Ghast, Ghoul 1, Ghoul 2, Ghoul 3.",
-    "Initiative: Edrin 22, Ari 18, Ghast 16, Ghoul 1 11, Ghoul 2 11, Ghoul 3 11, Mara 2."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 12,
-     "hit_points_current": 44,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [],
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "leather armor": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 13,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": []
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 11,
-     "resources": {},
-     "conditions": []
     },
     "foes": [
-     "Ghast: 36/36 hit points",
-     "Ghoul 1: 22/22 hit points",
-     "Ghoul 2: 22/22 hit points",
-     "Ghoul 3: 22/22 hit points"
+     "Basilisk: 52/52 hit points"
     ]
    }
   },
@@ -2996,232 +2993,8 @@
    "turn": 27,
    "shown": [
     "Ari now has Shield equipped.",
-    "Ghast attacks Ari with Bite: 16 + 5 = 21 against armor class 14, a hit for 5 piercing and 11 necrotic damage. Ari takes 16 damage (28/44 hit points).",
-    "Ghoul 1 attacks Ari with Bite: 18 + 4 = 22 against armor class 14, a hit for 3 piercing and 5 necrotic damage. Ari takes 8 damage (20/44 hit points).",
-    "Ghoul 1 attacks Ari with Bite: 5 + 4 = 9 against armor class 14, a miss.",
-    "Ghoul 2 attacks Mara with Bite: 16 + 4 = 20 against armor class 12, a hit for 5 piercing and 3 necrotic damage. Mara takes 8 damage (3/11 hit points).",
-    "Ghoul 2 attacks Mara with Bite: 9 + 4 = 13 against armor class 12, a hit for 3 piercing and 6 necrotic damage. Mara takes 9 damage and falls unconscious (0/11 hit points), dying.",
-    "Ghoul 3 attacks Ari with Bite: 15 + 4 = 19 against armor class 14, a hit for 7 piercing and 5 necrotic damage. Ari takes 12 damage (8/44 hit points).",
-    "Ghoul 3 attacks Ari with Bite: 10 + 4 = 14 against armor class 14, a hit for 3 piercing and 6 necrotic damage. Ari takes 9 damage and falls unconscious (0/44 hit points), dying."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 14,
-     "hit_points_current": 0,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0,
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "leather armor": true,
-      "shield": true
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 13,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": []
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {},
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0
-    },
-    "foes": [
-     "Ghast: 36/36 hit points",
-     "Ghoul 1: 22/22 hit points",
-     "Ghoul 2: 22/22 hit points",
-     "Ghoul 3: 22/22 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 28,
-   "shown": [
-    "Ari no longer has Shield equipped.",
-    "Ghast attacks Ari with Bite: 12 + 5 = 17 against armor class 12, a hit for 6 piercing and 7 necrotic damage. Ari takes 13 damage (31/44 hit points).",
-    "Ghoul 1 attacks Ari with Bite: 13 + 4 = 17 against armor class 12, a hit for 7 piercing and 3 necrotic damage. Ari takes 10 damage (21/44 hit points).",
-    "Ghoul 1 attacks Ari with Bite: 5 + 4 = 9 against armor class 12, a miss.",
-    "Ghoul 2 attacks Mara with Bite: 14 + 4 = 18 against armor class 12, a hit for 5 piercing and 1 necrotic damage. Mara takes 6 damage (5/11 hit points).",
-    "Ghoul 2 attacks Mara with Bite: 10 + 4 = 14 against armor class 12, a hit for 6 piercing and 4 necrotic damage. Mara takes 10 damage and falls unconscious (0/11 hit points), dying.",
-    "Ghoul 3 attacks Ari with Bite: 8 + 4 = 12 against armor class 12, a hit for 4 piercing and 6 necrotic damage. Ari takes 10 damage (11/44 hit points).",
-    "Ghoul 3 attacks Ari with Bite: 20 + 4 = 24 against armor class 12, a critical hit for 7 piercing and 4 necrotic damage. Ari takes 11 damage and falls unconscious (0/44 hit points), dying."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0,
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "leather armor": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 13,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": []
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {},
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0
-    },
-    "foes": [
-     "Ghast: 36/36 hit points",
-     "Ghoul 1: 22/22 hit points",
-     "Ghoul 2: 22/22 hit points",
-     "Ghoul 3: 22/22 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 29,
-   "shown": [
-    "Ari now has Shield equipped.",
-    "Ghast attacks Ari with Bite: 18 + 5 = 23 against armor class 14, a hit for 8 piercing and 3 necrotic damage. Ari takes 11 damage (33/44 hit points).",
-    "Ghoul 1 attacks Ari with Bite: 7 + 4 = 11 against armor class 14, a miss.",
-    "Ghoul 1 attacks Ari with Bite: 18 + 4 = 22 against armor class 14, a hit for 3 piercing and 6 necrotic damage. Ari takes 9 damage (24/44 hit points).",
-    "Ghoul 2 attacks Mara with Bite: 8 + 4 = 12 against armor class 12, a hit for 5 piercing and 1 necrotic damage. Mara takes 6 damage (5/11 hit points).",
-    "Ghoul 2 attacks Mara with Bite: 4 + 4 = 8 against armor class 12, a miss.",
-    "Ghoul 3 attacks Ari with Bite: 12 + 4 = 16 against armor class 14, a hit for 8 piercing and 5 necrotic damage. Ari takes 13 damage (11/44 hit points).",
-    "Ghoul 3 attacks Ari with Bite: 17 + 4 = 21 against armor class 14, a hit for 8 piercing and 2 necrotic damage. Ari takes 10 damage (1/44 hit points)."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 14,
-     "hit_points_current": 1,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [],
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "leather armor": true,
-      "shield": true
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 13,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": []
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 5,
-     "resources": {},
-     "conditions": []
-    },
-    "foes": [
-     "Ghast: 36/36 hit points",
-     "Ghoul 1: 22/22 hit points",
-     "Ghoul 2: 22/22 hit points",
-     "Ghoul 3: 22/22 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 30,
-   "shown": [
-    "Ari no longer has Shield equipped.",
-    "Ghast attacks Ari with Bite: 17 + 5 = 22 against armor class 12, a hit for 6 piercing and 9 necrotic damage. Ari takes 15 damage and falls unconscious (0/44 hit points), dying.",
-    "Ghoul 1 attacks Edrin with Bite: 17 + 4 = 21 against armor class 13, a hit for 5 piercing and 6 necrotic damage. Edrin takes 11 damage (2/21 hit points).",
-    "Ghoul 1 attacks Edrin with Bite: 5 + 4 = 9 against armor class 13, a miss.",
-    "Ghoul 2 attacks Mara with Bite: 17 + 4 = 21 against armor class 12, a hit for 4 piercing and 4 necrotic damage. Mara takes 8 damage and falls unconscious (0/11 hit points), dying.",
-    "Ghoul 2 attacks Edrin with Bite: 8 + 4 = 12 against armor class 13, a miss.",
-    "Ghoul 3 attacks Edrin with Bite: 3 + 4 = 7 against armor class 13, a miss.",
-    "Ghoul 3 attacks Edrin with Bite: 9 + 4 = 13 against armor class 13, a hit for 6 piercing and 1 necrotic damage. Edrin takes 7 damage and falls unconscious (0/21 hit points), dying.",
+    "Basilisk attacks Mara with Bite: 10 + 5 = 15 against armor class 12, a hit for 13 piercing and 6 poison damage. Mara takes 19 damage and falls unconscious (0/11 hit points), dying.",
     "The fight is over."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0,
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "leather armor": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 0,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {},
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0
-    }
-   }
-  },
-  {
-   "turn": 31,
-   "shown": [
-    "Ari now has Shield equipped.",
-    "Mara: Dexterity saving throw: d20 14 = 14 against 15. Failure.",
-    "Rockfall: 7 damage. Mara takes 7 damage (4/11 hit points)."
    ],
    "after": {
     "Ari": {
@@ -3241,7 +3014,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 11,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -3251,7 +3024,168 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 4,
+     "hit_points_current": 0,
+     "resources": {},
+     "conditions": [
+      "unconscious"
+     ],
+     "death_save_failures": 0
+    }
+   }
+  },
+  {
+   "turn": 28,
+   "shown": [
+    "Ari no longer has Shield equipped."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 12,
+     "hit_points_current": 44,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "leather armor": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 11,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    }
+   }
+  },
+  {
+   "turn": 29,
+   "shown": [
+    "Ari now has Shield equipped.",
+    "Ari: Strength saving throw: d20 4, ability +3, proficiency +3 = 10 against 15. Failure.",
+    "Freezing gale: 12 damage. Ari takes 12 damage (32/44 hit points)."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 14,
+     "hit_points_current": 32,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "leather armor": true,
+      "shield": true
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 11,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    }
+   }
+  },
+  {
+   "turn": 30,
+   "shown": [
+    "Ari no longer has Shield equipped."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 12,
+     "hit_points_current": 32,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "leather armor": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 11,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
+     "resources": {},
+     "conditions": []
+    }
+   }
+  },
+  {
+   "turn": 31,
+   "shown": [
+    "Ari now has Shield equipped."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 14,
+     "hit_points_current": 32,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "leather armor": true,
+      "shield": true
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 11,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": []
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     }
@@ -3265,7 +3199,7 @@
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 44,
+     "hit_points_current": 32,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3280,7 +3214,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 11,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -3290,7 +3224,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 4,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     }
@@ -3304,7 +3238,7 @@
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 32,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3319,7 +3253,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 11,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -3329,7 +3263,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 4,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     }
@@ -3343,7 +3277,7 @@
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 44,
+     "hit_points_current": 32,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3358,7 +3292,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 11,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -3368,7 +3302,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 4,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     }
@@ -3384,7 +3318,7 @@
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 32,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3399,7 +3333,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 11,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -3409,7 +3343,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 4,
+     "hit_points_current": 11,
      "resources": {},
      "conditions": []
     },
@@ -3427,18 +3361,18 @@
    "turn": 36,
    "shown": [
     "Ari no longer has Shield equipped.",
-    "Knight attacks Mara with Heavy Crossbow: 17 + 2 = 19 against armor class 12, a hit for 12 piercing and 5 radiant damage. Mara takes 17 damage and dies.",
+    "Knight attacks Mara with Heavy Crossbow: 17 + 2 = 19 against armor class 12, a hit for 12 piercing and 5 radiant damage. Mara takes 17 damage and falls unconscious (0/11 hit points), dying.",
     "Knight attacks Edrin with Heavy Crossbow: 5 + 2 = 7 against armor class 13, a miss.",
     "Guard 1 attacks Edrin with Spear: 3 + 3 = 6 against armor class 13, a miss.",
-    "Guard 2 attacks Edrin with Spear: 20 + 3 = 23 against armor class 13, a critical hit for 6 piercing damage. Edrin takes 6 damage (15/21 hit points).",
-    "Guard 3 attacks Ari with Spear: 18 + 3 = 21 against armor class 12, a hit for 5 piercing damage. Ari takes 5 damage (39/44 hit points).",
-    "Guard 4 attacks Ari with Spear: 17 + 3 = 20 against armor class 12, a hit for 3 piercing damage. Ari takes 3 damage (36/44 hit points).",
-    "Guard 5 attacks Ari with Spear: 13 + 3 = 16 against armor class 12, a hit for 5 piercing damage. Ari takes 5 damage (31/44 hit points)."
+    "Guard 2 attacks Edrin with Spear: 20 + 3 = 23 against armor class 13, a critical hit for 6 piercing damage. Edrin takes 6 damage (5/21 hit points).",
+    "Guard 3 attacks Ari with Spear: 18 + 3 = 21 against armor class 12, a hit for 5 piercing damage. Ari takes 5 damage (27/44 hit points).",
+    "Guard 4 attacks Ari with Spear: 17 + 3 = 20 against armor class 12, a hit for 3 piercing damage. Ari takes 3 damage (24/44 hit points).",
+    "Guard 5 attacks Ari with Spear: 13 + 3 = 16 against armor class 12, a hit for 5 piercing damage. Ari takes 5 damage (19/44 hit points)."
    ],
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 31,
+     "hit_points_current": 19,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3453,7 +3387,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 15,
+     "hit_points_current": 5,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -3466,9 +3400,9 @@
      "hit_points_current": 0,
      "resources": {},
      "conditions": [
-      "unconscious",
-      "dead"
-     ]
+      "unconscious"
+     ],
+     "death_save_failures": 0
     },
     "foes": [
      "Knight: 52/52 hit points",
@@ -3485,17 +3419,17 @@
    "shown": [
     "Ari now has Shield equipped.",
     "Knight attacks Mara with Heavy Crossbow: 11 + 2 = 13 against armor class 12, a hit for 13 piercing and 3 radiant damage. Mara takes 16 damage and falls unconscious (0/11 hit points), dying.",
-    "Knight attacks Edrin with Heavy Crossbow: 16 + 2 = 18 against armor class 13, a hit for 5 piercing and 2 radiant damage. Edrin takes 7 damage (8/21 hit points).",
-    "Guard 1 attacks Edrin with Spear: 14 + 3 = 17 against armor class 13, a hit for 6 piercing damage. Edrin takes 6 damage (2/21 hit points).",
-    "Guard 2 attacks Edrin with Spear: 15 + 3 = 18 against armor class 13, a hit for 7 piercing damage. Edrin takes 7 damage and falls unconscious (0/21 hit points), dying.",
+    "Knight attacks Edrin with Heavy Crossbow: 16 + 2 = 18 against armor class 13, a hit for 5 piercing and 2 radiant damage. Edrin takes 7 damage and falls unconscious (0/21 hit points), dying.",
+    "Guard 1 attacks Ari with Spear: 14 + 3 = 17 against armor class 14, a hit for 6 piercing damage. Ari takes 6 damage (13/44 hit points).",
+    "Guard 2 attacks Ari with Spear: 15 + 3 = 18 against armor class 14, a hit for 7 piercing damage. Ari takes 7 damage (6/44 hit points).",
     "Guard 3 attacks Ari with Spear: 4 + 3 = 7 against armor class 14, a miss.",
-    "Guard 4 attacks Ari with Spear: 17 + 3 = 20 against armor class 14, a hit for 5 piercing damage. Ari takes 5 damage (26/44 hit points).",
+    "Guard 4 attacks Ari with Spear: 17 + 3 = 20 against armor class 14, a hit for 5 piercing damage. Ari takes 5 damage (1/44 hit points).",
     "Guard 5 attacks Ari with Spear: 4 + 3 = 7 against armor class 14, a miss."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 26,
+     "hit_points_current": 1,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3546,23 +3480,26 @@
     "Ari no longer has Shield equipped.",
     "Knight attacks Mara with Heavy Crossbow: 2 + 2 = 4 against armor class 12, a miss.",
     "Knight attacks Mara with Heavy Crossbow: 13 + 2 = 15 against armor class 12, a hit for 14 piercing and 6 radiant damage. Mara takes 20 damage and falls unconscious (0/11 hit points), dying.",
-    "Guard 1 attacks Edrin with Spear: 19 + 3 = 22 against armor class 13, a hit for 7 piercing damage. Edrin takes 7 damage (14/21 hit points).",
-    "Guard 2 attacks Edrin with Spear: 18 + 3 = 21 against armor class 13, a hit for 5 piercing damage. Edrin takes 5 damage (9/21 hit points).",
-    "Guard 3 attacks Ari with Spear: 5 + 3 = 8 against armor class 12, a miss.",
-    "Guard 4 attacks Ari with Spear: 3 + 3 = 6 against armor class 12, a miss.",
-    "Guard 5 attacks Ari with Spear: 15 + 3 = 18 against armor class 12, a hit for 3 piercing damage. Ari takes 3 damage (23/44 hit points).",
+    "Guard 1 attacks Ari with Spear: 19 + 3 = 22 against armor class 12, a hit for 7 piercing damage. Ari takes 7 damage and falls unconscious (0/44 hit points), dying.",
+    "Guard 2 attacks Edrin with Spear: 18 + 3 = 21 against armor class 13, a hit for 5 piercing damage. Edrin takes 5 damage (16/21 hit points).",
+    "Guard 3 attacks Edrin with Spear: 5 + 3 = 8 against armor class 13, a miss.",
+    "Guard 4 attacks Edrin with Spear: 3 + 3 = 6 against armor class 13, a miss.",
+    "Guard 5 attacks Edrin with Spear: 15 + 3 = 18 against armor class 13, a hit for 3 piercing damage. Edrin takes 3 damage (13/21 hit points).",
     "Joining the fight: Hell Hound.",
     "Initiative: Edrin 19, Mara 13, Knight 12, Guard 1 10, Guard 2 10, Guard 3 10, Guard 4 10, Guard 5 10, Ari 5, Hell Hound 2."
    ],
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 23,
+     "hit_points_current": 0,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
      },
-     "conditions": [],
+     "conditions": [
+      "unconscious"
+     ],
+     "death_save_failures": 0,
      "gear_worn": {
       "chain mail": true,
       "longbow": true,
@@ -3572,7 +3509,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 9,
+     "hit_points_current": 13,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -3603,72 +3540,15 @@
   {
    "turn": 39,
    "shown": [
+    "Death save: 17, a success (1 success, 0 failures).",
     "Death save: 14, a success (1 success, 0 failures).",
+    "Knight attacks Edrin with Heavy Crossbow: 4 + 2 = 6 against armor class 13, a miss.",
     "Knight attacks Edrin with Heavy Crossbow: 10 + 2 = 12 against armor class 13, a miss.",
-    "Knight attacks Edrin with Heavy Crossbow: 10 + 2 = 12 against armor class 13, a miss.",
-    "Guard 1 attacks Edrin with Spear: 20 + 3 = 23 against armor class 13, a critical hit for 8 piercing damage. Edrin takes 8 damage (1/21 hit points).",
-    "Guard 2 attacks Edrin with Spear: 1 + 3 = 4 against armor class 13, a miss.",
-    "Guard 3 attacks Ari with Spear: 9 + 3 = 12 against armor class 12, a hit for 6 piercing damage. Ari takes 6 damage (17/44 hit points).",
-    "Guard 4 attacks Ari with Spear: 11 + 3 = 14 against armor class 12, a hit for 3 piercing damage. Ari takes 3 damage (14/44 hit points).",
-    "Guard 5 attacks Ari with Spear: 19 + 3 = 22 against armor class 12, a hit for 2 piercing damage. Ari takes 2 damage (12/44 hit points).",
-    "Hell Hound attacks Edrin with Fire Breath: dexterity save 18 + 4 = 22 against 12, saved. 6 fire damage. Edrin takes 6 damage and falls unconscious (0/21 hit points), dying.",
-    "Hell Hound attacks Ari with Fire Breath: dexterity save 17 + 1 = 18 against 12, saved. 6 fire damage. Ari takes 6 damage (6/44 hit points)."
-   ],
-   "after": {
-    "Ari": {
-     "armor_class": 12,
-     "hit_points_current": 6,
-     "resources": {
-      "second_wind": 3,
-      "action_surge": 1
-     },
-     "conditions": [],
-     "gear_worn": {
-      "chain mail": true,
-      "longbow": true,
-      "leather armor": true,
-      "shield": false
-     }
-    },
-    "Edrin": {
-     "armor_class": 13,
-     "hit_points_current": 0,
-     "resources": {
-      "spell_slots_1": 4,
-      "spell_slots_2": 2,
-      "bardic_inspiration": 3
-     },
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0
-    },
-    "Mara": {
-     "armor_class": 12,
-     "hit_points_current": 0,
-     "resources": {},
-     "conditions": [
-      "unconscious"
-     ],
-     "death_save_failures": 0
-    },
-    "foes": [
-     "Knight: 52/52 hit points",
-     "Guard 1: 11/11 hit points",
-     "Guard 2: 11/11 hit points",
-     "Guard 3: 11/11 hit points",
-     "Guard 4: 11/11 hit points",
-     "Guard 5: 11/11 hit points",
-     "Hell Hound: 58/58 hit points"
-    ]
-   }
-  },
-  {
-   "turn": 40,
-   "shown": [
-    "Death save: 13, a success (1 success, 0 failures).",
-    "Death save: 14, a success (2 successes, 0 failures).",
-    "Knight attacks Ari with Heavy Crossbow: 15 + 2 = 17 against armor class 12, a hit for 13 piercing and 3 radiant damage. Ari takes 16 damage and falls unconscious (0/44 hit points), dying."
+    "Guard 1 attacks Edrin with Spear: 10 + 3 = 13 against armor class 13, a hit for 6 piercing damage. Edrin takes 6 damage (7/21 hit points).",
+    "Guard 2 attacks Edrin with Spear: 16 + 3 = 19 against armor class 13, a hit for 4 piercing damage. Edrin takes 4 damage (3/21 hit points).",
+    "Guard 3 attacks Edrin with Spear: 1 + 3 = 4 against armor class 13, a miss.",
+    "Guard 4 attacks Edrin with Spear: 9 + 3 = 12 against armor class 13, a miss.",
+    "Guard 5 attacks Edrin with Spear: 19 + 3 = 22 against armor class 13, a hit for 4 piercing damage. Edrin takes 4 damage and falls unconscious (0/21 hit points), dying."
    ],
    "after": {
     "Ari": {
@@ -3723,12 +3603,12 @@
    }
   },
   {
-   "turn": 41,
+   "turn": 40,
    "shown": [
+    "Death save: 13, a success (1 success, 0 failures).",
+    "Death save: 1, two failures (1 success, 2 failures).",
     "Death save: 14, a success (2 successes, 0 failures).",
-    "Death save: 6, a failure (0 successes, 1 failure).",
-    "Death save: 17, a third success: Mara is stable.",
-    "Ari takes 21 damage while dying: a failed death save (2 failures)."
+    "Ari takes 11 damage and dies."
    ],
    "after": {
     "Ari": {
@@ -3739,9 +3619,67 @@
       "action_surge": 1
      },
      "conditions": [
+      "unconscious",
+      "dead"
+     ],
+     "gear_worn": {
+      "chain mail": true,
+      "longbow": true,
+      "leather armor": true,
+      "shield": false
+     }
+    },
+    "Edrin": {
+     "armor_class": 13,
+     "hit_points_current": 0,
+     "resources": {
+      "spell_slots_1": 4,
+      "spell_slots_2": 2,
+      "bardic_inspiration": 3
+     },
+     "conditions": [
       "unconscious"
      ],
-     "death_save_failures": 2,
+     "death_save_failures": 0
+    },
+    "Mara": {
+     "armor_class": 12,
+     "hit_points_current": 0,
+     "resources": {},
+     "conditions": [
+      "unconscious"
+     ],
+     "death_save_failures": 0
+    },
+    "foes": [
+     "Knight: 52/52 hit points",
+     "Guard 1: 11/11 hit points",
+     "Guard 2: 11/11 hit points",
+     "Guard 3: 11/11 hit points",
+     "Guard 4: 11/11 hit points",
+     "Guard 5: 11/11 hit points",
+     "Hell Hound: 58/58 hit points"
+    ]
+   }
+  },
+  {
+   "turn": 41,
+   "shown": [
+    "Death save: 14, a success (2 successes, 0 failures).",
+    "Death save: 17, a third success: Mara is stable."
+   ],
+   "after": {
+    "Ari": {
+     "armor_class": 12,
+     "hit_points_current": 0,
+     "resources": {
+      "second_wind": 3,
+      "action_surge": 1
+     },
+     "conditions": [
+      "unconscious",
+      "dead"
+     ],
      "gear_worn": {
       "chain mail": true,
       "longbow": true,
@@ -3786,8 +3724,6 @@
    "turn": 42,
    "shown": [
     "Death save: 10, a third success: Edrin is stable.",
-    "Death save: 12, a success (1 success, 2 failures).",
-    "Ari takes 19 damage and dies.",
     "The fight is over."
    ],
    "after": {

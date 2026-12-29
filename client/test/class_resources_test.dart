@@ -65,7 +65,7 @@ void main() {
       expect(at('paladin', layOnHandsResource, [1, 4]), [5, 20]);
       expect(at('paladin', channelDivinityResource, [2, 3, 11]), [null, 2, 3]);
       expect(at('sorcerer', sorceryPointsResource, [1, 2, 9]), [null, 2, 9]);
-      expect(counts('wizard', 20), isEmpty);
+      expect(counts('wizard', 20), {arcaneRecoveryResource: 1});
     });
 
     test('Channel Divinity from two classes is the larger count', () {

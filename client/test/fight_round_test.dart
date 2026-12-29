@@ -131,6 +131,46 @@ int hp(FightRound round, String key) =>
     round.characters[key]!.state.hitPointsCurrent!;
 
 void main() {
+  group('feats (#1136)', () {
+    CharacterSheet built(String background) => CharacterSheet.validate(
+      sheetJson(level: 5, subclass: 'champion', background: background),
+    );
+    List<String> swing(String background) => roll(
+      const [(attacker: 'Ari', target: 'Wolf', using: 'Shortsword')],
+      foes: [wolf('Wolf', armorClass: 1)],
+      sheets: {'player': built(background)},
+    ).rolls;
+
+    test('a soldier rolls a weapon\'s damage twice, once a turn', () {
+      final lines = swing('soldier').where((l) => l.contains('a hit'));
+      expect(lines.where((l) => l.contains('Savage Attacker')), hasLength(1));
+      expect(swing('criminal').join(), isNot(contains('Savage Attacker')));
+    });
+
+    test('Grappler has advantage on the one they hold', () {
+      final grappler = CharacterSheet.validate({
+        ...built('criminal').json,
+        'feats': [
+          {'feat': 'grappler', 'ability': 'strength'},
+        ],
+      });
+      List<String> at(String holder) => roll(
+        const [(attacker: 'Ari', target: 'Wolf', using: 'Shortsword')],
+        foes: [
+          wolf('Wolf').copyWith(
+            conditions: const ['grappled'],
+            timers: [
+              ConditionTimer.raw({'condition': 'grappled', 'from': holder}),
+            ],
+          ),
+        ],
+        sheets: {'player': grappler},
+      ).rolls;
+      expect(at('Ari').join(), contains('with advantage'));
+      expect(at('Bo').join(), isNot(contains('with advantage')));
+    });
+  });
+
   test('every listed attack and spell can be rolled', () {
     for (final monster in asset('monsters.json')['monsters'] as List) {
       final json = monster as Map<String, dynamic>;

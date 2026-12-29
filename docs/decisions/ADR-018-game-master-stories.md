@@ -176,7 +176,10 @@ chosen by default. The first of the pair leads the story, so its card's greeting
 Prompt: `gameMasterRelationshipInstructions`, the outline instructions and the beat contract name the
 pair. How the first feels about the second is the primary NPC's state, under the second's name, with
 the machinery of a player relationship; how the second feels about the first is a campaign-fact
-relationship from the second to the first, because only the primary NPC has a state. The status line
-shows both, in the first's case with its move. A start band is not offered: the pair starts as
+relationship from the second to the first, which the player sees and may edit. Since #1159 the
+second also has a state, keyed by their character ID, holding that score's history (`pair_feeling.dart`),
+so both directions have the pace's step limit, send their recent reasons and journal their
+milestones, and the status line shows both with their moves. A story with a fact and no state
+starts from the fact's score. A start band is not offered: the pair starts as
 strangers. The NPC state page offers no "feels about you" band, as there is no "you".
 

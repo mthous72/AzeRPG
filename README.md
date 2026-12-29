@@ -81,6 +81,7 @@ What doesn't carry over:
 - Editing a character from a campaign changes only that campaign's copy, not your saved card ([ADR-016](docs/decisions/ADR-016-campaign-character-copies.md)).
 - **Tools › Characters:** tap a saved character to edit the whole card, including greetings and alternates, scenario, example messages, instructions and lorebook entries. Campaigns already using it keep it as it was (#1311).
 - Card checks with suggested repairs, a full card editor and a random character generator (Advanced).
+- Fifteen ready-made characters ship with the app: six D&D adventurers with full sheets and nine for relationship stories. Add them from **Tools › Characters › Starter characters**.
 - Star a saved character to list it first under **Favorites** when you pick one (#787). On the Characters page and in the **Continue** list you can select several and delete them with one confirmation (#809, #810); the Places page does the same for places (#811).
 
 **Starting a campaign**
@@ -101,6 +102,8 @@ What doesn't carry over:
   - A bard can give a companion Bardic Inspiration: the engine spends the use, keeps the die with the companion and rolls it when a check, attack or save of theirs fails (#1086).
   - Items and gold change as the story picks them up, uses them and loses them (#570).
   - The engine spends an arrow, bolt, bullet or needle for each shot of a character with a sheet, gives half back after the fight, and adds the bonus of +1 to +3 armor and shields (#1135).
+  - Say you spend a short rest attuning and the engine keeps it, three items at most. A Cloak or Ring of Protection and Bracers of Defense add to armor class, and a Wand of Magic Missiles and a Staff of Healing spend charges that come back at a long rest (#1135).
+  - Turn on **Encumbrance** in the Engine rules and carrying too much, or armor too heavy for your Strength, slows you (#1135).
   - Levels come from milestones (a note offers one when the story finishes an act) or, if you choose it in the Engine rules, experience points (#572, #801). The XP of a fight is split evenly between you and the companions who fought (#1130).
   - The story is told the names of each character's class, subclass and species features, and an unarmoured monk rolls the Martial Arts die (#1132).
   - In a fight, say it or pick it from the use menu and the engine rolls Rage, Action Surge and Divine Smite: it spends the use, adds the damage, doubles the attacks and halves what a raging character takes (#1132). A Rage lasts until the fight ends or you go down, and nobody uses one unless the action says so.

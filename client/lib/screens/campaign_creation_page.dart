@@ -49,6 +49,7 @@ import 'widgets/house_rules_field.dart';
 import 'widgets/picker_dialog.dart';
 import 'widgets/play_style_choice.dart';
 import '../services/campaigns/relationship_pace_service.dart';
+import '../services/starter_characters/starter_character_ids.dart';
 import 'widgets/relationship_pace_choice.dart';
 import 'widgets/relationship_start_choice.dart';
 import 'widgets/messages.dart';
@@ -1276,12 +1277,15 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           ], isFavorite);
         },
         rebuildOn: favorites,
-        sectionOf: (candidate) => favoriteSection(
-          candidate,
-          candidates,
-          isFavorite,
-          player ? 'All characters' : 'All NPCs',
-        ),
+        sectionOf: (candidate) =>
+            isStarterCharacterId(candidate.id) && !isFavorite(candidate)
+            ? starterCharactersHeading
+            : favoriteSection(
+                candidate,
+                candidates,
+                isFavorite,
+                player ? 'All characters' : 'All NPCs',
+              ),
         leadingRow: (context) => ListTile(
           key: const Key('saved-character-new'),
           title: Text(newLabel),

@@ -11,7 +11,9 @@
 /// which the state has no field for.
 library;
 
+import 'encumbrance.dart';
 import 'character_sheet.dart';
+import 'feats.dart';
 import 'check_stats.dart';
 import 'context.dart' show charsPerToken, estimateTokens;
 import 'inventory.dart' show copperOf, itemsOf, moneyEntries, parseItem;
@@ -57,6 +59,7 @@ String sheetSummary(
   MechanicalState state,
   CharacterSheet sheet, {
   SrdRules? rules,
+  bool encumbered = false,
 }) {
   final stats = CheckStats.of(state, sheet: sheet);
   final armorClass = state.armorClass;
@@ -171,6 +174,12 @@ String sheetSummary(
   }
   // Long item or spell names can still be over it.
   summary = cutText(summary, sheetSummaryTokenBudget * charsPerToken);
+  // Kept whole: what slows the character (#1135).
+  if (encumbered && rules != null) {
+    for (final note in encumbrance(state, sheet, rules).notes) {
+      summary = '$summary; $note';
+    }
+  }
   final features = _featureText(sheet, rules);
   return features.isEmpty ? summary : '$summary; $features';
 }
@@ -200,7 +209,11 @@ String _featureText(CharacterSheet sheet, SrdRules? rules) {
   }
   if (found.isEmpty) return '';
   final feat = rules.backgroundNamed(sheet.background)?.feat;
-  for (final name in [...?rules.speciesNamed(sheet.species)?.traits, ?feat]) {
+  for (final name in [
+    ...?rules.speciesNamed(sheet.species)?.traits,
+    ?feat,
+    for (final one in sheet.feats) featName(one.feat, rules),
+  ]) {
     found.add((rank: 0, name: name));
   }
   // In order of rank, those of one rank as listed.

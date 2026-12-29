@@ -25,6 +25,7 @@ import 'conditions.dart';
 import 'death_aid.dart' show revivalSpells;
 import 'death_saves.dart' show isDead;
 import 'engine_rules.dart';
+import 'feats.dart';
 import 'fight.dart';
 import 'held_bonuses.dart';
 import 'inventory.dart'
@@ -35,6 +36,7 @@ import 'inventory.dart'
         itemsOf,
         parseItem,
         removeItem;
+import 'magic_items.dart';
 import 'models.dart';
 import 'proposal_applier.dart';
 import 'py_json.dart';
@@ -70,6 +72,36 @@ Map<Object?, Object?>? decisionReply(String raw) {
   }
 }
 
+/// What the action asks of a companion (#1137): to heal [on], with [using]
+/// when it names what, or to wait and do nothing of their own.
+typedef PlannedOrder = ({String who, bool wait, String? on, String? using});
+
+final _everyone = RegExp(
+  r'\b(everyone|everybody|companions?|party|all of you|you two|you both)\b',
+  caseSensitive: false,
+);
+
+/// Whether [action] may be asking something of one of [companions]: the
+/// only turns the model is asked about orders.
+bool speaksToCompanions(String action, List<String> companions) =>
+    companions.isNotEmpty &&
+    (_everyone.hasMatch(action) ||
+        companions.any((name) => _names(action, name)));
+
+/// Whether [action] says [name], or its first word.
+bool _names(String action, String name) => [name, name.split(' ').first].any(
+  (one) => RegExp(
+    '\\b${RegExp.escape(one)}\\b',
+    caseSensitive: false,
+  ).hasMatch(action),
+);
+
+/// Added to a check decision in a fight whose action speaks to a
+/// companion (#1137).
+String companionOrderRequest(List<String> companions) =>
+    'Companions: also add to the same JSON object "orders": [{"who": "<companion>", "do": "heal", "on": "<name>", "with": "<spell, potion or feature, or null>"}] or [{"who": "<companion>", "do": "wait"}], one for each companion the action asks to heal someone, or to hold back, hide, stay out or stop fighting. An order to heal is no "check". An order to attack goes in "attacks" as before. Use [] when the action asks neither: talking to one, or about one, is no order. '
+    'Companions: ${companions.join(', ')}.';
+
 /// Who attacks whom this turn, as a model said before the narration.
 class FightPlan {
   const FightPlan({
@@ -82,13 +114,43 @@ class FightPlan {
     this.longRange = const {},
     this.gear = const [],
     this.powers = const [],
+    this.attune = const [],
     this.casts = const [],
+    this.orders = const [],
   });
 
   static const none = FightPlan();
 
+  /// What the action asks of companions (#1137).
+  final List<PlannedOrder> orders;
+
+  /// The items the action has someone attune to, or stop (#1135).
+  final List<PlannedAttunement> attune;
+
   /// Who uses a class power this turn (#1132).
   final List<PlannedPower> powers;
+
+  /// This plan without the attunements [action] does not say (see
+  /// [saysAttuning]). Ending one needs no such word.
+  FightPlan heard(String action) => saysAttuning(action)
+      ? this
+      : FightPlan(
+          attacks: attacks,
+          foes: foes,
+          holding: holding,
+          inspire: inspire,
+          attacksNeedCheck: attacksNeedCheck,
+          cover: cover,
+          longRange: longRange,
+          gear: gear,
+          casts: casts,
+          orders: orders,
+          powers: powers,
+          attune: [
+            for (final one in attune)
+              if (!one.on) one,
+          ],
+        );
 
   /// This plan with [name] using [power] too, as the player picked it.
   FightPlan using(String name, String power) => FightPlan(
@@ -101,6 +163,8 @@ class FightPlan {
     longRange: longRange,
     gear: gear,
     casts: casts,
+    orders: orders,
+    attune: attune,
     powers: [
       for (final one in powers)
         if (one.name != name || one.power != power) one,
@@ -209,6 +273,30 @@ class FightPlan {
                 ),
     ];
     return FightPlan(
+      orders: [
+        if (reply['orders'] case final List listed)
+          for (final order in listed.take(6))
+            if (order is Map)
+              if ((text(order['who']), text(order['do'])?.toLowerCase())
+                  case (final who?, final does?)
+                  when does == 'wait' || does == 'heal')
+                (
+                  who: who,
+                  wait: does == 'wait',
+                  on: text(order['on']),
+                  using: text(order['with']),
+                ),
+      ],
+      attune: [
+        if (reply['attune'] case final List listed)
+          for (final one in listed.take(maxPlannedGear))
+            if (one is Map && one['on'] is bool)
+              if ((text(one['name'] ?? one['who']), text(one['item'])) case (
+                final name?,
+                final item?,
+              ))
+                (name: name, item: item, on: one['on'] as bool),
+      ],
       powers: [
         if (reply['powers'] case final List listed)
           for (final one in listed.take(maxAttacks))
@@ -402,6 +490,16 @@ class FighterSheet {
   final CheckStats stats;
 }
 
+/// What [fighter] adds to initiative: Dexterity, and with Alert their
+/// proficiency bonus (#1136).
+int initiativeBonusOf(FighterSheet fighter, SrdRules? rules) {
+  final dexterity = fighter.stats.modifier('dexterity');
+  final sheet = fighter.sheet;
+  if (sheet == null || !hasFeat(sheet, alertFeat, rules)) return dexterity;
+  final first = rules?.classNamed(sheet.classKey);
+  return dexterity + (first?.level(sheet.level).proficiencyBonus ?? 0);
+}
+
 /// How one attack is made.
 class _Form {
   const _Form({
@@ -425,7 +523,11 @@ class _Form {
     this.strength = false,
     this.ammunition,
     this.note,
+    this.charge,
   });
+
+  /// The item a charge of which pays for it, if one does.
+  final MagicItem? charge;
 
   /// The kind of ammunition each attack takes, where it is counted.
   final String? ammunition;
@@ -455,6 +557,7 @@ class _Form {
     strength: strength,
     ammunition: ammunition,
     note: note,
+    charge: charge,
   );
 
   /// Whether it is an attack using Strength, which a Rage adds to (#1132).
@@ -473,6 +576,7 @@ class _Form {
     count: count * 2,
     ammunition: ammunition,
     note: note,
+    charge: charge,
     ranged: ranged,
     precise: precise,
     slot: slot,
@@ -527,6 +631,7 @@ const moraleDc = 10;
 class FightRound {
   const FightRound({
     required this.characters,
+    this.uses = const [],
     this.changed = const {},
     this.rolls = const [],
     this.casters = const {},
@@ -559,6 +664,10 @@ class FightRound {
 
   /// Whom each foe that attacked is fighting, by the foe's name.
   final Map<String, String> targets;
+
+  /// The healing companions did of their own accord (#1137): the story does
+  /// not do it again.
+  final List<ItemUse> uses;
 
   /// The companions in the fight after this round, by name.
   final Set<String> allies;
@@ -658,6 +767,10 @@ FightRound rollRound(
   bool trapsAttack = true,
   // Who failed the check their attack needed (#1112), by key: it is not made.
   String? stopped,
+  // The companions who act of their own accord (#1137), by name, and the
+  // player's action: one it names does what the plan says.
+  Set<String> companions = const {},
+  String action = '',
 }) {
   final random = PyRandom(checkSeed('$turnId:fight'));
   final now = Map.of(characters);
@@ -679,6 +792,8 @@ FightRound rollRound(
   // Sneak Attack is once a turn, and a spell's damage is rolled once for all
   // it catches.
   final sneaked = <String>{};
+  // Savage Attacker is once a turn too (#1136).
+  final savaged = <String>{};
   final spent = <String, bool>{};
   final aimed = <String, String>{};
   final allies = {...?fight?.allies};
@@ -889,6 +1004,17 @@ FightRound rollRound(
       contest(from, targets.first, form);
       return;
     }
+    if (form.charge case final item?) {
+      final paid = spendCharge(who.state, item, seed: turnId);
+      now[from] = who.withState(paid.state);
+      changed.add(from);
+      shooters.add(from);
+      rolls.add(
+        paid.destroyed
+            ? '${who.name}\'s ${item.name} spends its last charge and is destroyed.'
+            : '${who.name}\'s ${item.name} has ${chargesLeft(paid.state, item)} of ${item.charges} charges left.',
+      );
+    }
     if (form.slot case final slot?) {
       now[from] = who.withState(spendResource(who.state, slot, 1));
       changed.add(from);
@@ -982,7 +1108,13 @@ FightRound rollRound(
         continue;
       }
       final far = form.thrownOrShot && named(plan.longRange, from);
-      final edge = _edge(who, target, ranged: form.ranged || far, far: far);
+      final edge = _edge(
+        who,
+        target,
+        ranged: form.ranged || far,
+        far: far,
+        grappler: hasFeat(sheets[from]?.sheet, grapplerFeat, rules),
+      );
       if (form.weapon && !form.ranged && !far && target.creature) {
         (swung[to] ??= {})[from] = form;
       }
@@ -1020,6 +1152,17 @@ FightRound rollRound(
         continue;
       }
       var amount = form.damage.roll(random, critical: critical);
+      // Savage Attacker: a weapon's dice rolled twice, the better kept
+      // (SRD 5.2.1, `feats.md`). An unarmed strike is no weapon.
+      var savage = '';
+      if (form.weapon &&
+          form.name != _unarmedName &&
+          !savaged.contains(from) &&
+          hasFeat(sheets[from]?.sheet, savageAttackerFeat, rules)) {
+        savaged.add(from);
+        amount = math.max(amount, form.damage.roll(random, critical: critical));
+        savage = ', Savage Attacker';
+      }
       var added = form.extra?.roll(random, critical: critical) ?? 0;
       var addedType = form.extraType;
       var rage = '';
@@ -1078,7 +1221,7 @@ FightRound rollRound(
       harm(
         to,
         left + more,
-        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$sneak$rage$smite.$why$also',
+        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$savage$sneak$rage$smite.$why$also',
       );
     }
   }
@@ -1128,9 +1271,124 @@ FightRound rollRound(
       if (key != MechanicalTarget.player && !now[key]!.creature) key,
   ];
   var attacked = false;
+
+  // Companions with a sheet act for themselves (#1137).
+  final own = [
+    for (final MapEntry(:key, :value) in now.entries)
+      if (key != MechanicalTarget.player &&
+          !value.creature &&
+          sheets[key]?.sheet != null &&
+          (companions.contains(value.name) || allies.contains(value.name)) &&
+          // One who is turned on is no companion.
+          !plan.attacks.any(
+            (one) =>
+                find(one.target) == key &&
+                find(one.attacker) == MechanicalTarget.player,
+          ))
+        key,
+  ];
+  final uses = <ItemUse>[];
+  // Those whose turn the plan already gives to something else.
+  final busy = {
+    for (final cast in plan.casts) ?find(cast.by),
+    for (final power in plan.powers) ?find(power.name),
+  };
+  bool directed(String key) => RegExp(
+    '\\b${RegExp.escape(now[key]!.name)}\\b',
+    caseSensitive: false,
+  ).hasMatch(action);
+
+  // What the action asks of each.
+  final orders = {
+    for (final order in plan.orders)
+      if (find(order.who) case final key? when own.contains(key)) key: order,
+  };
+
+  // Heals [wanted], or else one of the party who is down, if [key] can:
+  // its turn then. [using] is what the action says to use.
+  bool heals(String key, {String? wanted, String? using}) {
+    final fallen =
+        wanted ??
+        [
+          for (final other in [MechanicalTarget.player, ...own])
+            if (other != key &&
+                now.containsKey(other) &&
+                !up(other) &&
+                !isDead(now[other]!.state))
+              other,
+        ].firstOrNull;
+    if (fallen == null) return false;
+    final by = sheets[key]!;
+    final options = useOptions(
+      now[key]!,
+      by,
+    ).where((one) => one.enabled && one.name.toLowerCase() != 'second wind');
+    // What was asked for, else a spell before what is carried or counted.
+    final asked = using?.toLowerCase();
+    bool isAsked(UseOption one) =>
+        asked != null && one.name.toLowerCase().contains(asked);
+    final ordered = [
+      ...options.where(isAsked),
+      for (final group in const [
+        UseGroup.spell,
+        UseGroup.feature,
+        UseGroup.potion,
+      ])
+        ...options.where((one) => one.group == group && !isAsked(one)),
+    ];
+    {
+      for (final option in ordered) {
+        final use = ItemUse(option.name, fallen, key);
+        final result = applyItemUse(
+          use,
+          now,
+          campaignId: 'fight',
+          turnId: '$turnId:$key',
+          by: by,
+          rules: rules,
+          env: env,
+        );
+        if (result.rejected.isNotEmpty ||
+            result.characters[fallen]!.state.hitPointsCurrent == 0) {
+          continue;
+        }
+        now.addAll(result.characters);
+        changed.addAll(result.changed);
+        uses.add(use);
+        if (option.group == UseGroup.spell) casters.add(key);
+        if (healingResource(option.name) case final resource?) {
+          (powersSpent[key] ??= {}).add(resource);
+        }
+        rolls.add(
+          [
+            '${now[key]!.name} uses ${option.name} on ${now[fallen]!.name}.',
+            for (final outcome in result.outcomes) outcome.summary,
+          ].join(' '),
+        );
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Does what [key] was asked, which is its turn.
+  bool obeys(String key) {
+    final order = orders[key];
+    if (order == null) return false;
+    if (order.wait) return true;
+    final wanted = order.on == null ? null : find(order.on!);
+    if (!heals(key, wanted: wanted, using: order.using)) {
+      rolls.add('${now[key]!.name} has nothing to heal with.');
+    }
+    return true;
+  }
+
   void characterTurn(String from) {
     if (!acts(from)) return;
     if (from == stopped) return;
+    if (obeys(from)) return;
+    // Unless the action says what they do, the fallen come first.
+    if (own.contains(from) && !directed(from) && heals(from)) return;
     final wanted = byAttacker[from]!;
     final form = _formOf(
       now[from]!,
@@ -1189,6 +1447,7 @@ FightRound rollRound(
       if (!up(foe.name) || !acts(from) || !reacted.add(from)) continue;
       // Its turn, not theirs, so Sneak Attack can come again.
       sneaked.remove(from);
+      savaged.remove(from);
       attack(from, [foe.name], form, opportunity: true);
     }
     // One cut down as it ran did not get away.
@@ -1399,10 +1658,57 @@ FightRound rollRound(
     }
   }
 
+  // What an idle companion does: heals the fallen, else attacks, when
+  // someone is attacking this round, the player's target first and then
+  // the weakest foe.
+  void companionTurn(String key) {
+    if (!acts(key) || key == stopped || busy.contains(key)) return;
+    if (obeys(key) || heals(key)) return;
+    final standing = [
+      for (final foe in fight?.standing ?? const <Foe>[])
+        if (up(foe.name) &&
+            !broke.containsKey(foe.name) &&
+            !isCharmedBy(now[key]!.state, foe.name))
+          foe.name,
+    ];
+    bool fighting(String name) =>
+        !plan.holding.contains(name.toLowerCase()) &&
+        !plan.holding.contains(
+          name.toLowerCase().replaceFirst(RegExp(r' \d+$'), ''),
+        );
+    final struck = [
+      for (final one in byAttacker[MechanicalTarget.player] ?? const [])
+        if (standing.contains(one.to)) one.to,
+    ];
+    if (standing.isEmpty || struck.isEmpty && !standing.any(fighting)) {
+      return;
+    }
+    int left(String name) => now[name]!.state.hitPointsCurrent ?? 0;
+    final to =
+        struck.firstOrNull ??
+        standing.where(fighting).reduce((a, b) => left(b) < left(a) ? b : a);
+    byAttacker[key] = [
+      (
+        to: to,
+        using: _bestCantrip(
+          now[key]!,
+          sheets[key]!,
+          rules: rules,
+          spells: spells,
+        ),
+      ),
+    ];
+    allies.add(now[key]!.name);
+    characterTurn(key);
+  }
+
   // Everyone in the order of their initiative, a tie in the order listed.
   final turns = <(int, void Function())>[
     for (final from in order)
       (fight?.initiative[now[from]!.name] ?? 0, () => characterTurn(from)),
+    for (final key in own)
+      if (!order.contains(key))
+        (fight?.initiative[now[key]!.name] ?? 0, () => companionTurn(key)),
     for (final foe in fight?.standing ?? const <Foe>[])
       (foe.initiative ?? 0, () => foeTurn(foe)),
   ];
@@ -1453,7 +1759,39 @@ FightRound rollRound(
     tried: tried,
     tested: tested,
     morale: morale,
+    uses: uses,
   );
+}
+
+/// The cantrip [fighter] does more with than with any weapon, or null
+/// (#1137).
+String? _bestCantrip(
+  MechanicalCharacter who,
+  FighterSheet fighter, {
+  SrdRules? rules,
+  List<SpellDamage> spells = const [],
+}) {
+  double average(String? using) {
+    final form = _formOf(who, fighter, using, rules: rules, spells: spells);
+    return form.count *
+        (form.damage.count * (form.damage.size + 1) / 2 + form.damage.bonus);
+  }
+
+  String? best;
+  var most = average(null);
+  for (final one in fighter.sheet?.spells ?? const <SheetSpell>[]) {
+    if (rules?.spell(one.spell)?.level != 0) continue;
+    final name = one.spell.replaceAll('-', ' ');
+    final form = _formOf(who, fighter, name, rules: rules, spells: spells);
+    // One that does no damage comes out as a weapon.
+    if (form.weapon) continue;
+    final does = average(name);
+    if (does > most) {
+      most = does;
+      best = name;
+    }
+  }
+  return best;
 }
 
 /// Does [amount] damage the engine rolled to [key], one of [characters], or
@@ -1655,6 +1993,18 @@ List<UseOption> useOptions(MechanicalCharacter who, FighterSheet by) {
       enabled: left == null || left > 0,
     ));
   }
+  if (carries(who.state, staffOfHealing)) {
+    final left = chargesLeft(who.state, staffOfHealing);
+    options.add((
+      name: staffOfHealing.name,
+      group: UseGroup.feature,
+      detail: '$left of ${staffOfHealing.charges} charges',
+      enabled:
+          left > 0 &&
+          attunedItems(who.state)
+              .any((one) => magicItem(one) == staffOfHealing),
+    ));
+  }
   // Class powers, greyed out when they cannot be used (#1132).
   final usable = powersOf(who, sheet, null);
   for (final (power, key, level, resource) in const [
@@ -1689,7 +2039,11 @@ class HealingCost {
     this.slotLevel = 0,
     this.points = 1,
     this.amount,
+    this.charge,
   });
+
+  /// The item a charge of which pays for it (#1135), or null.
+  final MagicItem? charge;
 
   static const none = HealingCost();
 
@@ -1711,12 +2065,16 @@ class HealingCost {
   /// Hands, or null.
   final int? amount;
 
-  bool get isFree => slot == null && potion == null && use == null;
+  bool get isFree =>
+      slot == null && potion == null && use == null && charge == null;
 
   /// [state] with the cost paid. A slot or potion that has gone since it was
   /// checked is left as it is.
-  MechanicalState pay(MechanicalState state) {
+  MechanicalState pay(MechanicalState state, {String seed = ''}) {
     var after = state;
+    if (charge case final item?) {
+      after = spendCharge(after, item, seed: seed).state;
+    }
     for (final (key, count) in [(slot, 1), (use, points)]) {
       if (key != null && (after.remainingResources[key] ?? 0) >= count) {
         after = spendResource(after, key, count);
@@ -1840,6 +2198,17 @@ HealingCost healingCost(
     }
     return HealingCost(use: key);
   }
+  // Cure Wounds from a Staff of Healing, for one charge (#1135).
+  if (name == 'staff of healing') {
+    if (!attunedItems(who.state)
+        .any((one) => magicItem(one) == staffOfHealing)) {
+      throw const ProposalRejection('they are not attuned to that staff');
+    }
+    if (chargesLeft(who.state, staffOfHealing) < 1) {
+      throw const ProposalRejection('no charge is left in the staff');
+    }
+    return const HealingCost(charge: staffOfHealing, slotLevel: 1);
+  }
   if (_healingSpells[name] case final level?) {
     if (sheet == null) return HealingCost.none;
     if (!sheet.spells.any((one) => skillKey(one.spell) == skillKey(name))) {
@@ -1944,12 +2313,15 @@ int _edge(
   MechanicalCharacter target, {
   required bool ranged,
   bool far = false,
+  bool grappler = false,
 }) {
   bool any(MechanicalCharacter one, List<String> keys) =>
       keys.any((key) => _has(one, key));
   final prone = _has(target, 'prone');
   final better =
       any(who, const ['invisible']) ||
+      // Grappler: advantage against the one they hold (#1136).
+      (grappler && isGrappledBy(target.state, who.name)) ||
       any(target, const [
         'blinded',
         'paralyzed',
@@ -1973,6 +2345,8 @@ int _edge(
       (prone && ranged);
   return (better ? 1 : 0) - (worse ? 1 : 0);
 }
+
+const _unarmedName = 'an unarmed strike';
 
 int _armorClass(MechanicalCharacter who, Foe? foe, FighterSheet? sheet) =>
     foe?.armorClass ??
@@ -2075,6 +2449,24 @@ _Form _formOf(
       dc: 8 + body + proficiency,
     );
   }
+  // A Wand of Magic Missiles casts it for a charge (#1135). One who rages
+  // casts nothing.
+  String? spentWand;
+  if (!who.creature &&
+      !isRaging(who.state) &&
+      wanted.contains('wand') &&
+      carries(who.state, wandOfMagicMissiles)) {
+    if (chargesLeft(who.state, wandOfMagicMissiles) > 0) {
+      return _Form(
+        name: wandOfMagicMissiles.name,
+        damage: const Dice(1, 4, 1),
+        type: 'force',
+        count: 3,
+        charge: wandOfMagicMissiles,
+      );
+    }
+    spentWand = '${who.name}\'s ${wandOfMagicMissiles.name} has no charges.';
+  }
   // One who rages casts no spell.
   final spell = isRaging(who.state)
       ? null
@@ -2158,7 +2550,7 @@ _Form _formOf(
   }
 
   final unarmed = _Form(
-    name: 'an unarmed strike',
+    name: _unarmedName,
     damage: martial == null
         ? Dice(0, 1, math.max(1 + body, 1))
         : Dice(1, martial, body),
@@ -2184,7 +2576,9 @@ _Form _formOf(
               name.contains(wanted) ||
               _isNamed(one.$1, wanted);
   }).firstOrNull;
-  _Form told(_Form one) => dry == null
+  _Form told(_Form one) => spentWand != null
+      ? one.noted(spentWand)
+      : dry == null
       ? one
       : one.noted(
           '${who.name} has no ${dry.$2}s for the ${dry.$1}, and uses '

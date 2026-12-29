@@ -19,6 +19,27 @@ const sorceryPointsResource = 'sorcery_points';
 /// Paladin's Smite: one Divine Smite a day without a slot (#1132).
 const divineSmiteResource = 'divine_smite';
 
+/// The features that give slots or points back outside a rest (#1327), each
+/// once until a long rest.
+const arcaneRecoveryResource = 'arcane_recovery';
+const naturalRecoveryResource = 'natural_recovery';
+const magicalCunningResource = 'magical_cunning';
+const sorcerousRestorationResource = 'sorcerous_restoration';
+const uncannyMetabolismResource = 'uncanny_metabolism';
+
+/// The Rage uses initiative gives back, once until a long rest (#1376).
+const persistentRageResource = 'persistent_rage';
+
+/// Those counters: the engine's own, so the model is not told of them.
+const restoreCounterResources = {
+  arcaneRecoveryResource,
+  naturalRecoveryResource,
+  magicalCunningResource,
+  sorcerousRestorationResource,
+  uncannyMetabolismResource,
+  persistentRageResource,
+};
+
 /// The resource keys a sheet derives here.
 const classResourceKeys = {
   rageResource,
@@ -30,6 +51,7 @@ const classResourceKeys = {
   layOnHandsResource,
   sorceryPointsResource,
   divineSmiteResource,
+  ...restoreCounterResources,
 };
 
 /// What a short rest gives one use of back.
@@ -70,6 +92,7 @@ Map<String, int> classResourcesOf(CharacterSheet sheet) {
           rageResource,
           at(level, const [(1, 2), (3, 3), (6, 4), (12, 5), (17, 6)]),
         );
+        give(persistentRageResource, level >= 15 ? 1 : 0);
       case 'cleric':
         give(
           channelDivinityResource,
@@ -77,17 +100,26 @@ Map<String, int> classResourcesOf(CharacterSheet sheet) {
         );
       case 'druid':
         give(wildShapeResource, at(level, const [(2, 2), (6, 3), (17, 4)]));
+        if (entry.subclass == 'circle-of-the-land') {
+          give(naturalRecoveryResource, level >= 6 ? 1 : 0);
+        }
+      case 'wizard':
+        give(arcaneRecoveryResource, 1);
+      case 'warlock':
+        give(magicalCunningResource, level >= 2 ? 1 : 0);
       case 'fighter':
         give(secondWindResource, at(level, const [(1, 2), (4, 3), (10, 4)]));
         give(actionSurgeResource, at(level, const [(2, 1), (17, 2)]));
       case 'monk':
         give(focusPointsResource, level >= 2 ? level : 0);
+        give(uncannyMetabolismResource, level >= 2 ? 1 : 0);
       case 'paladin':
         give(divineSmiteResource, level >= 2 ? 1 : 0);
         give(layOnHandsResource, 5 * level);
         give(channelDivinityResource, at(level, const [(3, 2), (11, 3)]));
       case 'sorcerer':
         give(sorceryPointsResource, level >= 2 ? level : 0);
+        give(sorcerousRestorationResource, level >= 5 ? 1 : 0);
     }
   }
   return counts;
