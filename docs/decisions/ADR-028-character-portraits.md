@@ -37,5 +37,6 @@ copied often: into prompts, campaign copies (ADR-016), snapshots, safety copies 
 
 - Android's automatic backup does not hold portraits. After such a restore, characters show initials.
   **Back up everything** does hold them.
-- Pictures are not checked for what they show. They stay on the device unless the player exports them.
+- Pictures are not checked for what they show, except in the Google Play build
+  ([ADR-029](ADR-029-portrait-check.md)). They stay on the device unless the player exports them.
 - Characters imported before this have no portrait until the player chooses one.

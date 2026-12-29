@@ -498,7 +498,7 @@ try {
                 if ($Play) {
                     $playDefine = '--dart-define=AZERPG_EXPLICIT_MODE=false'
                     Invoke-Step 'Tests as the Google Play build' { Invoke-Native flutter test $playDefine --exclude-tags explicit-mode }
-                    # Changes files in the build worktree only; its next build checks them out again.
+                    # Downloads the portrait check's model (#1372). Changes files in the build worktree only; its next build checks them out again.
                     Invoke-Step 'Prepare assets for Google Play' { Invoke-Native dart run tool/play_build/prepare_assets.dart }
                     Invoke-Step 'Google Play app bundle' {
                         # An earlier bundle must not be taken for this one.

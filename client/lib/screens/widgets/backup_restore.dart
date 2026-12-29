@@ -50,6 +50,7 @@ String restoredMessage(ImportResult result) => [
   if (result.customProvidersAdded.isNotEmpty)
     'Custom providers added: ${result.customProvidersAdded.join(', ')}.',
   ?result.explicitModeMessage,
+  ?result.portraitsRefusedMessage,
   addKeysMessage,
 ].join(' ');
 

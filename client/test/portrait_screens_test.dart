@@ -21,6 +21,7 @@ import 'package:azerpg_client/services/settings/favorite_characters_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/picked_file.dart';
+import 'package:azerpg_client/services/portraits/portrait_check.dart';
 import 'package:azerpg_client/services/portraits/portrait_image.dart';
 import 'package:azerpg_client/services/portraits/portrait_ref.dart';
 import 'package:azerpg_client/services/portraits/portrait_store.dart';
@@ -39,6 +40,7 @@ import 'support/portraits.dart';
 import 'support/settle.dart';
 
 const _phone = Size(360, 740);
+const _refused = PortraitVerdict.refused;
 
 void main() {
   late MemoryDatabase db;
@@ -522,6 +524,86 @@ void main() {
       await waitFor(tester, () => saves.saved.isNotEmpty);
       final kept = portraitIdOf(saves.saved.single);
       expect(await tester.runAsync(() => store.read(kept!)), isNotNull);
+    });
+
+    testWidgets('a picture the check refuses is not used (#1372)', (
+      tester,
+    ) async {
+      await seed(tester);
+      (store, _) = tempPortraits(check: FakePortraitCheck(_refused));
+      final saves = await edit(
+        tester,
+        picture: await picked(tester, picturePng),
+      );
+      await tapButton(tester, 'choose-portrait');
+      await waitForFinder(tester, find.textContaining('looks sexual'));
+      expect(find.byKey(const Key('remove-portrait')), findsNothing);
+      await shot(tester, 'refused');
+      expect(portraitIdOf(await save(tester, saves)), isNull);
+    });
+
+    testWidgets('Fill in from card works after a card whose picture is '
+        'refused (#1372)', (tester) async {
+      await seed(tester);
+      (store, _) = tempPortraits(check: FakePortraitCheck(_refused));
+      final file = await picked(tester, picturePng, name: 'charles.png');
+      await pump(
+        tester,
+        CharacterSetupPage(
+          campaignStore: FakeCharacterStore(
+            card: CharacterCard(
+              character: {
+                ...character(),
+                'name': 'Charles Penske',
+                'description': 'Charles Penske is a 21-year-old senior.',
+              },
+            ).toJson(),
+          ),
+          role: CharacterRole.npc,
+          narrative: true,
+          attachLabel: 'Attach character',
+          pickFile: () async => file,
+        ),
+        size: const Size(400, 3000),
+      );
+      await tester.tap(find.text('Import character card'));
+      await waitForFinder(tester, find.textContaining('looks sexual'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '21'), findsNothing);
+      await tester.tap(find.byKey(const Key('fill-from-card')));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '21'), findsOneWidget);
+    });
+
+    testWidgets('a card whose picture is refused is imported without it '
+        '(#1372)', (tester) async {
+      await seed(tester);
+      (store, _) = tempPortraits(check: FakePortraitCheck(_refused));
+      final saves = FakeCharacterStore(
+        card: CharacterCard(character: character()).toJson(),
+      );
+      final file = await picked(tester, picturePng, name: 'mara.png');
+      await pump(
+        tester,
+        CharacterSetupPage(
+          campaignStore: saves,
+          role: CharacterRole.npc,
+          narrative: true,
+          advancedFeatures: false,
+          attachLabel: 'Save character',
+          pickFile: () async => file,
+        ),
+        settle: false,
+      );
+      await waitForFinder(tester, find.text('Use this character'));
+      expect(find.textContaining('looks sexual'), findsOneWidget);
+      expect(find.byKey(const Key('import-review-portrait')), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      await shot(tester, 'refused-card');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use this character'));
+      await waitFor(tester, () => saves.saved.isNotEmpty);
+      expect(portraitIdOf(saves.saved.single), isNull);
     });
   });
 }
