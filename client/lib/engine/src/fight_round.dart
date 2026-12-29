@@ -417,10 +417,10 @@ class Dice {
   Dice plus(int more) => Dice(count, size, bonus + more);
 
   /// A roll, never below 0. A [critical] hit rolls the dice twice.
-  int roll(PyRandom random, {bool critical = false}) {
+  int roll(PyRandom random, {bool critical = false, int least = 1}) {
     var total = bonus;
     for (var die = 0; die < (critical ? 2 * count : count); die++) {
-      total += random.randint(1, size);
+      total += math.max(random.randint(1, size), least);
     }
     return math.max(total, 0);
   }
@@ -526,7 +526,15 @@ class _Form {
     this.ammunition,
     this.note,
     this.charge,
+    this.least = 1,
+    this.style = '',
   });
+
+  /// What a lower damage die counts as (Great Weapon Fighting, #1348).
+  final int least;
+
+  /// What the roll's line says of a Fighting Style.
+  final String style;
 
   /// The item a charge of which pays for it, if one does.
   final MagicItem? charge;
@@ -560,6 +568,8 @@ class _Form {
     ammunition: ammunition,
     note: note,
     charge: charge,
+    least: least,
+    style: style,
   );
 
   /// Whether it is an attack using Strength, which a Rage adds to (#1132).
@@ -579,6 +589,8 @@ class _Form {
     ammunition: ammunition,
     note: note,
     charge: charge,
+    least: least,
+    style: style,
     ranged: ranged,
     precise: precise,
     slot: slot,
@@ -1145,7 +1157,7 @@ FightRound rollRound(
               (_has(target, 'paralyzed') || _has(target, 'unconscious'));
       final roll =
           '${using(target.name)}${opportunity ? ' as it flees' : ''}${far ? ' at long range' : ''}: $die ${_plus(bonus)}${_helped(helped)} = $total against armor class $armor${covered(cover)}'
-          '${form.untrained ? ', not proficient' : ''}'
+          '${form.untrained ? ', not proficient' : ''}${form.style}'
           '${edge == 0
               ? ''
               : edge > 0
@@ -1155,7 +1167,11 @@ FightRound rollRound(
         harm(to, 0, '$roll, a miss.');
         continue;
       }
-      var amount = form.damage.roll(random, critical: critical);
+      var amount = form.damage.roll(
+        random,
+        critical: critical,
+        least: form.least,
+      );
       // Savage Attacker: a weapon's dice rolled twice, the better kept
       // (SRD 5.2.1, `feats.md`). An unarmed strike is no weapon.
       var savage = '';
@@ -1164,7 +1180,10 @@ FightRound rollRound(
           !savaged.contains(from) &&
           hasFeat(sheets[from]?.sheet, savageAttackerFeat, rules)) {
         savaged.add(from);
-        amount = math.max(amount, form.damage.roll(random, critical: critical));
+        amount = math.max(
+          amount,
+          form.damage.roll(random, critical: critical, least: form.least),
+        );
         savage = ', Savage Attacker';
       }
       var added = form.extra?.roll(random, critical: critical) ?? 0;
@@ -2538,11 +2557,22 @@ _Form _formOf(
       RegExp(r'\+([1-3])\b').firstMatch(name)?.group(1) ?? '0',
     );
     final trained = _proficient(fighter.sheet, rules, name, weapon);
+    // Fighting Styles (#1348, SRD 5.2.1 `feats.md`).
+    final archery = weapon.ranged && hasStyle(fighter.sheet, archeryStyle);
+    final great =
+        !weapon.ranged &&
+        weapon.properties.contains('Two-Handed') &&
+        hasStyle(fighter.sheet, greatWeaponStyle);
     return _Form(
+      least: great ? 3 : 1,
+      style: [
+        if (archery) ', Archery +2 included',
+        if (great) ', Great Weapon Fighting',
+      ].join(),
       name: name,
       damage: damage.plus(modifier + magic),
       type: weapon.damageType,
-      toHit: modifier + (trained ? proficiency : 0) + magic,
+      toHit: modifier + (trained ? proficiency : 0) + magic + (archery ? 2 : 0),
       weapon: true,
       thrownOrShot: weapon.properties.any(
         (one) => one.startsWith('Ammunition') || one.startsWith('Thrown'),

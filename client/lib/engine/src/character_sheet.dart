@@ -244,6 +244,8 @@ class CharacterSheet extends EngineModel {
       // Hit die rolls taken in place of the average, by `class:level`
       // (#1136). Absent with none.
       _nullable('hit_rolls', const MapType(IntType(ge: 1, le: 12))),
+      // The Fighting Style feats chosen (#1348). Absent with none.
+      _nullable('fighting_styles', const ListType(StrType())),
       _list('skill_proficiencies', _key),
       _list('saving_throw_proficiencies', _key),
       _nullable('class_equipment', const StrType(max: 5)),
@@ -263,6 +265,7 @@ class CharacterSheet extends EngineModel {
       'species_bonuses',
       'feats',
       'hit_rolls',
+      'fighting_styles',
     },
     after: (value) {
       final classes = value['classes'] as List?;
@@ -427,6 +430,10 @@ class CharacterSheet extends EngineModel {
     for (final one in (json['feats'] as List?) ?? const [])
       SheetFeat.raw(one as Map<String, dynamic>),
   ];
+
+  /// The Fighting Style feats chosen (#1348).
+  List<String> get fightingStyles =>
+      ((json['fighting_styles'] as List?) ?? const []).cast<String>();
 
   /// The hit die rolled for a level, by [hitRollKey]; a level without one
   /// takes the average (#1136).
