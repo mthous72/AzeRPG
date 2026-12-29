@@ -4,6 +4,8 @@
 /// The backend has no counterpart (ADR-009), so this has no parity fixtures.
 library;
 
+import 'dart:math' as math;
+
 import 'ability_generation.dart';
 import 'character_sheet.dart';
 import 'srd_rules.dart';
@@ -19,14 +21,53 @@ const skilledSkillCount = 3;
 /// The abilities the Grappler feat may raise by 1.
 const grapplerAbilities = ['strength', 'dexterity'];
 
+const combatProwessBoon = 'boon-of-combat-prowess';
+const irresistibleBoon = 'boon-of-irresistible-offense';
+const spellRecallBoon = 'boon-of-spell-recall';
+
+/// The Epic Boons (#1364, SRD 5.2.1 `feats.md`), from level 19. Each raises
+/// a score by 1; beyond that the engine rolls only Combat Prowess and
+/// Irresistible Offense.
+const epicBoons = [
+  combatProwessBoon,
+  'boon-of-dimensional-travel',
+  'boon-of-fate',
+  irresistibleBoon,
+  spellRecallBoon,
+  'boon-of-the-night-spirit',
+  'boon-of-truesight',
+];
+
+/// The abilities the feat [key] may raise by 1; empty when it raises none.
+List<String> featAbilities(String key) => switch (key) {
+  grapplerFeat || irresistibleBoon => grapplerAbilities,
+  spellRecallBoon => const ['intelligence', 'wisdom', 'charisma'],
+  _ when epicBoons.contains(key) => abilityKeys,
+  _ => const [],
+};
+
+/// The feats [sheet]'s classes give at level 19 beside their score points.
+int boonSlots(CharacterSheet sheet, SrdRules rules) => [
+  for (final one in sheet.classes)
+    if (one.level >= 19 &&
+        (rules
+                .classNamed(one.classKey)
+                ?.level(19)
+                .features
+                .contains('Epic Boon') ??
+            false))
+      one,
+].length;
+
 /// The feats that can be picked in place of an Ability Score Improvement.
-/// Those whose effects are not modelled are left out: Magic Initiate, the
-/// Epic Boons and the Fighting Styles.
+/// Those whose effects are not modelled are left out: Magic Initiate and the
+/// Fighting Styles.
 const pickableFeats = [
   alertFeat,
   savageAttackerFeat,
   skilledFeat,
   grapplerFeat,
+  ...epicBoons,
 ];
 
 const archeryStyle = 'archery';
@@ -138,6 +179,18 @@ String? featBar(CharacterSheet sheet, String key, SrdRules rules) {
       return 'Grappler needs level 4 and Strength or Dexterity 13.';
     }
   }
+  return _boonBar(sheet, key, rules);
+}
+
+String? _boonBar(CharacterSheet sheet, String key, SrdRules rules) {
+  if (!epicBoons.contains(key)) return null;
+  if (sheet.level < 19) return '${featName(key, rules)} needs level 19.';
+  if (key == spellRecallBoon &&
+      !sheet.classes.any(
+        (one) => rules.classNamed(one.classKey)?.spellcasting != null,
+      )) {
+    return '${featName(key, rules)} needs Spellcasting.';
+  }
   return null;
 }
 
@@ -149,10 +202,11 @@ int improvementAllowance(CharacterSheet sheet, SrdRules rules) => [
       improvementPoints(cls, one.level),
 ].fold(0, (a, b) => a + b);
 
-/// The points still to spend: each feat taken uses two.
+/// The points still to spend: each feat taken beyond the level 19 ones uses
+/// two.
 int unspentImprovementPoints(CharacterSheet sheet, SrdRules rules) =>
     improvementAllowance(sheet, rules) -
-    2 * sheet.feats.length -
+    2 * math.max<int>(0, sheet.feats.length - boonSlots(sheet, rules)) -
     sheet.improvements.values.fold(0, (a, b) => a + b);
 
 /// What is wrong with the feats [sheet] has taken.
@@ -162,7 +216,8 @@ List<String> featProblems(CharacterSheet sheet, SrdRules rules) {
   if (taken.isEmpty) return problems;
   final allowed = improvementAllowance(sheet, rules);
   final spent =
-      2 * taken.length + sheet.improvements.values.fold(0, (a, b) => a + b);
+      2 * math.max<int>(0, taken.length - boonSlots(sheet, rules)) +
+      sheet.improvements.values.fold(0, (a, b) => a + b);
   if (spent > allowed) {
     problems.add(
       'Too many feats and Ability Score Improvement points: a feat takes '
@@ -179,6 +234,11 @@ List<String> featProblems(CharacterSheet sheet, SrdRules rules) {
     }
     if (!seen.add(one.feat) && one.feat != skilledFeat) {
       problems.add('$name can be taken once.');
+    }
+    if (_boonBar(sheet, one.feat, rules) case final bar?) problems.add(bar);
+    if (epicBoons.contains(one.feat) &&
+        !featAbilities(one.feat).contains(one.ability)) {
+      problems.add('$name: choose the score it raises.');
     }
     if (one.feat == grapplerFeat) {
       final scores = finalScores(sheet);
@@ -211,6 +271,9 @@ List<String> unspentChoices(CharacterSheet sheet, SrdRules rules) {
   for (final one in sheet.feats) {
     if (one.feat == grapplerFeat && one.ability == null) {
       left.add('Grappler: choose Strength or Dexterity.');
+    }
+    if (epicBoons.contains(one.feat) && one.ability == null) {
+      left.add('${featName(one.feat, rules)}: choose the score it raises.');
     }
     if (one.feat == skilledFeat && one.skills.length < skilledSkillCount) {
       left.add(
