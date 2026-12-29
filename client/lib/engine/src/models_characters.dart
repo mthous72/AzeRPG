@@ -61,9 +61,12 @@ class ConditionTimer extends EngineModel {
       _nullable('since', _someText),
       // What Mage Armor adds to the armor class (#1134).
       _nullable('ac', IntType(ge: 0)),
+      // Whether damage ends it, as it does Charm Person's (#1134).
+      _nullable('ends_on_harm', const BoolType()),
     ],
     omittedWhenNull: const {
       'ac',
+      'ends_on_harm',
       'from',
       'save',
       'dc',
@@ -77,6 +80,8 @@ class ConditionTimer extends EngineModel {
   String get condition => json['condition'] as String;
 
   int? get armorBonus => json['ac'] as int?;
+
+  bool get endsOnHarm => json['ends_on_harm'] == true;
 
   /// Who or what caused it, by name.
   String? get from => json['from'] as String?;

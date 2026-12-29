@@ -122,7 +122,12 @@ void main() {
     const asset = 'assets/portrait_check/NOTICE.txt';
     expect(bundledLicenses.map((license) => license.asset), contains(asset));
     final text = File(asset).readAsStringSync();
-    for (final credit in ['By Marqo', 'Modified:', 'Apache License']) {
+    for (final credit in [
+      'JoyTag',
+      'By fpgaminer',
+      'Modified:',
+      'Apache License',
+    ]) {
       expect(text, contains(credit));
     }
   });

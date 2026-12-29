@@ -188,15 +188,29 @@ bool comesFrom(String from, String source) =>
 /// The spells the engine keeps on their target that need no concentration.
 const lastingSpells = <ConcentrationSpell>[
   ConcentrationSpell('Barkskin', 2, 60),
+  ConcentrationSpell('Blindness/Deafness', 2, 1),
+  ConcentrationSpell('Charm Person', 1, 60),
   ConcentrationSpell('Mage Armor', 1, 480),
 ];
 
-final _lasting = {for (final one in lastingSpells) skillKey(one.name): one};
+/// [name] as a spell's key: a sheet has Blindness/Deafness without the stroke.
+String _spellKey(String name) => skillKey(name).replaceAll('/', '');
+
+final _lasting = {for (final one in lastingSpells) _spellKey(one.name): one};
+
+/// Either half of a spell's name, for the whole of it.
+const _halves = {
+  'blindness': 'blindnessdeafness',
+  'deafness': 'blindnessdeafness',
+};
 
 /// The spell [name] is, of those a cast of which the engine is told of: one
 /// that needs concentration or one of [lastingSpells]; or null.
-ConcentrationSpell? trackedSpell(String? name) =>
-    name == null ? null : concentrationSpell(name) ?? _lasting[skillKey(name)];
+ConcentrationSpell? trackedSpell(String? name) {
+  if (name == null) return null;
+  final key = _spellKey(name);
+  return concentrationSpell(name) ?? _lasting[_halves[key] ?? key];
+}
 
 /// Damage spells that strike again, with no new slot, while they are held.
 const _strikesAgain = {
@@ -284,6 +298,20 @@ enum SpellHarm { nothing, saves, savesWithAdvantage, ends }
 const holdingSpells = <String, HoldingSpell>{
   'bane': HoldingSpell('charisma', [banedCondition], more: true, count: 3),
   'barkskin': HoldingSpell('', [barkSkinnedCondition], helps: true),
+  'blindnessdeafness': HoldingSpell(
+    'constitution',
+    ['blinded'],
+    repeats: true,
+    more: true,
+  ),
+  'charm-person': HoldingSpell(
+    'wisdom',
+    ['charmed'],
+    more: true,
+    only: 'humanoid',
+    harm: SpellHarm.ends,
+    warier: true,
+  ),
   'bless': HoldingSpell(
     '',
     [blessedCondition],
@@ -349,7 +377,18 @@ const holdingSpells = <String, HoldingSpell>{
 /// Whether [spell] is one of [holdingSpells].
 bool isHoldingSpell(String? spell) => spell != null && _holding(spell) != null;
 
-HoldingSpell? _holding(String spell) => holdingSpells[skillKey(spell)];
+HoldingSpell? _holding(String spell) =>
+    holdingSpells[_spellKey(trackedSpell(spell)?.name ?? spell)];
+
+/// What Blindness/Deafness does when the caster's words ask for the other of
+/// the two.
+const _deafening = HoldingSpell(
+  'constitution',
+  ['deafened'],
+  repeats: true,
+  more: true,
+);
+final _deaf = RegExp(r'\bdeaf', caseSensitive: false);
 
 /// What the engine rolls a target's save against a spell with.
 class SpellSaves {
@@ -448,6 +487,12 @@ Set<String> lettingGo(String action, Iterable<String> held) {
       : const {};
 }
 
+/// Words that name a spell by what it does, by how they begin.
+const _spellWords = {
+  'blindnessdeafness': ['blind', 'deaf'],
+  'charm-person': ['charm'],
+};
+
 /// Whether [action] speaks of magic, or names one of [spells].
 ///
 /// In a fight only such an action is asked about ([castRequest]): asked of
@@ -464,6 +509,7 @@ bool speaksOfMagic(String action, Iterable<String> spells) {
     (word) => word == start || start.length > 3 && word.startsWith(start),
   );
   return _magicWords.any(has) ||
+      spells.any((spell) => _spellWords[_spellKey(spell)]?.any(has) ?? false) ||
       spells.any(
         (spell) => words(spell).every(
           (word) =>
@@ -663,6 +709,10 @@ class _Work {
             'since': turnId,
             if (condition == mageArmoredCondition)
               'ac': saves?.mageArmor?.call(target),
+            // Nothing else ends one of these when its target is hurt.
+            if (holding.harm == SpellHarm.ends &&
+                _lasting.containsKey(_spellKey(spell)))
+              'ends_on_harm': true,
           }),
       ]);
       set(target, state);
@@ -777,6 +827,8 @@ ConcentrationResult castSpells(
   List<PlannedAttack> attacks = const [],
   String? stopped,
   SpellSaves? saves,
+  // The player's words, for a choice the reply does not make.
+  String action = '',
   EngineEnv env = const EngineEnv(),
 }) {
   final work = _Work(characters, env);
@@ -812,14 +864,23 @@ ConcentrationResult castSpells(
     final casting = trackedSpell(spell);
     if (casting == null ||
         isRaging(caster.state) ||
-        !(known[key]?.any((one) => skillKey(one) == skillKey(spell)) ??
+        !(known[key]?.any((one) => _spellKey(one) == _spellKey(casting.name)) ??
             false)) {
       continue;
     }
-    if (_lasting.containsKey(skillKey(spell))) {
+    if (_lasting.containsKey(_spellKey(casting.name))) {
       // One of these takes nothing from the spell held.
-      if (done.add('$key:${skillKey(spell)}')) {
-        _castLasting(work, key, casting, on, saves, turnId, clock);
+      if (done.add('$key:${_spellKey(casting.name)}')) {
+        _castLasting(
+          work,
+          key,
+          casting,
+          on,
+          saves,
+          turnId,
+          clock,
+          deafen: _deaf.hasMatch(action),
+        );
       }
       continue;
     }
@@ -941,9 +1002,9 @@ ConcentrationResult castSpells(
   return work.result;
 }
 
-/// [caster] casts one of [lastingSpells] on whom [on] names, or themself.
-/// Not again on someone it is on already, and no slot goes on Mage Armor for
-/// one it cannot help.
+/// [caster] casts one of [lastingSpells] on whom [on] names; one that helps,
+/// naming none, on themself. Not again on someone it is on already, and no
+/// slot goes on Mage Armor for one it cannot help.
 void _castLasting(
   _Work work,
   String caster,
@@ -951,25 +1012,47 @@ void _castLasting(
   List<String> on,
   SpellSaves? saves,
   String turnId,
-  int clock,
-) {
-  final holding = _holding(casting.name)!;
-  final target = castAllies(on, work.now, caster: caster, most: 1).firstOrNull;
-  if (target == null) return;
-  final mark = holding.conditions.single;
-  final one = work.now[target]!;
-  if (one.state.conditions.any((text) => text.toLowerCase() == mark)) return;
+  int clock, {
+  required bool deafen,
+}) {
+  final holding = deafen && casting.name == 'Blindness/Deafness'
+      ? _deafening
+      : _holding(casting.name)!;
   final by = work.now[caster]!;
-  if (mark == mageArmoredCondition && saves?.mageArmor?.call(target) == null) {
+  final slot = slotFor(by.state, casting.level, casting.name);
+  final paidLevel = slot == null ? null : int.parse(slot.split('_').last);
+  final most =
+      holding.count +
+      (holding.more && paidLevel != null ? paidLevel - casting.level : 0);
+  final meant = holding.helps
+      ? castAllies(on, work.now, caster: caster, most: most)
+      : castTargets(on, work.now, caster: caster, most: most);
+  final mark = holding.conditions.single;
+  bool under(String key) => work.now[key]!.state.conditionTimers.any(
+    (timer) =>
+        timer.condition == mark &&
+        // The charm is kept as its caster's, so they are not attacked.
+        (mark == 'charmed' ? timer.endsOnHarm : timer.from == casting.name) &&
+        work.now[key]!.state.conditions.any(
+          (text) => timesCondition(timer, text),
+        ),
+  );
+  final targets = [
+    for (final key in meant)
+      if (!under(key)) key,
+  ];
+  if (meant.isNotEmpty && targets.isEmpty) return;
+  if (mark == mageArmoredCondition &&
+      targets.isNotEmpty &&
+      saves?.mageArmor?.call(targets.first) == null) {
     work.say(
       caster,
       'refused',
-      '${casting.name} does nothing for ${one.name}, who is not without armor, '
-          'and it is not cast.',
+      '${casting.name} does nothing for ${work.now[targets.first]!.name}, who '
+          'is not without armor, and it is not cast.',
     );
     return;
   }
-  final slot = slotFor(by.state, casting.level, casting.name);
   work.casters.add(caster);
   if (slot == null) {
     work.say(
@@ -985,20 +1068,25 @@ void _castLasting(
     ..say(
       caster,
       'cast',
-      '${by.name} casts ${casting.name} with a level ${slot.split('_').last} '
-          'spell slot.',
-    )
-    ..rolled.add(mark)
-    ..catchAll(
-      caster,
-      casting.name,
-      holding,
-      [target],
-      dc: 0,
-      saves: saves,
-      turnId: turnId,
-      until: clock + casting.minutes,
+      '${by.name} casts ${casting.name} with a level $paidLevel spell slot.',
     );
+  final dc = holding.helps ? 0 : saves?.dc(caster, casting.name);
+  if (targets.isEmpty || dc == null) {
+    work.unknown = true;
+    return;
+  }
+  work.rolled.addAll(holding.conditions);
+  work.catchAll(
+    caster,
+    casting.name,
+    holding,
+    targets,
+    dc: dc,
+    saves: saves,
+    turnId: turnId,
+    // A spell of a minute is counted in turns.
+    until: casting.minutes > 1 ? clock + casting.minutes : null,
+  );
 }
 
 /// Whom a spell that helps is on: the [caster]'s side that [on] names, or,
@@ -1098,6 +1186,12 @@ List<int> damageSince(MechanicalState before, MechanicalState after) {
   ];
 }
 
+/// Whether harm to [state], or what it holds, could end a spell: whether
+/// [holdSpells] has anything to look at.
+bool underSpell(MechanicalState state) =>
+    state.concentration != null ||
+    state.conditionTimers.any((timer) => timer.endsOnHarm);
+
 /// Who of [after] still holds their spell, when they were as [before] has them:
 /// each time they were hurt they save, Constitution against 10 or half the
 /// damage, whichever is higher, and at most 30. One who is down, dead or
@@ -1172,6 +1266,14 @@ ConcentrationResult holdSpells(
     }
   }
   if (saves != null) _harmed(work, before, turnId, phase, saves);
+  // A charm that takes no concentration ends with the first harm (#1134).
+  for (final key in work.now.keys.toList()) {
+    final was = before[key];
+    if (was == null || damageSince(was.state, work.now[key]!.state).isEmpty) {
+      continue;
+    }
+    work.lift((timer) => timer.endsOnHarm, on: key);
+  }
   work.release();
   return work.result;
 }

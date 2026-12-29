@@ -23,13 +23,26 @@ const _unchecked = PortraitVerdict.unchecked;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('a picture is refused from 30%, and with no score unchecked', () {
-    expect(ModelPortraitCheck.verdictOf(0), _allowed);
-    expect(ModelPortraitCheck.verdictOf(0.29), _allowed);
-    expect(ModelPortraitCheck.verdictOf(0.3), _refused);
-    expect(ModelPortraitCheck.verdictOf(1), _refused);
+  test('exposure is refused from 40%, underwear from 50%', () {
+    PortraitVerdict verdict(double exposed, double underwear) =>
+        ModelPortraitCheck.verdictOf((exposed: exposed, underwear: underwear));
+    expect(verdict(0, 0), _allowed);
+    expect(verdict(0.39, 0.49), _allowed);
+    expect(verdict(0.4, 0), _refused);
+    expect(verdict(0, 0.5), _refused);
+    expect(verdict(1, 1), _refused);
+  });
+
+  test('a picture without a score is unchecked', () {
     expect(ModelPortraitCheck.verdictOf(null), _unchecked);
-    expect(ModelPortraitCheck.verdictOf(double.nan), _unchecked);
+    expect(
+      ModelPortraitCheck.verdictOf((exposed: double.nan, underwear: 0)),
+      _unchecked,
+    );
+    expect(
+      ModelPortraitCheck.verdictOf((exposed: 0, underwear: double.nan)),
+      _unchecked,
+    );
   });
 
   test('a build without the model leaves every picture unchecked', () async {
@@ -45,23 +58,44 @@ void main() {
     expect(await broken.check([]), isEmpty);
   });
 
-  test('the model reads 384 by 384, red, green and blue apart', () {
-    final image = img.Image(width: 512, height: 768);
-    img.fill(image, color: img.ColorRgb8(255, 0, 51));
-    final pixels = portraitPixels(image);
-    const plane = 384 * 384;
-    expect(pixels, hasLength(3 * plane));
-    expect(pixels.take(plane), everyElement(1));
-    expect(pixels.skip(plane).take(plane), everyElement(-1));
-    expect(pixels.skip(2 * plane), everyElement(closeTo(-0.6, 1e-6)));
-  });
+  group('the model reads', () {
+    const side = 448;
+    const plane = side * side;
+    // White, in the red numbers.
+    final white = closeTo((1 - 0.48145466) / 0.26862954, 1e-5);
 
-  test('a small picture is enlarged', () {
-    final image = img.Image(width: 1, height: 3);
-    image.setPixelRgb(0, 0, 255, 255, 255);
-    final pixels = portraitPixels(image);
-    expect(pixels.first, 1);
-    expect(pixels.last, -1);
+    test('red, green and blue apart, in the middle of a white square', () {
+      final image = img.Image(width: 512, height: 768);
+      img.fill(image, color: img.ColorRgb8(255, 0, 51));
+      final pixels = portraitPixels(image);
+      expect(pixels, hasLength(3 * plane));
+      const middle = side ~/ 2 * side + side ~/ 2;
+      expect(pixels[middle], white);
+      expect(
+        pixels[plane + middle],
+        closeTo((0 - 0.4578275) / 0.26130258, 1e-5),
+      );
+      expect(
+        pixels[2 * plane + middle],
+        closeTo((0.2 - 0.40821073) / 0.27577711, 1e-5),
+      );
+      // The picture is 299 of the 448 wide, so its sides are white.
+      const left = side ~/ 2 * side + 10;
+      const right = side ~/ 2 * side + side - 10;
+      for (final at in [left, right]) {
+        expect(pixels[plane + at], closeTo((1 - 0.4578275) / 0.26130258, 1e-5));
+      }
+    });
+
+    test('a small picture enlarged', () {
+      final image = img.Image(width: 1, height: 3);
+      final pixels = portraitPixels(image);
+      expect(pixels.first, white);
+      expect(
+        pixels[side ~/ 2 * side + side ~/ 2],
+        closeTo((0 - 0.48145466) / 0.26862954, 1e-5),
+      );
+    });
   });
 
   group('the store', () {

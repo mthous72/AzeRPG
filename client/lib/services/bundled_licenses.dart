@@ -5,8 +5,8 @@
 // provider catalog's (Awesome Free AI APIs, CC BY 4.0, #443), and the
 // Android audio player's (AndroidX Media3, Apache-2.0, #813) and the
 // on-device voice's (Kokoro, sherpa-onnx, ONNX Runtime, #898) and the memory
-// model's (bge-base-en-v1.5, #1088). Flutter's
-// license page lists them beside the packages it collects itself. See
+// model's (bge-base-en-v1.5, #1088) and the portrait check's (JoyTag, #1372).
+// Flutter's license page lists them beside the packages it collects itself. See
 // CREDITS.md.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -52,7 +52,7 @@ const bundledLicenses = <BundledLicense>[
   ),
   // The portrait check's model (#1372), in the Google Play build only.
   (
-    packages: ['Portrait check (Marqo nsfw-image-detection-384)'],
+    packages: ['Portrait check (JoyTag)'],
     asset: 'assets/portrait_check/NOTICE.txt',
   ),
 ];
