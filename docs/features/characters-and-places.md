@@ -309,6 +309,10 @@ campaign has one. A character without one, or whose file is missing, shows their
 Changing it in a campaign changes only that campaign. It is never sent to a story model. **Export as
 PNG card** puts it in the card's picture, and exports and full backups hold it.
 
+The Google Play build checks each new picture on the device and does not use one that looks sexual or
+cannot be checked (#1372, [ADR-029](../decisions/ADR-029-portrait-check.md)). The card, campaign or
+backup it came with is still imported, and a message says so. The check can be wrong.
+
 ## Deleting a saved character
 
 **Tools › Characters** deletes any saved character, one at a time or several with **Select** (#561, #786). One that a campaign uses leaves

@@ -9,17 +9,30 @@ import 'package:azerpg_client/services/app_build.dart';
 import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/services/whats_new/whats_new.dart'
     hide whatsNewAsset;
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../tool/play_build/play_build.dart';
+import '../tool/play_build/play_build.dart' hide bundleProblems;
+import '../tool/play_build/play_build.dart' as play show bundleProblems;
+import '../tool/play_build/portrait_model.dart';
 
-Uint8List _bundle(Map<String, List<int>> files) {
+Uint8List _bundle(
+  Map<String, List<int>> files, {
+  List<int>? model = const [1, 2, 3],
+}) {
   final archive = Archive();
-  files.forEach(
-    (name, bytes) => archive.addFile(ArchiveFile.bytes(name, bytes)),
-  );
+  ({
+    ...files,
+    _model: ?model,
+  }).forEach((name, bytes) => archive.addFile(ArchiveFile.bytes(name, bytes)));
   return ZipEncoder().encodeBytes(archive);
 }
+
+const _model = 'base/assets/flutter_assets/$portraitModelAsset';
+
+/// The problems of a bundle whose portrait model is `[1, 2, 3]`.
+List<String> bundleProblems(Uint8List bytes) =>
+    play.bundleProblems(bytes, modelSha256: '${sha256.convert([1, 2, 3])}');
 
 const _code = 'base/lib/arm64-v8a/libapp.so';
 
@@ -135,6 +148,14 @@ void main() {
       ]);
     });
 
+    test('fails without the model that checks portraits (#1372)', () {
+      for (final model in [null, File(portraitModelAsset).readAsBytesSync()]) {
+        expect(bundleProblems(_bundle({_code: clean}, model: model)), [
+          contains('checks portraits'),
+        ]);
+      }
+    });
+
     test('fails when the code cannot be searched or is not there', () {
       expect(
         bundleProblems(_bundle({_code: utf8.encode('scrambled')})),
@@ -144,6 +165,51 @@ void main() {
         bundleProblems(_bundle({'base/assets/a.txt': utf8.encode('a')})),
         hasLength(1),
       );
+    });
+  });
+
+  group('the portrait model (#1372)', () {
+    test('is in no other build', () {
+      expect(File(portraitModelAsset).lengthSync(), lessThan(200));
+    });
+
+    test('is the graph, then each weight under its name', () {
+      final header = utf8.encode(
+        jsonEncode({
+          '__metadata__': {'format': 'pt'},
+          'a.b': {
+            'dtype': 'F32',
+            'shape': [1, 2],
+            'data_offsets': [0, 8],
+          },
+        }),
+      );
+      final file = Uint8List.fromList([
+        header.length, 0, 0, 0, 0, 0, 0, 0, //
+        ...header,
+        1, 2, 3, 4, 5, 6, 7, 8,
+      ]);
+      expect(joinWeights(Uint8List.fromList([9, 9]), file), [
+        9, 9, //
+        0x3a, 25, // ModelProto.graph
+        0x2a, 23, // GraphProto.initializer
+        0x08, 1, 0x08, 2, // the shape
+        0x10, 1, // float
+        0x42, 5, ...utf8.encode('m.a.b'),
+        0x4a, 8, 1, 2, 3, 4, 5, 6, 7, 8,
+      ]);
+    });
+
+    test('refuses weights of another kind', () {
+      final header = utf8.encode(
+        '{"a":{"dtype":"F16","shape":[1],"data_offsets":[0,2]}}',
+      );
+      final file = Uint8List.fromList([
+        header.length, 0, 0, 0, 0, 0, 0, 0, //
+        ...header,
+        1, 2,
+      ]);
+      expect(() => joinWeights(Uint8List(0), file), throwsFormatException);
     });
   });
 }

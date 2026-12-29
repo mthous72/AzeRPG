@@ -1,6 +1,7 @@
 # Checking portraits for sexual pictures on the device (#1372)
 
-Measured on 2026-12-29, before any of it was built. Only the Google Play build would use it.
+Measured on 2026-12-29, before any of it was built. Only the Google Play build uses it
+([ADR-029](../decisions/ADR-029-portrait-check.md)).
 
 ## Models
 
@@ -31,6 +32,10 @@ fantasy illustrations and 78 tarot cards. That is 1,216 pictures not listed as n
 On a smaller sample, the two larger models also passed most nude paintings: at 30% they flagged 21% and
 8% of them, against 15%.
 
+The app's own code (`portrait_check.dart`) was then run on 200 of these pictures: it gave the
+same verdict as the measurement on all of them, 10 refused. On a cloud computer the first picture took 0.5 s with
+loading the model, and each one after it 0.08 s.
+
 ## What this does not show
 
 - **How many explicit pictures it misses.** None were collected or tested. Its authors report 98.56%
@@ -39,7 +44,7 @@ On a smaller sample, the two larger models also passed most nude paintings: at 3
   showed clothed figures and landscapes, so that set is an easy one.
 - Time and memory on a phone.
 
-## Recommendation
+## Choice
 
 Marqo's model at full size, refusing at 30%. The int8 copy saves 16 MB but flags fewer nudes. Nudity
 in paintings mostly passes, whichever model is used.

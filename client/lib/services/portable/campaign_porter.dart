@@ -101,7 +101,22 @@ class ImportResult {
     this.charactersAdded = 0,
     this.explicitModeOff = const [],
     this.campaignIds = const [],
+    this.portraitsRefused = 0,
   });
+
+  /// How many portraits (#1365) this build's check did not allow (#1372).
+  /// Their characters show initials.
+  final int portraitsRefused;
+
+  /// What an import message adds for [portraitsRefused], or null when there
+  /// are none.
+  String? get portraitsRefusedMessage => switch (portraitsRefused) {
+    0 => null,
+    1 => '1 portrait was left out: it looks sexual or could not be checked.',
+    final count =>
+      '$count portraits were left out: they look sexual or could not be '
+          'checked.',
+  };
 
   /// The imported campaigns' IDs, as saved, in the order of [titles]
   /// (#563).
@@ -971,11 +986,13 @@ class CampaignPorter {
     }
     // The portraits first (#1365): should the write below fail, they are
     // unused files, removed at the next start.
+    var portraitsRefused = 0;
     if (_portraits case final store?) {
       final named = plan.bundle.portraitIds;
-      for (final MapEntry(:key, :value) in plan.bundle.portraits.entries) {
-        if (named.contains(key)) await store.save(value);
-      }
+      portraitsRefused = await store.saveAll([
+        for (final MapEntry(:key, :value) in plan.bundle.portraits.entries)
+          if (named.contains(key)) value,
+      ]);
     }
     await _database.applyChanges(
       LocalChanges(
@@ -1002,6 +1019,7 @@ class CampaignPorter {
       charactersAdded: charactersAdded,
       explicitModeOff: explicitModeOff,
       campaignIds: campaignIds,
+      portraitsRefused: portraitsRefused,
     );
   }
 

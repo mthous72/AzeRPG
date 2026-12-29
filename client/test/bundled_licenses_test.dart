@@ -118,6 +118,15 @@ void main() {
     },
   );
 
+  test('the portrait check notice names the model and license (#1372)', () {
+    const asset = 'assets/portrait_check/NOTICE.txt';
+    expect(bundledLicenses.map((license) => license.asset), contains(asset));
+    final text = File(asset).readAsStringSync();
+    for (final credit in ['By Marqo', 'Modified:', 'Apache License']) {
+      expect(text, contains(credit));
+    }
+  });
+
   test('registering adds each license with its text', () async {
     registerBundledLicenses();
 
