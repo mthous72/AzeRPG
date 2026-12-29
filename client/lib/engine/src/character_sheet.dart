@@ -480,6 +480,13 @@ class CharacterSheet extends EngineModel {
           SheetSpell.raw({'spell': key, 'prepared': true}),
   ];
 
+  /// The spells that can be cast now: the known ones that are prepared
+  /// (#1134).
+  List<SheetSpell> get castableSpells => [
+    for (final spell in knownSpells)
+      if (spell.prepared) spell,
+  ];
+
   /// The keys of the weapons whose mastery is used (#1348).
   List<String> get weaponMasteries =>
       ((json['weapon_masteries'] as List?) ?? const []).cast<String>();

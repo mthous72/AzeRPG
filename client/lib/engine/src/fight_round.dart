@@ -1964,7 +1964,7 @@ String? _bestCantrip(
 
   String? best;
   var most = average(null);
-  for (final one in fighter.sheet?.knownSpells ?? const <SheetSpell>[]) {
+  for (final one in fighter.sheet?.castableSpells ?? const <SheetSpell>[]) {
     if (rules?.spell(one.spell)?.level != 0) continue;
     final name = one.spell.replaceAll('-', ' ');
     final form = _formOf(who, fighter, name, rules: rules, spells: spells);
@@ -2143,7 +2143,7 @@ List<UseOption> useOptions(MechanicalCharacter who, FighterSheet by) {
       ));
     }
   }
-  for (final one in sheet.knownSpells) {
+  for (final one in sheet.castableSpells) {
     final name = _healingName(one.spell.replaceAll('-', ' '));
     final level = _healingSpells[name];
     if (level == null || grantsTemporaryHitPoints(name)) continue;
@@ -2398,7 +2398,7 @@ HealingCost healingCost(
   }
   if (_healingSpells[name] case final level?) {
     if (sheet == null) return HealingCost.none;
-    if (!sheet.knownSpells.any(
+    if (!sheet.castableSpells.any(
       (one) => skillKey(one.spell) == skillKey(name),
     )) {
       throw const ProposalRejection('the caster does not have that spell');
@@ -2909,7 +2909,9 @@ bool _isNamed(String carried, String wanted) {
 
 /// Whether [sheet] has the spell [wanted] names.
 bool _hasSpell(CharacterSheet? sheet, String wanted) =>
-    sheet?.knownSpells.any((one) => skillKey(one.spell) == skillKey(wanted)) ??
+    sheet?.castableSpells.any(
+      (one) => skillKey(one.spell) == skillKey(wanted),
+    ) ??
     false;
 
 /// The listed weapon that [name] is, or is a kind of (`+1 Longsword`).
@@ -2950,7 +2952,7 @@ _Form? _spellForm(
       .where((spell) => spell.name.toLowerCase() == wanted)
       .firstOrNull;
   if (spell == null) return null;
-  final known = sheet.knownSpells.any(
+  final known = sheet.castableSpells.any(
     (one) => skillKey(one.spell) == skillKey(spell.name),
   );
   if (!known) return null;
