@@ -1055,6 +1055,7 @@ class DeviceTurnEngine {
     FightPlan? plan,
     TurnCheck? check,
     List<DeathSaveRoll> deathSaves = const [],
+    String action = '',
   }) async {
     if (context.narrative) return null;
     final before = StoryLookup(existing).fight;
@@ -1238,6 +1239,12 @@ class DeviceTurnEngine {
             check?.hazard == null &&
             check?.result.checkKind != CheckKind.savingThrow,
         stopped: _stoppedAttacker(plan, check, people),
+        // The main NPC and whoever has fought beside the player act for
+        // themselves (#1137); a game master story has no player character.
+        companions: gameMaster || context.user == null
+            ? const {}
+            : {?context.npc?.name, ...?fight?.allies},
+        action: action,
       );
       rolledAny = true;
       held = await hold(rolled.characters);
@@ -1259,6 +1266,7 @@ class DeviceTurnEngine {
         attacked: rolled.attacked,
         broke: rolled.broke,
         morale: rolled.morale,
+        uses: rolled.uses,
       );
       if (fight != null) {
         fight = Fight(
@@ -3272,6 +3280,7 @@ class DeviceTurnEngine {
           _coinOf(context, fight!.fight!, turn.id) != null,
       npcsDie: gameMaster,
       used: used == null ? null : picked,
+      alsoUsed: round?.uses ?? const [],
       // As this turn's attacks left the foes (#1125).
       inFight: foes.isNotEmpty,
       clock: _minutes(clock),

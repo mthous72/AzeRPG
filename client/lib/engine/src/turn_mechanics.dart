@@ -836,6 +836,7 @@ MechanicalResult applyMechanicalProposals(
   // What the player picked to use, already applied: the story's own word of
   // it is passed over (#1317).
   ItemUse? used,
+  List<ItemUse> alsoUsed = const [],
   // Whether foes are still standing, so that nobody can rest, and the time
   // in the story in minutes: without it long rests are not limited (#1125).
   bool inFight = false,
@@ -1023,7 +1024,10 @@ MechanicalResult applyMechanicalProposals(
           return true;
         }
       }
-      if (used != null && repeatsUse(proposal.payload, used, current)) {
+      if ([
+        ?used,
+        ...alsoUsed,
+      ].any((one) => repeatsUse(proposal.payload, one, current))) {
         return false;
       }
       if (paidByHealing(proposal)) return false;
