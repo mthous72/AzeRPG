@@ -1,5 +1,12 @@
 import '../../engine/engine.dart'
     show
+        CharacterSheet,
+        SrdRules,
+        characterSheetKey,
+        deriveSheet,
+        foughtBeside,
+        isDead,
+        sheetMechanical,
         experienceForLevel,
         experienceOf,
         levelForExperience,
@@ -9,9 +16,12 @@ import '../../engine/engine.dart'
         rewardedActsKey,
         skippedExperience,
         skippedExperienceKey;
+import '../characters/character_sheet_builder.dart';
 import '../engine_campaign.dart' show campaignEngineRules;
+import '../json_coerce.dart';
 import '../local_database.dart';
 import '../outlines/outline_service.dart';
+import 'campaign_cards.dart';
 import 'campaign_characters_service.dart';
 
 /// A level-up the player has earned by finishing an act (#572) or, in a
@@ -42,6 +52,30 @@ class LevelUpOffer {
   final int level;
 
   int get newLevel => level + 1;
+}
+
+/// [card] with [sheet] on it and the numbers it gives. Its current hit
+/// points stay, up to the new maximum.
+Map<String, dynamic> cardWithSheet(
+  Map<String, dynamic> card,
+  CharacterSheet sheet,
+  SrdRules rules,
+) {
+  final before = jsonMap(card['mechanical']);
+  final mechanical = sheetMechanical(deriveSheet(sheet, rules), Map.of(before));
+  final maximum = mechanical['hit_points_maximum'] as int;
+  final current = before['hit_points_current'];
+  mechanical['hit_points_current'] = current is int && current <= maximum
+      ? current
+      : maximum;
+  return {
+    ...card,
+    'mechanical': mechanical,
+    'extensions': {
+      ...jsonMap(card['extensions']),
+      characterSheetKey: sheet.toJson(),
+    },
+  };
 }
 
 /// Offers the player's character a level for each act the story finishes,
@@ -143,6 +177,55 @@ class LevelUpService {
       ...campaign,
       rewardedActsKey: acts.toList(),
     });
+  }
+
+  /// Gives each companion with a sheet one level, after the player's
+  /// character took one (#1136), and returns their names and new levels.
+  /// Companions are the main NPC and whoever has fought beside the player
+  /// (#1130), the dead left out. Their choices so far are kept.
+  Future<List<({String name, int level})>> levelCompanions(
+    String campaignId,
+  ) async {
+    final cast = await _characters.load(campaignId);
+    final rules = cast.rules;
+    if (cast.narrative || rules == null) return const [];
+    final turns = await _database.listCampaignFields(
+      'turns',
+      campaignId,
+      const ['outcomes'],
+    );
+    final fought = foughtBeside(turns);
+    final cards = CampaignCards(_database);
+    final raised = <({String name, int level})>[];
+    for (final character in cast.characters) {
+      final sheet = character.sheet;
+      final story = character.story;
+      final dead = story != null && isDead(story);
+      if (character.role == PlayCharacterRole.player ||
+          sheet == null ||
+          sheet.level >= maxCharacterLevel ||
+          dead ||
+          (character.role != PlayCharacterRole.primaryNpc &&
+              !fought.contains(character.name))) {
+        continue;
+      }
+      try {
+        final builder = CharacterSheetBuilder(rules: rules, initial: sheet)
+          ..startLevelUp()
+          ..fillNewChoices();
+        final card = await cards.editable(campaignId, character.id);
+        await cards.save(
+          campaignId,
+          character.id,
+          cardWithSheet(card, builder.sheet, rules),
+          expectedRole: '${card['role']}',
+        );
+        raised.add((name: character.name, level: builder.level));
+      } catch (_) {
+        // One who cannot be saved stays as they are, to edit by hand.
+      }
+    }
+    return raised;
   }
 
   /// After the player edited the character: settles [offer] when the

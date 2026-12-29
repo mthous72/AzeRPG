@@ -731,7 +731,15 @@ class _ConversationPageState extends State<ConversationPage>
     if (!mounted) return;
     if (_characters case final characters?) unawaited(characters.refresh());
     if (!saved) return;
-    await service.settleIfLevelled(offer, widget.campaignId);
+    if (await service.settleIfLevelled(offer, widget.campaignId)) {
+      // The party levels together (#1136).
+      final raised = await service.levelCompanions(widget.campaignId);
+      if (mounted && raised.isNotEmpty) {
+        context.showMessage(
+          '${[for (final one in raised) '${one.name} is now level ${one.level}'].join(', ')}.',
+        );
+      }
+    }
     if (!mounted) return;
     await _checkLevelUp();
     if (mounted && !_controller.busy) await _controller.reload();

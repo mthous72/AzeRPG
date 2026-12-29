@@ -1002,17 +1002,44 @@ class CharacterSheetBuilder extends ChangeNotifier {
     return applied;
   }
 
+  /// Makes only the choices a level left open (#1136): unspent score points
+  /// go to the class's best abilities with room, and new spells are added.
+  /// What was already chosen stays.
+  void fillNewChoices() {
+    var points = improvementPointsLeft;
+    if (points > 0) {
+      final scores = finalScores(sheet);
+      final spent = {...improvements};
+      for (final ability in _orderFor(_class)) {
+        final room = (20 - (scores[ability] ?? 20)).clamp(0, points);
+        if (room > 0) spent[ability] = (spent[ability] ?? 0) + room;
+        points -= room;
+      }
+      _json['improvements'] = spent;
+    }
+    if (casters.isNotEmpty) _fillSpells();
+    notifyListeners();
+  }
+
   /// Replaces the spells with the favoured ones the classes allow, the
   /// highest spell levels first after the cantrips.
   void _chooseSpells() {
     _json['spells'] = <dynamic>[];
+    _fillSpells();
+  }
+
+  /// Adds favoured spells until the classes' numbers are met.
+  void _fillSpells() {
     int rank(SrdSpell s) {
       final i = _favouredSpells.indexOf(s.key);
       return i < 0 ? _favouredSpells.length : i;
     }
 
-    List<SrdSpell> ranked(int level) =>
-        availableSpells(level)..sort((a, b) => rank(a).compareTo(rank(b)));
+    // Without those held, which toggling would take off.
+    List<SrdSpell> ranked(int level) => [
+      for (final spell in availableSpells(level))
+        if (!hasSpell(spell.key)) spell,
+    ]..sort((a, b) => rank(a).compareTo(rank(b)));
 
     for (final spell in ranked(0)) {
       if (cantripsLeft <= 0) break;
