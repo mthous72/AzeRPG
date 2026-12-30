@@ -17,7 +17,7 @@ import 'ability_generation.dart' show finalScores;
 import 'character_sheet.dart';
 import 'check_advantage.dart' show CheckPenalty;
 import 'class_resources.dart';
-import 'check_decision.dart' show checkAbilities, checkSeed;
+import 'check_decision.dart' show checkAbilities, checkSeed, namesAttack;
 import 'check_stats.dart';
 import 'class_powers.dart';
 import 'concentration.dart';
@@ -31,6 +31,7 @@ import 'fight.dart';
 import 'held_bonuses.dart';
 import 'spell_armor.dart';
 import 'spell_dice.dart';
+import 'spell_marks.dart';
 import 'magic_uses.dart';
 import 'inventory.dart'
     show
@@ -137,25 +138,36 @@ class FightPlan {
 
   /// This plan without the attunements [action] does not say (see
   /// [saysAttuning]). Ending one needs no such word.
-  FightPlan heard(String action) => saysAttuning(action)
-      ? this
-      : FightPlan(
-          attacks: attacks,
-          foes: foes,
-          holding: holding,
-          inspire: inspire,
-          attacksNeedCheck: attacksNeedCheck,
-          cover: cover,
-          longRange: longRange,
-          gear: gear,
-          casts: casts,
-          orders: orders,
-          powers: powers,
-          attune: [
-            for (final one in attune)
-              if (!one.on) one,
-          ],
-        );
+  ///
+  /// An attack given as made with Hex or Hunter's Mark is one with a weapon,
+  /// when [action] says they attack, and else only the cast (#1134).
+  FightPlan heard(String action) {
+    final struck = namesAttack(action);
+    final attuning = saysAttuning(action);
+    return FightPlan(
+      attacks: [
+        for (final attack in attacks)
+          if (!isMarkSpell(attack.using))
+            attack
+          else if (struck)
+            (attacker: attack.attacker, target: attack.target, using: null),
+      ],
+      foes: foes,
+      holding: holding,
+      inspire: inspire,
+      attacksNeedCheck: attacksNeedCheck,
+      cover: cover,
+      longRange: longRange,
+      gear: gear,
+      casts: casts,
+      orders: orders,
+      powers: powers,
+      attune: [
+        for (final one in attune)
+          if (attuning || !one.on) one,
+      ],
+    );
+  }
 
   /// This plan with its attacks waiting on the check (#1112).
   FightPlan needingCheck() => FightPlan(
@@ -335,8 +347,10 @@ class FightPlan {
       },
       attacksNeedCheck: needs is bool ? needs : null,
       attacks: [
+        // A mark's is settled by the action's words, in [heard].
         for (final attack in attacks)
-          if (!isHoldingSpell(attack.using)) attack,
+          if (!isHoldingSpell(attack.using) || isMarkSpell(attack.using))
+            attack,
       ],
       holding: {
         if (reply['holding'] case final List listed)
@@ -1143,6 +1157,49 @@ FightRound rollRound(
     }
   }
 
+  // One reaction each a round.
+  final reacted = <String>{};
+
+  // Casts Shield for [key], when they have it, a slot and their reaction.
+  bool raiseShield(String key) {
+    final one = now[key]!;
+    if (!acts(key) || isRaging(one.state) || reacted.contains(key)) {
+      return false;
+    }
+    final has =
+        sheets[key]?.sheet?.castableSpells.any(
+          (spell) => skillKey(spell.spell) == 'shield',
+        ) ??
+        false;
+    final slot = has ? slotFor(one.state, 1, 'Shield') : null;
+    if (slot == null) return false;
+    reacted.add(key);
+    casters.add(key);
+    changed.add(key);
+    final state = spendResource(one.state, slot, 1);
+    now[key] = one.withState(
+      withTimers(
+        state.copyWith({
+          'conditions': [...state.conditions, shieldRaisedCondition],
+        }),
+        [
+          ...state.conditionTimers,
+          ConditionTimer.raw({
+            'condition': shieldRaisedCondition,
+            'from': 'Shield',
+            'turns': 2,
+            'since': turnId,
+          }),
+        ],
+      ),
+    );
+    rolls.add(
+      '${one.name} casts Shield with a level ${slot.split('_').last} spell '
+      'slot: +$shieldSpellBonus armor class.',
+    );
+    return true;
+  }
+
   void attack(
     String from,
     List<String> targets,
@@ -1251,6 +1308,24 @@ FightRound rollRound(
         final mine = fired[who.name] ??= {};
         mine[loosed.name] = (mine[loosed.name] ?? 0) + 1;
       }
+      // Hex or Hunter's Mark moves to this target when it is on nobody
+      // still up (#1134).
+      final held = now[from]!.state.concentration;
+      final mark = markSpell(held);
+      if (mark != null &&
+          form.toHit != null &&
+          !now.values.any(
+            (one) =>
+                one.state.hitPointsCurrent != 0 &&
+                !broke.containsKey(one.name) &&
+                bearsMark(one.state, mark, who.name),
+          )) {
+        now[to] = now[to]!.withState(
+          marked(now[to]!.state, mark, who.name, held!),
+        );
+        changed.add(to);
+        rolls.add('${now[to]!.name} is ${mark.condition} by ${who.name}.');
+      }
       final target = now[to]!;
       if (form.toHit == null) {
         // Such as Magic Missile: every dart hits.
@@ -1292,7 +1367,7 @@ FightRound rollRound(
           who.state.revivalPenalty +
           spellDiceTotal(blessing);
       final cover = coverOf(to);
-      final armor = _armorClass(now[to]!, foes[to], sheets[to]) + cover;
+      var armor = _armorClass(now[to]!, foes[to], sheets[to]) + cover;
       final natural = die == 20;
       // A natural 1 misses whatever is added.
       final helped = natural || die == 1
@@ -1307,6 +1382,15 @@ FightRound rollRound(
         aimedTrue.add(from);
         hit = true;
         peerless = ', Peerless Aim';
+      }
+      // Shield, where its 5 more would turn this hit into a miss (#1134).
+      if (hit &&
+          !natural &&
+          who.creature &&
+          total < armor + shieldSpellBonus &&
+          raiseShield(to)) {
+        armor += shieldSpellBonus;
+        hit = false;
       }
       // Any hit from within reach on one who is paralyzed or unconscious is
       // a critical hit (#1123); a melee attack is taken to be within it.
@@ -1411,19 +1495,27 @@ FightRound rollRound(
         amount += more;
         overwhelming = ', Overwhelming Strike +$more included';
       }
-      final dealt = added > 0
-          ? '$amount ${form.type} and $added $addedType damage'
-          : '$amount ${form.type} damage';
+      final extra = mark != null && bearsMark(target.state, mark, who.name)
+          ? const Dice(1, 6).roll(random, critical: critical)
+          : 0;
+      final dealt = [
+        '$amount ${form.type}',
+        if (added > 0) '$added $addedType',
+        if (extra > 0) '$extra ${mark!.type}',
+      ].join(' and ');
       // What each kind of damage meets: a foe's defenses, or a Rage.
       final unresisted = irresistible != null;
       final (left, why) = taken(to, amount, form.type, unresisted: unresisted);
       final (more, also) = added > 0
           ? taken(to, added, addedType, unresisted: unresisted)
           : (0, '');
+      final (cursed, met) = extra > 0
+          ? taken(to, extra, mark!.type, unresisted: unresisted)
+          : (0, '');
       harm(
         to,
-        left + more,
-        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$savage$sneak$rage$smite$overwhelming.$why$also',
+        left + more + cursed,
+        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt damage$savage$sneak$rage$smite$overwhelming.$why$also$met',
       );
       mastered(from, to, form, hurt: left + more > 0);
       // Punch and Grab: the damage and the grapple on one Unarmed Strike,
@@ -1640,9 +1732,6 @@ FightRound rollRound(
       attack(from, targets, swings);
     }
   }
-
-  // One reaction each a round.
-  final reacted = <String>{};
 
   // Rolls [die] against the nerve of [foe], which breaks when it falls short.
   void nerve(Foe foe, int die) {
@@ -1931,6 +2020,17 @@ FightRound rollRound(
 
   // Everyone in the order of their initiative, a tie in the order listed.
   final turns = <(int, void Function())>[
+    // A Shield spell ends as its caster's turn starts.
+    for (final MapEntry(:key, :value) in now.entries)
+      if (!value.creature)
+        (
+          fight?.initiative[value.name] ?? 0,
+          () {
+            if (now[key]!.state.conditions.contains(shieldRaisedCondition)) {
+              shed(key, shieldRaisedCondition);
+            }
+          },
+        ),
     for (final from in order)
       (fight?.initiative[now[from]!.name] ?? 0, () => characterTurn(from)),
     for (final key in own)
@@ -3095,6 +3195,12 @@ final _askedSlot = RegExp(
 /// What a cast of [spell], of [level], is paid with: the free one of Magic
 /// Initiate first, or else the lowest slot.
 String? slotFor(MechanicalState state, int level, String spell) {
+  final hunter = resourceKey(state, favoredEnemyResource);
+  if (skillKey(spell) == "hunter's-mark" &&
+      hunter != null &&
+      (state.remainingResources[hunter] ?? 0) > 0) {
+    return hunter;
+  }
   final free = resourceKey(state, initiateResource(spell));
   if (level == 1 && free != null && (state.remainingResources[free] ?? 0) > 0) {
     return free;

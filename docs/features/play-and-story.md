@@ -281,6 +281,13 @@ Bane takes it from foes who fail their save. Shield of Faith adds 2 to an ally's
 hours, gives one without armor a base armor class of 13 plus Dexterity, and putting armor on ends it. Barkskin, for 1 hour, keeps
 an armor class at 17 or more. Neither of the last two needs concentration.
 
+Hex and Hunter's Mark add 1d6 to each of their caster's hits on one target, necrotic for Hex and force for the mark. When
+that target falls or flees, the next one the caster attacks takes its place, at no cost. A higher slot holds either for longer,
+and a ranger casts Hunter's Mark free a few times between long rests (Favored Enemy).
+
+The engine casts Shield by itself for a character who has it prepared, when 5 more armor class would turn a hit into a miss. It
+takes their reaction and their lowest slot, and lasts until their next turn. It is never cast against a 20.
+
 Blindness/Deafness and Charm Person need none either, and the engine rolls their saving throws. A target that fails against the
 first is blinded for a minute, or deafened where the action asks for that, and saves again at the end of each of its turns. One
 charmed cannot attack the caster, is easier for the player to sway if the player cast it, and is free again after an hour or with

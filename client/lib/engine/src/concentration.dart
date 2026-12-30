@@ -13,6 +13,7 @@ import 'dart:math' as math;
 
 import 'check_stats.dart' show skillKey;
 import 'class_powers.dart' show isRaging;
+import 'class_resources.dart' show favoredEnemyResource;
 import 'condition_timers.dart';
 import 'conditions.dart';
 import 'death_saves.dart' show isDead, isDown;
@@ -25,6 +26,7 @@ import 'rests.dart' show spendResource;
 import 'schema.dart';
 import 'spell_armor.dart';
 import 'spell_dice.dart';
+import 'spell_marks.dart';
 import 'turn_mechanics.dart';
 
 /// A spell that needs concentration: its name, its level (0 for a cantrip) and
@@ -257,6 +259,7 @@ class HoldingSpell {
     this.warier = false,
     this.count = 1,
     this.helps = false,
+    this.marks = false,
     this.then,
   });
 
@@ -289,6 +292,9 @@ class HoldingSpell {
 
   /// Whether it is cast to help the caster's own side, with no save.
   final bool helps;
+
+  /// Whether it only marks its target, with no save (see [markSpell]).
+  final bool marks;
 
   /// The condition a second failed save puts in place of the first, at the
   /// end of the target's next turn, as Sleep's does.
@@ -394,6 +400,13 @@ const holdingSpells = <String, HoldingSpell>{
   ),
   'entangle': HoldingSpell('strength', ['restrained'], area: true, stays: true),
   'fear': HoldingSpell('wisdom', ['frightened'], area: true),
+  'hex': HoldingSpell('', [hexedCondition], marks: true, stays: true),
+  "hunter's-mark": HoldingSpell(
+    '',
+    [quarryCondition],
+    marks: true,
+    stays: true,
+  ),
   'hideous-laughter': HoldingSpell(
     'wisdom',
     ['incapacitated', 'prone'],
@@ -432,6 +445,10 @@ const holdingSpells = <String, HoldingSpell>{
   'suggestion': HoldingSpell('wisdom', ['charmed'], harm: SpellHarm.ends),
   'web': HoldingSpell('dexterity', ['restrained'], area: true, stays: true),
 };
+
+/// Whether [spell] is Hex or Hunter's Mark.
+bool isMarkSpell(String? spell) =>
+    spell != null && (_holding(spell)?.marks ?? false);
 
 /// Whether [spell] is one of [holdingSpells].
 bool isHoldingSpell(String? spell) => spell != null && _holding(spell) != null;
@@ -552,6 +569,8 @@ Set<String> lettingGo(String action, Iterable<String> held) {
 
 /// Words that name a spell by what it does, by how they begin.
 const _spellWords = {
+  'hex': ['hex', 'curse'],
+  "hunter's-mark": ['mark', 'quarry'],
   'blindnessdeafness': ['blind', 'deaf'],
   'charm-person': ['charm'],
 };
@@ -640,6 +659,8 @@ const _marks = {
   shieldedCondition,
   mageArmoredCondition,
   barkSkinnedCondition,
+  hexedCondition,
+  quarryCondition,
 };
 
 /// Works on a copy of everyone, noting what changes.
@@ -720,7 +741,7 @@ class _Work {
         lines.add((key: target, text: '$spell has no effect on ${one.name}.'));
         continue;
       }
-      final save = holding.helps
+      final save = holding.helps || holding.marks
           ? null
           : rollConditionSave(
               one.state,
@@ -767,9 +788,11 @@ class _Work {
           ConditionTimer.raw({
             'condition': condition,
             // The charmed cannot attack who charmed them.
-            'from': condition == 'charmed' ? now[caster]!.name : spell,
-            if (!holding.helps) 'save': holding.save,
-            if (!holding.helps) 'dc': dc,
+            'from': condition == 'charmed' || holding.marks
+                ? now[caster]!.name
+                : spell,
+            if (!holding.helps && !holding.marks) 'save': holding.save,
+            if (!holding.helps && !holding.marks) 'dc': dc,
             if (index == 0 && (holding.repeats || holding.then != null))
               'repeats': true,
             if (index == 0) 'then': ?holding.then,
@@ -971,6 +994,8 @@ ConcentrationResult castSpells(
     final again = attacking && !_strikesAgain.contains(skillKey(casting.name));
     // One that hinders may be cast again, on someone it does not hold.
     final holding = _holding(casting.name);
+    // A mark moves by itself, with no new slot.
+    if ((holding?.marks ?? false) && _holds(caster.state, spell)) continue;
     final elsewhere =
         held != null &&
         holding != null &&
@@ -1004,9 +1029,12 @@ ConcentrationResult castSpells(
       }
       // An attack with a spell that strikes once spends its own.
       if (!again) state = spendResource(state, slot, 1);
-      paidLevel = int.parse(slot.split('_').last);
+      final free = slot == favoredEnemyResource;
+      paidLevel = free ? casting.level : int.parse(slot.split('_').last);
       above = paidLevel - casting.level;
-      paid = ' with a level $paidLevel spell slot';
+      paid = free
+          ? ' with Favored Enemy'
+          : ' with a level $paidLevel spell slot';
     }
     if (held != null) {
       work
@@ -1020,6 +1048,7 @@ ConcentrationResult castSpells(
         'audit_history': work.now[key]!.state.json['audit_history'],
       });
     }
+    final minutes = minutesAt(casting.name, casting.minutes, paidLevel);
     work
       ..set(
         key,
@@ -1028,10 +1057,7 @@ ConcentrationResult castSpells(
             'spell': casting.name,
             'since': turnId,
             'level': ?paidLevel,
-            if (casting.minutes > 1)
-              'until': clock + casting.minutes
-            else
-              'turns': minuteTurns,
+            if (minutes > 1) 'until': clock + minutes else 'turns': minuteTurns,
           }).json,
         }),
       )
@@ -1042,7 +1068,10 @@ ConcentrationResult castSpells(
       );
     // Its targets save before anything else happens (#1134).
     final helps = holding?.helps ?? false;
-    final dc = holding == null || helps ? null : saves?.dc(key, casting.name);
+    final marks = holding?.marks ?? false;
+    final dc = holding == null || helps || marks
+        ? null
+        : saves?.dc(key, casting.name);
     final most = holding == null || holding.area
         ? null
         : holding.count + (holding.more ? above : 0);
@@ -1051,7 +1080,9 @@ ConcentrationResult castSpells(
         : helps
         ? castAllies(on, work.now, caster: key, most: most)
         : castTargets(on, work.now, caster: key, most: most);
-    if (holding == null || !helps && dc == null || targets.isEmpty) {
+    // A mark with no target yet goes on whom the caster attacks.
+    if (marks && targets.isEmpty) continue;
+    if (holding == null || !helps && !marks && dc == null || targets.isEmpty) {
       work.unknown = true;
       continue;
     }
@@ -1064,7 +1095,7 @@ ConcentrationResult castSpells(
       dc: dc ?? 0,
       saves: saves,
       turnId: turnId,
-      until: casting.minutes > 1 ? clock + casting.minutes : null,
+      until: minutes > 1 ? clock + minutes : null,
     );
     if (caught || holding.stays) {
       final now = work.now[key]!.state;

@@ -41,6 +41,7 @@ export 'src/death_saves.dart';
 export 'src/inventory.dart';
 export 'src/spell_armor.dart';
 export 'src/spell_dice.dart';
+export 'src/spell_marks.dart';
 export 'src/shop.dart';
 export 'src/standing.dart';
 export 'src/kept_difficulty.dart';
