@@ -82,6 +82,29 @@ abstract final class RelationshipStatus {
   };
 }
 
+/// What a relationship of [kind] becomes when one of the two breaks it off
+/// while its status is [status], or null when that does not apply: nothing is
+/// there to end, it has ended, or, for a rivalry, no status says so (#1422).
+String? endedRelationshipStatus(String kind, String? status) =>
+    switch ((kind, RelationshipStatus.read(status, kind))) {
+      (
+        RelationshipKind.friendship,
+        RelationshipStatus.friends || RelationshipStatus.bestFriends,
+      ) ||
+      (
+        RelationshipKind.family,
+        RelationshipStatus.close ||
+            RelationshipStatus.distant ||
+            RelationshipStatus.reconciled,
+      ) => RelationshipStatus.estranged,
+      (
+        RelationshipKind.romance,
+        RelationshipStatus.courting || RelationshipStatus.partners,
+      ) =>
+        RelationshipStatus.separated,
+      _ => null,
+    };
+
 /// The type of the story reply's proposal that changes the status.
 const relationshipStatusProposal = 'relationship_status';
 

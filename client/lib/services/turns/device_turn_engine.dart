@@ -2585,10 +2585,17 @@ class DeviceTurnEngine {
         bondable:
             !relationship ||
             !bondedRecently(campaign.primaryNpcState, context.user!.name),
+        endedStatus: relationship
+            ? endedRelationshipStatus(
+                context.relationshipKind,
+                context.relationshipStatus,
+              )
+            : null,
       );
       proposals = judged.proposals;
       trace.judgeFilledBeat = judged.filledBeat;
       trace.judgeFilledScore = judged.filledScore;
+      trace.judgeFilledStatus = judged.filledStatus;
       trace.judgeRefused = judged.refused;
     }
     // A promise the player broke lowers how the NPC feels (#1152).
@@ -4854,6 +4861,14 @@ class DeviceTurnEngine {
     final activity = doing == null
         ? null
         : (name: context.npc!.name, doing: doing);
+    // Asked whether it ended only when it can (#1422).
+    final ends =
+        endedRelationshipStatus(
+          context.relationshipKind,
+          context.relationshipStatus,
+        ) !=
+        null;
+    final status = ends ? context.relationshipStatus : null;
     return (
       messages: judgeMessages(
         playerInput: playerInput,
@@ -4863,12 +4878,14 @@ class DeviceTurnEngine {
         next: next?.objective,
         npcName: npc?.name,
         direction: beat?.relationshipDirection,
+        status: status,
         activity: activity,
       ),
       schema: judgeReplySchema(
         beat: beat?.objective,
         npcName: npc?.name,
         direction: beat?.relationshipDirection,
+        status: status,
         activity: activity,
       ),
     );

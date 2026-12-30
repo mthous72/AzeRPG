@@ -9,7 +9,7 @@
 // It lives outside test/, so `flutter test` and the pre-push hook never run
 // it. Run it from client/, on a free model unless the owner says otherwise.
 // Settings, as in relationship_playtest_test.dart: AZERPG_PLAYTEST_KEY,
-// _MODEL, _PROVIDER, _CONFIRM, _OUT, _RUNS, _MAX_OUTPUT and _WAIT, and
+// _MODEL, _PROVIDER, _CONFIRM, _OUT, _RUNS, _MAX_OUTPUT, _WAIT and _JUDGE, and
 // AZERPG_PLAYTEST_SCENES (comma-separated names of [_scenes]; all of them
 // when unset).
 import 'dart:convert';
@@ -166,11 +166,15 @@ void main() {
     final wait = Duration(
       seconds: int.parse(env['AZERPG_PLAYTEST_WAIT'] ?? '0'),
     );
+    final judging = env['AZERPG_PLAYTEST_JUDGE'] == 'yes';
     final names =
         env['AZERPG_PLAYTEST_SCENES']?.split(',') ?? [..._scenes.keys];
     final requests =
         runs * names.fold(0, (sum, name) => sum + _scenes[name]!.lines.length);
-    print('Relationship kind playtest: $model, about $requests story requests');
+    print(
+      'Relationship kind playtest: $model, about $requests story requests'
+      '${judging ? ', each judged' : ''}',
+    );
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
       markTestSkipped('Estimate printed; set AZERPG_PLAYTEST_CONFIRM=yes');
       return;
@@ -267,6 +271,7 @@ void main() {
         final turns = DirectTurnProvider(
           store: LocalTurnStore(database, recapLabel: 'Recap'),
           models: SingleClientModels(client),
+          outlineJudge: judging,
         );
         report.write(
           '\n## $name, run $run\n\n'
@@ -322,7 +327,12 @@ void main() {
               '${proposals.map((p) => (p['payload'] as Map)['status']).join(', ')} | '
               '${status ?? '-'} | ${feeling?.toStringAsFixed(2) ?? '-'} | '
               '${trace.relationshipStatusRejectionReason ?? ''} | '
-              '${_cell(proposals.map((p) => p['reason']).join('; '))} |';
+              '${trace.judgeFilledStatus
+                  ? 'the judge'
+                  : trace.judgeFailed
+                  ? '(judge failed) '
+                  : ''}'
+              '${trace.judgeFilledStatus ? '' : _cell(proposals.map((p) => p['reason']).join('; '))} |';
           report.writeln(row);
           story.write('\n> $text\n\n${turn['narration']}\n');
           print('  $name $row');
