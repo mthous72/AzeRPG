@@ -297,24 +297,29 @@ void main() {
       expect((await _play(database)).user, contains('- Edrin: Laconic: '));
     });
 
-    test('leaves out sexual traits when an age is not known', () async {
-      final sent = await _play(
-        await _campaign(
-          npc: {
-            'extensions': {
-              'story': {
-                coreTraitsKey: [
-                  _laconic,
-                  {'name': 'Bold', 'shows': 'loves blowjobs'},
-                ],
+    // A build without Explicit mode refuses to play such a card at all.
+    test(
+      tags: 'explicit-mode',
+      'leaves out sexual traits when an age is not known',
+      () async {
+        final sent = await _play(
+          await _campaign(
+            npc: {
+              'extensions': {
+                'story': {
+                  coreTraitsKey: [
+                    _laconic,
+                    {'name': 'Bold', 'shows': 'loves blowjobs'},
+                  ],
+                },
               },
             },
-          },
-        ),
-      );
-      expect(sent.user, isNot(contains(_heading)));
-      expect(sent.user, isNot(contains('blowjobs')));
-    });
+          ),
+        );
+        expect(sent.user, isNot(contains(_heading)));
+        expect(sent.user, isNot(contains('blowjobs')));
+      },
+    );
 
     test('adds only the section, and nothing without traits', () async {
       final without = await _play(await _campaign());
