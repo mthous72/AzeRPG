@@ -17,7 +17,7 @@ Database upgrade: back up before installing. The database goes from version 15 t
 - **D&D 5e fights.** Initiative, foes with several attacks, breath weapons and resistances, foes that flee or surrender, and companions with a sheet that act and level up. A panel shows how each side is doing.
 - **D&D 5e rules.** Conditions, healing, death and rests follow the rules more closely. Class features count their uses. Many spells now have their effect, such as Bless, Mage Armor, Hold Person and Sleep, and only prepared spells can be cast.
 - **D&D 5e adventures.** The app keeps and rolls for traps, locks and secrets. There is a Shop, finished quests pay gold (and XP, when you level by XP), and a button picks a potion, spell or feature to use.
-- **Relationships.** They grow more slowly: about 33, 66 or 85 warm turns to become close, by pace. How other characters feel can be followed too, and a finished arc offers a new chapter or an ending.
+- **Relationships.** They grow more slowly: about 33, 66 or 85 warm turns to become close, by pace. How other characters feel can be followed too, the journal marks setbacks and recoveries, and a finished arc offers a new chapter or an ending.
 - **Story.** Openings and phrasing vary more, the outline follows what happened, NPCs keep their goals, and the day and time of day are tracked.
 - **Models.** New OpenRouter campaigns use Qwen4 35B, a low-cost paid model; existing campaigns keep theirs. A key is tested when you save it. A campaign can name its own model for rules and dice.
 - **Get started,** a new page under Tools and on first install, and **Report this reply** on each reply.
