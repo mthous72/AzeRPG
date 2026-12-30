@@ -180,6 +180,11 @@ offline and direct mode.
   A dead one is marked `(dead)`, is never listed as in the scene, and is given no personality,
   goals, activity or pursuit; the section then says they do not act or speak (#1412). A revived
   one loses the mark.
+- One the player's action, either of the last two turns or the scene names is described as fully,
+  marked `(named lately)`, with or without an outline (#1405, `castNamedIn`). The prompt says that
+  talking about them does not bring them in. A first name counts by itself, unless it is a title or
+  another character has it. At most three are described in full this way, counting those the scene
+  marks; the ones named last come first.
 - A turn may change their hit points and conditions, naming them by name in a
   `mechanical_change` proposal, and record their memories and relationships. Their hit points
   start from their card like the two main characters', and the play screen shows their status
@@ -450,7 +455,8 @@ opens a trait, and its menu moves or deletes it.
   first five are read (`client/lib/engine/src/core_traits.dart`). Saving without touching them leaves the
   card's value as it was.
 - `Core traits, each with an example…` follows the main NPC's personality and goals in the prompt. The main
-  NPC's are sent every turn, and another NPC's while the scene names them. The model is told to let one
+  NPC's are sent every turn, and another NPC's while they are described in full (see
+  [Other NPCs on the device](#other-npcs-on-the-device)). The model is told to let one
   show where the moment calls for it, not in every reply.
 - They have the example messages' content and age checks: a character's are left out whole.
 - The player character's are never sent, so that form has no such section. **Suggest fixes** and
