@@ -1145,6 +1145,23 @@ void main() {
       final old = await play([leap(null), reply()], checks: true);
       expect(old.checkRolled, isFalse);
       expect(old.attacksRolled, 1);
+      await store().undoLastTurn(campaignId);
+      // Unless the action's own words put an obstacle before the attack.
+      final results = <bool>{};
+      while (results.length < 2 && turnNumber < 80) {
+        final trace = await play(
+          [leap(null), reply()],
+          checks: true,
+          input: 'Ari leaps the chasm and stabs the bandit.',
+        );
+        expect(trace.checkRolled, isTrue);
+        final saved = (await store().listTurns(campaignId)).last;
+        final success = '${saved['outcomes']}'.contains('success: true');
+        expect(trace.attacksRolled, success ? 1 : 0);
+        results.add(success);
+        await store().undoLastTurn(campaignId);
+      }
+      expect(results, {true, false});
     },
   );
 

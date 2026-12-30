@@ -2018,6 +2018,16 @@ class DeviceTurnEngine {
     }
     trace.checkDecisionUnreadable =
         !reply.readable && met == null && trying == null;
+    // A check asked for beside an attack, with nothing said of how the two
+    // go together, is kept when the action's own words put an obstacle first
+    // (#1112).
+    if (plan case final planned?
+        when reply.decision != null &&
+            planned.attacksNeedCheck == null &&
+            planned.attacks.isNotEmpty &&
+            obstacleBeforeAttack(playerInput)) {
+      plan = planned.needingCheck();
+    }
     if (plan case final planned?) onPlan?.call(planned);
     if (changed case final changes?) onStanding?.call(changes);
     onAbout?.call(about);

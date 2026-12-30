@@ -127,6 +127,45 @@ String checkDecisionInstructionsGameMasterFor(EngineRules rules) =>
         '',
       );
 
+/// Words for getting past something.
+final _obstacle = RegExp(
+  r'\b('
+  // Not at or on someone: that is the attack itself.
+  r'(leap|leaps|jump|jumps|vault|vaults) (over|across|onto|up|down|the|a|an)'
+  r'|(climb|climbs|scramble|scrambles) (up|onto|over|down|the|a|an)'
+  r'|(sneak|sneaks|creep|creeps) (up|past|behind|around|through|into)'
+  r'|(swing|swings) (across|over)'
+  r'|(squeeze|squeezes|slip|slips|crawl|crawls) (through|past|between|under)'
+  r'|(run|runs|walk|walks|balance|balances|edge|edges) (along|across)'
+  // Themselves or a limb, not a sword pulled free.
+  r'|(wrench|wrenches|twist|twists|pull|pulls|tear|tears|break|breaks) '
+  r'(myself |(my )?(arms?|hands?|wrists?|legs?|foot) )?free'
+  r'|(force|forces|break|breaks|kick|kicks) (open |down )?([a-z]+ ){0,3}'
+  r'(door|lock|gate|window|hatch|chains?|bars)'
+  r'|swim|swims'
+  r')\b',
+);
+
+/// Words for attacking.
+final _attackWord = RegExp(
+  r'\b(attack|attacks|stab|stabs|strike|strikes|swing (at|my)|slash|slashes'
+  r'|shoot|shoots|fire|cut|cuts|charge|charges|punch|punches|lunge|lunges'
+  r'|drive|slit|thrust|hit|hits|throw|throws|hurl|smash|bash|kick|kicks|knock|knocks|shove|shoves|push|pushes|tackle|tackles|club|hack)\b',
+);
+
+/// Whether [action] names something to get past before it names an attack,
+/// such as leaping a chasm and then stabbing (#1112). Cheap models often ask
+/// for that check and leave out whether failing it stops the attack. English
+/// only; a miss leaves the check dropped, as before.
+bool obstacleBeforeAttack(String action) {
+  final text = action.toLowerCase();
+  final obstacle = _obstacle.firstMatch(text);
+  if (obstacle == null) return false;
+  final attack = _attackWord.firstMatch(text);
+  // "Kick open the door" begins with both.
+  return attack == null || attack.start >= obstacle.start;
+}
+
 /// A check the model asked for.
 class CheckDecision {
   const CheckDecision({

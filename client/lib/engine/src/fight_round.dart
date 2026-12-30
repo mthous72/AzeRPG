@@ -157,6 +157,22 @@ class FightPlan {
           ],
         );
 
+  /// This plan with its attacks waiting on the check (#1112).
+  FightPlan needingCheck() => FightPlan(
+    attacks: attacks,
+    foes: foes,
+    holding: holding,
+    inspire: inspire,
+    attacksNeedCheck: true,
+    cover: cover,
+    longRange: longRange,
+    gear: gear,
+    casts: casts,
+    orders: orders,
+    attune: attune,
+    powers: powers,
+  );
+
   /// This plan with [name] using [power] too, as the player picked it.
   FightPlan using(String name, String power) => FightPlan(
     attacks: attacks,
@@ -202,8 +218,8 @@ class FightPlan {
   /// (#1134).
   final List<PlannedCast> casts;
 
-  /// Set when the action first does something a check decides and then
-  /// attacks (#1112): whether failing the check stops the attack. Null when
+  /// Set when the action attacks and also does something a check decides
+  /// (#1112): whether failing the check stops the attack. Null when
   /// the reply says neither.
   final bool? attacksNeedCheck;
 
@@ -385,7 +401,7 @@ String fightPlanRequest({
     '"attacks": [{"attacker": "<name>", "target": "<name>", "with": "<weapon or spell, or null>"}], one for each attack made this turn: the action\'s own, and those of companions who would join in. '
     '"with" is "grapple" to seize and hold someone, and "shove" to knock them down. '
     'A spell that catches several targets has one entry for each. Use [] when nobody attacks. When the action is only an attack, "check" is null. '
-    'When it first does something that could fail and then attacks, such as leaping a gap to stab someone, give that "check" too, with "attacks_need_check": true when failing it stops the attack and false when the attack happens either way.\n'
+    'When it also does something else that could fail, before or after the attack, such as leaping a gap to stab someone or stabbing someone and leaping back, give that "check" too, with "attacks_need_check": true when failing it stops the attack and false when the attack happens either way or comes first.\n'
     '"foes": [{"name": "<short name>", "like": "<the closest D&D monster>", "count": <number>}], only when the action attacks someone who is not listed below; use the same name in "attacks".\n'
     '"holding": ["<foe>"], the foes that would not attack this turn, such as one that talks, hides, flees or cannot reach anyone. Every other foe attacks.\n'
     '"cover": {"<name>": "half" or "three-quarters"}, only the characters and foes the story has behind cover from their attackers: half behind a creature or something that hides half of them, three-quarters behind something that hides most of them.\n'

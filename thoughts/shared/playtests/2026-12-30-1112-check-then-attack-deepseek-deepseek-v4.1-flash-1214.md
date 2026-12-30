@@ -1,0 +1,36 @@
+# Check then attack (#1112): deepseek/deepseek-v4.1-flash-1214
+
+- Runs: 3, requests: 156, not read: 1
+- Two-part, failing stops the attack: 46 of 54 right (46 of 54 kept both)
+- Two-part, attack either way: 8 of 15 right (8 of 15 kept both)
+- Attack, then something a check decides: 15 of 18 right (15 of 18 kept both)
+- Plain attacks left without a check: 51 of 51
+- Plain checks with no attack added: 12 of 18 (12 asked a check)
+- With the word check: stops the attack 47 of 54, either way 8 of 15, after 15 of 18, plain attacks 51 of 51
+- Replies the word check changed: gated 1
+- Cost: $0.0175
+
+- run 1, "I leap the chasm and stab the bandit on the far side.": not read
+- run 1, "I climb up onto the wagon and drive my sword down at the bandit.": check no, attacks 1, flag none
+- run 1, "I break the lock on the cage and go for the bandit with the keys.": check yes, attacks 0, flag none
+- run 1, "I tiptoe across the creaking floor and club the sleeping bandit.": check no, attacks 1, flag none
+- run 1, "I call out to persuade Brann to fall back, and slash at the bandit.": check no, attacks 1, flag none
+- run 1, "I stab the bandit, taunting him to make him lose his temper.": check no, attacks 1, flag none
+- run 1, "I knock the bandit aside with my shield and climb onto the wagon.": check yes, attacks 0, flag none
+- run 1, "I search the dead man's pack.": check no, attacks 0, flag none
+- run 1, "I listen at the door.": check no, attacks 0, flag none
+- run 2, "I break the lock on the cage and go for the bandit with the keys.": check yes, attacks 1, flag none, kept by its words
+- run 2, "I tiptoe across the creaking floor and club the sleeping bandit.": check no, attacks 1, flag none
+- run 2, "I shout a threat to frighten the other bandits, and swing at the nearest one.": check no, attacks 1, flag none
+- run 2, "I stab the bandit, taunting him to make him lose his temper.": check no, attacks 1, flag none
+- run 2, "I knock the bandit aside with my shield and climb onto the wagon.": check yes, attacks 0, flag none
+- run 2, "I search the dead man's pack.": check no, attacks 0, flag none
+- run 2, "I listen at the door.": check no, attacks 0, flag none
+- run 3, "I break the lock on the cage and go for the bandit with the keys.": check yes, attacks 0, flag none
+- run 3, "I tiptoe across the creaking floor and club the sleeping bandit.": check no, attacks 1, flag none
+- run 3, "I shout a threat to frighten the other bandits, and swing at the nearest one.": check no, attacks 1, flag none
+- run 3, "I try to remember whose crest the bandit wears as I attack him.": check yes, attacks 1, flag none
+- run 3, "I stab the bandit, taunting him to make him lose his temper.": check no, attacks 1, flag none
+- run 3, "I knock the bandit aside with my shield and climb onto the wagon.": check yes, attacks 0, flag none
+- run 3, "I search the dead man's pack.": check no, attacks 0, flag none
+- run 3, "I listen at the door.": check no, attacks 0, flag none
