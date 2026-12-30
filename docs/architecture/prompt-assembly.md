@@ -58,7 +58,7 @@ check decision could not say it, the contract for reporting how things stand.
 The per-turn part holds, each only when it applies: the speaker list; the active beat's contract;
 how the relationship stands and why it stands there; hit points and conditions; who is in the
 scene when a child could be; hidden pinned facts, hidden facts this turn names and about the
-primary NPC, the primary NPC's private notes; hidden places and the scene's planned place; what the
+primary NPC, the primary NPC's private notes and guarded topics (#1401); hidden places and the scene's planned place; what the
 NPC draw chose; a random encounter; the fight and its attacks already rolled; and the starting prompts
 dealt for the turn (#834).
 

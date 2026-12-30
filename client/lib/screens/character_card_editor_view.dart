@@ -11,7 +11,9 @@ import '../engine/engine.dart'
         characterSheetOf,
         coreTraitsKey,
         coreTraitsOf,
-        cutText;
+        cutText,
+        guardedTopicsKey,
+        guardedTopicsOf;
 import '../services/characters/card_repair.dart';
 import '../services/characters/card_text.dart';
 import '../services/characters/character_card.dart';
@@ -21,6 +23,7 @@ import '../theme/storybook_theme.dart';
 import 'widgets/card_text_sections.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/core_traits_section.dart';
+import 'widgets/guarded_topics_section.dart';
 
 /// One part of the form for a [CharacterCardEditor]: the form itself, or
 /// the card's diagnostics, source and preserved data. Character setup puts
@@ -381,8 +384,10 @@ class _EditorForm extends StatelessWidget {
           maxLines: 3,
         ),
         // The player character's are never sent, so their form has none.
-        if (editor.slot == CharacterRole.npc)
+        if (editor.slot == CharacterRole.npc) ...[
           CoreTraitsSection(editor: editor, enabled: enabled),
+          GuardedTopicsSection(editor: editor, enabled: enabled),
+        ],
         if (!editor.narrative) ...[
           ..._kindSection(context),
           ..._sheetSection(context),
@@ -561,6 +566,11 @@ class _CardDetails extends StatelessWidget {
       card.role == CharacterRole.npc.wire &&
       coreTraitsOf(card.character).isNotEmpty;
 
+  /// The same for the guarded topics.
+  bool get _showsTopics =>
+      card.role == CharacterRole.npc.wire &&
+      guardedTopicsOf(card.character).isNotEmpty;
+
   static String _preview(Object? value) {
     final text = value is String ? value : jsonEncode(value);
     return text.length > 200 ? '${cutText(text, 200)}…' : text;
@@ -627,7 +637,8 @@ class _CardDetails extends StatelessWidget {
               // The form edits these.
               if (!(entry.key == 'story' &&
                       (_editedStory.contains(inner.key) ||
-                          (inner.key == coreTraitsKey && _showsTraits))) &&
+                          (inner.key == coreTraitsKey && _showsTraits) ||
+                          (inner.key == guardedTopicsKey && _showsTopics))) &&
                   !(entry.key == 'unmapped_fields' &&
                       cardTextKeys.contains(inner.key)))
                 ('${entry.key}.${inner.key}', inner.value)

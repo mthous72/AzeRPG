@@ -55,6 +55,9 @@ typedef NpcEntry = ({String text, FactPin? pin});
 /// A relationship as the page lists it, with its [pin] as [NpcEntry] has.
 typedef NpcScoreEntry = ({String name, double value, FactPin? pin});
 
+/// A guarded topic (#1401), and whether it is still [guarded].
+typedef NpcGuardedTopic = ({GuardedTopic topic, bool guarded});
+
 /// What the player may know of a campaign's primary NPC: the same parts of
 /// the state a turn's prompt gives the model as public.
 ///
@@ -76,6 +79,7 @@ class NpcStateView {
     this.worldFacts = const [],
     this.director = false,
     this.privateNotes = const [],
+    this.guardedTopics = const [],
     this.directorRelationships = const [],
     this.directorMemories = const [],
     this.directorWorldFacts = const [],
@@ -99,11 +103,13 @@ class NpcStateView {
     bool director = false,
     Map<String, FactPin> pins = const {},
     String? relationshipBand,
+    List<NpcGuardedTopic> guardedTopics = const [],
   }) {
     if (state == null) {
       return NpcStateView(
         name: name,
         director: director,
+        guardedTopics: director ? guardedTopics : const [],
         relationshipBand: relationshipBand,
       );
     }
@@ -167,6 +173,7 @@ class NpcStateView {
       name: name,
       director: director,
       privateNotes: director ? state.privateNotes : const [],
+      guardedTopics: director ? guardedTopics : const [],
       directorRelationships: directorRelationships,
       directorMemories: directorMemories,
       directorWorldFacts: directorWorldFacts,
@@ -214,6 +221,10 @@ class NpcStateView {
 
   /// The NPC's private notes.
   final List<String> privateNotes;
+
+  /// What the NPC's card has them guard (#1401). Not counted by [isEmpty]:
+  /// the story did not record it.
+  final List<NpcGuardedTopic> guardedTopics;
 
   /// The recorded relationships hidden from the player.
   final List<NpcScoreEntry> directorRelationships;
@@ -312,17 +323,24 @@ class NpcStateService {
     final NpcState? state;
     final Map<String, FactPin> pins;
     final String? band;
+    final String feels;
     try {
       final facts = await _state.campaignFacts(campaignId, env: env);
       final own = await _state.npcState(campaignId, npcId);
+      // In a game master story, which has no player character, it is about
+      // the NPC the story follows with this one, as a turn reads it.
+      final about = isGameMasterStory(campaign)
+          ? campaignRelationshipPartner(campaign)
+          : campaign['user_character_id'];
+      feels = RelationshipBand.of(
+        playerScore(own?.relationships, await _nameOf(campaign, about)),
+      );
       // The band is how the NPC feels about the player character, so a
       // game master story, which has none, shows none (#783).
       band =
           campaignTypeOf(campaign) == CampaignType.relationship &&
               !isGameMasterStory(campaign)
-          ? RelationshipBand.of(
-              playerScore(own?.relationships, await _playerName(campaign)),
-            )
+          ? feels
           : null;
       state = withCampaignFacts(
         npcId,
@@ -351,10 +369,16 @@ class NpcStateService {
     } on TypeError {
       throw _invalid;
     }
+    final director = await directorMode.isOn(campaignId);
     return NpcStateView.of(
       name.isEmpty ? unnamedNpc : name,
       state,
-      director: await directorMode.isOn(campaignId),
+      director: director,
+      guardedTopics: [
+        if (director)
+          for (final topic in guardedTopicsOf(character))
+            (topic: topic, guarded: isGuarded(topic, feels)),
+      ],
       pins: pins,
       relationshipBand: band,
     );
@@ -417,10 +441,12 @@ class NpcStateService {
 
   /// The name of [campaign]'s player character, as the turns read how the
   /// NPC feels about them (as `DeviceTurnEngine` names the character).
-  Future<String> _playerName(Map<String, dynamic> campaign) async =>
+  Future<String> _playerName(Map<String, dynamic> campaign) =>
+      _nameOf(campaign, campaign['user_character_id']);
+
+  Future<String> _nameOf(Map<String, dynamic> campaign, Object? id) async =>
       engineTitle(
-        (await CampaignCards(_database)
-            .cardIn(campaign, campaign['user_character_id']))?['name'],
+        (await CampaignCards(_database).cardIn(campaign, id))?['name'],
         'Unnamed',
       );
 
