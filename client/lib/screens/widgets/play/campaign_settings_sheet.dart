@@ -12,6 +12,7 @@ import '../../../services/campaigns/campaign_model_settings_service.dart';
 import '../../../services/campaigns/content_limits_service.dart';
 import '../../../services/campaigns/house_rules_service.dart';
 import '../../../services/campaigns/play_style_service.dart';
+import '../../../services/campaigns/relationship_kind_service.dart';
 import '../../../services/campaigns/relationship_pace_service.dart';
 import '../../../services/model_router.dart';
 import '../../../services/openrouter_model_catalog.dart';
@@ -36,6 +37,7 @@ import '../messages.dart';
 import '../narration_variety_panel.dart';
 import '../new_dot.dart';
 import '../new_places_field.dart';
+import '../relationship_kind_choice.dart';
 import '../relationship_pace_choice.dart';
 import 'play_panels.dart';
 
@@ -67,6 +69,7 @@ class CampaignSettingsServices {
     this.outlineJudge,
     this.narrationCheck,
     this.encounters,
+    this.relationshipKind,
     this.relationshipPace,
     this.places,
     this.directorMode,
@@ -92,6 +95,7 @@ class CampaignSettingsServices {
   final OutlineJudgeStore? outlineJudge;
   final NarrationCheckStore? narrationCheck;
   final EncountersStore? encounters;
+  final RelationshipKindService? relationshipKind;
   final RelationshipPaceService? relationshipPace;
   final PlacesService? places;
   final DirectorModeStore? directorMode;
@@ -180,6 +184,26 @@ class CampaignSettingsSheet extends StatelessWidget {
           dotId: NewDotIds.sheetContentLimits,
           title: 'Content limits',
           body: _contentLimits(s.contentLimits!),
+        ),
+      if (advanced && s.relationshipKind != null)
+        // Only a relationship campaign has a kind.
+        _Loaded<RelationshipKindView?>(
+          load: () => s.relationshipKind!.load(s.campaignId),
+          loading: const SizedBox.shrink(),
+          builder: (context, current) => current == null
+              ? const SizedBox.shrink()
+              : _SettingSection(
+                  key: const Key('open-relationship-kind'),
+                  firstUse: null,
+                  dotId: '',
+                  initiallyExpanded: false,
+                  title: 'Relationship kind and status',
+                  body: _RelationshipKindPanel(
+                    campaignId: s.campaignId,
+                    service: s.relationshipKind!,
+                    current: current,
+                  ),
+                ),
         ),
       if (advanced && s.relationshipPace != null)
         // Only a relationship campaign has a pace.
@@ -723,6 +747,73 @@ class _DirectorModeRowState extends State<_DirectorModeRow> {
           'the last prompt, places hidden from the player, and the '
           "outline's director notes",
     ),
+  );
+}
+
+/// What a relationship campaign's two characters are to each other (#1146),
+/// saved as soon as it is chosen.
+class _RelationshipKindPanel extends StatefulWidget {
+  const _RelationshipKindPanel({
+    required this.campaignId,
+    required this.service,
+    required this.current,
+  });
+
+  final String campaignId;
+  final RelationshipKindService service;
+  final RelationshipKindView current;
+
+  @override
+  State<_RelationshipKindPanel> createState() => _RelationshipKindPanelState();
+}
+
+class _RelationshipKindPanelState extends State<_RelationshipKindPanel> {
+  late RelationshipKindView _view = widget.current;
+  bool _saving = false;
+
+  Future<void> _save(Future<void> Function() change, String message) async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await change();
+      final view = await widget.service.load(widget.campaignId);
+      if (!mounted) return;
+      if (view != null) setState(() => _view = view);
+      context.showMessage(message);
+    } catch (error) {
+      if (mounted) {
+        context.showMessage(
+          error is RelationshipKindException
+              ? error.message
+              : describeFailure('That did not work', error),
+        );
+      }
+    } finally {
+      _saving = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      RelationshipKindChoice(
+        value: _view.kind,
+        romanceProblem: _view.romanceProblem,
+        onChanged: (kind) => _save(
+          () => widget.service.setKind(widget.campaignId, kind),
+          'Kind of relationship saved.',
+        ),
+      ),
+      RelationshipStatusChoice(
+        kind: _view.kind,
+        value: _view.status,
+        onChanged: (status) => _save(
+          () => widget.service.setStatus(widget.campaignId, status),
+          'Relationship status saved.',
+        ),
+      ),
+    ],
   );
 }
 

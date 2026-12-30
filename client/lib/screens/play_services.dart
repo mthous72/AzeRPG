@@ -10,6 +10,7 @@ import '../services/campaigns/default_models_service.dart';
 import '../services/campaigns/house_rules_service.dart';
 import '../services/campaigns/level_up_service.dart';
 import '../services/campaigns/play_style_service.dart';
+import '../services/campaigns/relationship_kind_service.dart';
 import '../services/campaigns/relationship_pace_service.dart';
 import '../services/journal/journal_service.dart';
 import '../services/local_cache.dart';
@@ -74,6 +75,7 @@ class PlayServices {
     this.outlineJudge,
     this.narrationCheck,
     this.encounters,
+    this.relationshipKind,
     this.relationshipPace,
     this.defaultModels,
     this.story,
@@ -118,6 +120,7 @@ class PlayServices {
   final OutlineJudgeStore? outlineJudge;
   final NarrationCheckStore? narrationCheck;
   final EncountersStore? encounters;
+  final RelationshipKindService? relationshipKind;
   final RelationshipPaceService? relationshipPace;
   final DefaultModelsService? defaultModels;
   final StoryExporter? story;
@@ -159,6 +162,7 @@ class PlayServices {
     campaignStore: campaignStore,
     arcs: arcs,
     contentLimits: contentLimits,
+    relationshipKind: relationshipKind,
     relationshipPace: relationshipPace,
     houseRules: houseRules,
     modelSettings: modelSettings,

@@ -692,6 +692,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
           cardCharacters: services.cardCharacters,
           library: services.characterLibrary,
           models: _newCampaignModels,
+          relationshipKind: services.relationshipKindService,
           relationshipPace: services.relationshipPaceService,
           onCreated: (campaign) {
             _openConversation(
@@ -736,6 +737,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         // for its context (#531). Offline asks no model.
         storyModel: services.directModels == null ? null : _defaultStoryModel,
         models: _newCampaignModels,
+        relationshipKind: services.relationshipKindService,
         relationshipPace: services.relationshipPaceService,
         onCreated: (campaign) {
           // One page turn from creation to play, not a close and an open.
@@ -766,6 +768,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     arcs: services.arcService,
     contentLimits: services.contentLimitsService,
     houseRules: services.houseRulesService,
+    relationshipKind: services.relationshipKindService,
     relationshipPace: services.relationshipPaceService,
     modelSettings: services.campaignModelSettingsService,
     models: services.modelCatalog,

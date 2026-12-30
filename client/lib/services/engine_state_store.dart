@@ -72,12 +72,18 @@ class EngineStateStore {
   /// still imports the campaign.
   static const relationshipStandingKey = 'relationship_standing';
 
+  /// The key of an NPC state row that holds what the two are to each other
+  /// (#1146, one of [RelationshipStatus]'s). Beside the state, as
+  /// [relationshipStandingKey] is.
+  static const relationshipStatusKey = 'relationship_status';
+
   /// The row of an NPC's state in a campaign, with where the journal has
-  /// their relationship when they have one.
+  /// their relationship and what its [status] is, when they have one.
   static LocalRow npcStateRow(
     String campaignId,
     NpcState state, {
     RelationshipStanding? standing,
+    String? status,
   }) {
     final row = _stateRow(
       EngineTables.npcStates,
@@ -85,11 +91,15 @@ class EngineStateStore {
       state.characterId,
       state.json,
     );
-    if (standing == null) return row;
+    if (standing == null && status == null) return row;
     return (
       table: row.table,
       id: row.id,
-      payload: {...row.payload, relationshipStandingKey: standing.toJson()},
+      payload: {
+        ...row.payload,
+        relationshipStandingKey: ?standing?.toJson(),
+        relationshipStatusKey: ?status,
+      },
     );
   }
 
@@ -269,12 +279,44 @@ class EngineStateStore {
     return accepted.isEmpty ? null : accepted.last;
   }
 
-  /// Saves [state], keeping the relationship standing saved with it.
+  /// Saves [state], keeping the relationship standing and status saved with
+  /// it.
   Future<void> saveNpcState(String campaignId, NpcState state) async => _put(
     npcStateRow(
       campaignId,
       state,
       standing: await relationshipStanding(campaignId, state.characterId),
+      status: await relationshipStatus(campaignId, state.characterId),
+    ),
+  );
+
+  /// What NPC [characterId] and the other character of the relationship are to
+  /// each other (#1146), as it is saved: `RelationshipStatus.read` says
+  /// whether the campaign's kind has it. Null when none is.
+  Future<String?> relationshipStatus(
+    String campaignId,
+    String characterId,
+  ) async {
+    final row = await _database.get(
+      EngineTables.npcStates,
+      '$campaignId:$characterId',
+    );
+    final status = row?[relationshipStatusKey];
+    return status is String ? status : null;
+  }
+
+  /// Saves [status] with NPC [characterId]'s state; null takes it out.
+  Future<void> saveRelationshipStatus(
+    String campaignId,
+    String characterId,
+    String? status,
+  ) async => _put(
+    npcStateRow(
+      campaignId,
+      await npcState(campaignId, characterId) ??
+          NpcState.validate({'character_id': characterId}),
+      standing: await relationshipStanding(campaignId, characterId),
+      status: status,
     ),
   );
 

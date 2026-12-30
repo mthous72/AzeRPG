@@ -270,11 +270,22 @@ const relationshipStartKey = 'relationship_start';
 /// own. A steady campaign has no key.
 const relationshipPaceKey = 'relationship_pace';
 
+/// The key of a campaign row that holds what kind of relationship it is about
+/// (#1146, see [RelationshipKind]). Like [playStyleKey], it is the device's
+/// own. A campaign with no kind has no key.
+const relationshipKindKey = 'relationship_kind';
+
 /// The key of a campaign row that holds what the player chose when the
 /// arc of a relationship campaign finished (#1156): the outline version,
 /// the choice and the last turn before it. Like [playStyleKey], it is the
 /// device's own.
 const arcEndKey = 'arc_end';
+
+/// [campaign]'s stored kind of relationship; [RelationshipKind.open] when it
+/// has none. A romance here has not been checked for the characters' ages: see
+/// `RelationshipKindService.load`.
+String campaignRelationshipKind(Map<String, dynamic>? campaign) =>
+    RelationshipKind.of(campaign?[relationshipKindKey]);
 
 /// [campaign]'s relationship pace; steady when it has none stored.
 String campaignRelationshipPace(Map<String, dynamic>? campaign) =>

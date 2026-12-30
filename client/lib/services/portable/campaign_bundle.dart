@@ -8,13 +8,19 @@ import '../../engine/engine.dart' as engine;
 import '../campaign_prompt_settings.dart';
 import '../custom_providers.dart' show CustomProviderStore;
 import '../../engine/engine.dart'
-    show CampaignType, PlayStyle, RelationshipPace, isContentLimitsJson;
+    show
+        CampaignType,
+        PlayStyle,
+        RelationshipKind,
+        RelationshipPace,
+        isContentLimitsJson;
 import '../engine_campaign.dart'
     show
         additionalNpcIdsKey,
         followedNpcIdsKey,
         campaignTypeKey,
         contentLimitsKey,
+        relationshipKindKey,
         relationshipPaceKey,
         engineRulesKey,
         houseRulesKey,
@@ -965,6 +971,11 @@ class BundledCampaign {
     if (campaign[relationshipPaceKey] case final pace?
         when !RelationshipPace.values.contains(pace)) {
       problem('its relationship pace is not one this app knows.');
+    }
+    // A campaign with no kind of relationship is open (#1146).
+    if (campaign[relationshipKindKey] case final kind?
+        when !RelationshipKind.values.contains(kind)) {
+      problem('its kind of relationship is not one this app knows.');
     }
     // A campaign with no content limits has only the adults-only rule.
     if (campaign[contentLimitsKey] case final limits?
