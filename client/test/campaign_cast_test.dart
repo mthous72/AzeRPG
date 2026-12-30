@@ -263,6 +263,24 @@ void main() {
       expect('- Npc'.allMatches(text), hasLength(maxCampaignNpcs));
     });
 
+    test('a dead NPC is marked, and given nothing to do (#1412)', () {
+      final text = castText([
+        bram.withLines(
+          currentActivity: 'Mending a net',
+          pursuit: 'A new boat',
+          dead: true,
+        ),
+        cora,
+      ], scene: scene('The ferryman waits'));
+
+      expect(text, contains('- Bram (dead): A fisher who knows the tides.\n'));
+      for (final left in ['in this scene', 'Gruff', 'nets', 'net', 'boat']) {
+        expect(text, isNot(contains(left)));
+      }
+      expect(text, contains(deadCastInstruction));
+      expect(castText([cora]), isNot(contains(deadCastInstruction)));
+    });
+
     test('the mechanics instructions name the other NPCs', () {
       MechanicalCharacter character(String id, String name) =>
           MechanicalCharacter(characterId: id, name: name, state: hp(5, 8));
@@ -695,6 +713,45 @@ void main() {
       expect(prompt(), contains('Other NPCs in this campaign'));
       expect(prompt(), contains('- Bram: A fisher.'));
       expect(prompt(), contains('- Bram (another NPC): 8 of 8 hit points'));
+    });
+
+    test('marks a dead NPC until they are revived (#1412)', () async {
+      await seed([
+        npc(
+          'bram',
+          'Bram',
+          mechanical: {
+            'hit_points_current': 0,
+            'hit_points_maximum': 8,
+            'conditions': ['unconscious', 'dead'],
+          },
+        ),
+      ]);
+
+      await play(direct([reply('You wait.')]), 'wait');
+
+      expect(prompt(), contains('- Bram (dead): A fisher.'));
+
+      await EngineStateStore(database).saveMechanicalState(
+        campaignId,
+        'bram',
+        MechanicalState.validate({
+          'hit_points_current': 1,
+          'hit_points_maximum': 8,
+        }),
+      );
+      requests.clear();
+      await direct([reply('Bram stirs.')])
+          .stream(
+            TurnTrace('r2'),
+            campaignId: campaignId,
+            playerInput: 'wait',
+            turnId: 't2',
+          )
+          .drain<void>();
+
+      expect(prompt(), contains('- Bram: A fisher.'));
+      expect(prompt(), isNot(contains(deadCastInstruction)));
     });
 
     test('a campaign with none is prompted as before', () async {

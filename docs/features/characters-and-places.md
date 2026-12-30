@@ -177,6 +177,9 @@ offline and direct mode.
   (`client/lib/engine/src/campaign_cast.dart`). An NPC the active scene or beat names, by name or
   alias as a whole word, comes first and is described with their description, aliases,
   personality and goals; the others get their name and a short description.
+  A dead one is marked `(dead)`, is never listed as in the scene, and is given no personality,
+  goals, activity or pursuit; the section then says they do not act or speak (#1412). A revived
+  one loses the mark.
 - A turn may change their hit points and conditions, naming them by name in a
   `mechanical_change` proposal, and record their memories and relationships. Their hit points
   start from their card like the two main characters', and the play screen shows their status

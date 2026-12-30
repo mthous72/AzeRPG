@@ -18,7 +18,10 @@
 // (default 1), AZERPG_PLAYTEST_BUDGET (dollars, default 0.06),
 // AZERPG_PLAYTEST_OUT, AZERPG_PLAYTEST_REPLIES (where replies are written;
 // none without it), AZERPG_PLAYTEST_NEWCOMER=yes (a saved character who was
-// not there takes over, instead of one of the campaign's NPCs).
+// not there takes over, instead of one of the campaign's NPCs),
+// AZERPG_PLAYTEST_MARK=yes (the dead mark in the list of other NPCs, #1412:
+// the request is the second turn after the switch, which has no line about
+// the new player character, and is compared with and without the mark).
 import 'dart:convert';
 import 'dart:io';
 
@@ -89,10 +92,12 @@ const _arrivals = <String>[
   'I turn into the alley with my staff raised.',
 ];
 
-/// The first turn after the switch in [story], as the engine asks for it.
+/// The first turn after the switch in [story], as the engine asks for it; with
+/// [later], the turn after that one.
 Future<List<Map<String, String>>> _request(
-  (String, String, String) story,
-) async {
+  (String, String, String) story, {
+  bool later = false,
+}) async {
   final (chosen, death, action) = story;
   final database = MemoryDatabase();
   await saveCampaignRows(
@@ -173,6 +178,7 @@ Future<List<Map<String, String>>> _request(
   await PlayerSwitches(database).playAs('c', chosen);
   reply = 'Nothing more.';
   await play('turn-2', action);
+  if (later) await play('turn-3', 'I look around and decide what to do next.');
   return sent;
 }
 
@@ -208,8 +214,14 @@ void main() {
               ('tovin', death, _arrivals[index]),
           ]
         : _stories;
-    final requests = [for (final story in stories) await _request(story)];
-    final note = RegExp(r'\[new player character\]\n[^\n]*\n*');
+    final mark = env['AZERPG_PLAYTEST_MARK'] == 'yes';
+    final requests = [
+      for (final story in stories) await _request(story, later: mark),
+    ];
+    // What the arm without it leaves out.
+    final note = mark
+        ? RegExp(' \\(dead\\)(?=:)|${RegExp.escape(deadCastInstruction)}\n')
+        : RegExp(r'\[new player character\]\n[^\n]*\n*');
     for (final request in requests) {
       expect(request.any((m) => note.hasMatch(m['content']!)), isTrue);
     }
@@ -269,7 +281,7 @@ void main() {
           final (chosen, _, action) = stories[index];
           replies.writeln(
             '## story ${index + 1} run $run '
-            '${withNote ? 'with' : 'without'} the line, '
+            '${withNote ? 'with' : 'without'} the ${mark ? 'mark' : 'line'}, '
             '${const {'mira': 'Mira', 'npc-c': 'Edrin', 'tovin': 'Tovin'}[chosen]}: '
             '$action\n'
             '${readTurnReply(raw).narration.isEmpty ? 'UNREAD: $raw' : readTurnReply(raw).narration}\n',
@@ -279,7 +291,9 @@ void main() {
     }
 
     final report = [
-      '# The first turn after a new player character (#1330): $model',
+      mark
+          ? '# The dead mark in the list of other NPCs (#1412): $model'
+          : '# The first turn after a new player character (#1330): $model',
       '',
       '- Runs: $runs, requests: $asked, no reply: $empty',
       '- Cost: \$${cost.toStringAsFixed(4)}',
@@ -288,9 +302,10 @@ void main() {
     Directory(out).createSync(recursive: true);
     final slug = model.replaceAll(RegExp(r'[^a-z0-9.]+'), '-');
     final day = DateTime.now().toIso8601String().substring(0, 10);
-    File('$out/$day-1330-new-player-$slug.md').writeAsStringSync(report);
+    final name = mark ? '1412-dead-mark' : '1330-new-player';
+    File('$out/$day-$name-$slug.md').writeAsStringSync(report);
     if (kept.isNotEmpty) {
-      File('$kept/new-player-$slug.md').writeAsStringSync(replies.toString());
+      File('$kept/$name-$slug.md').writeAsStringSync(replies.toString());
     }
     print(report);
   }, timeout: const Timeout(Duration(minutes: 30)));
