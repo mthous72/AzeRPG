@@ -58,7 +58,7 @@ check decision could not say it, the contract for reporting how things stand.
 The per-turn part holds, each only when it applies: the speaker list; the active beat's contract;
 how the relationship stands and why it stands there; hit points and conditions; who is in the
 scene when a child could be; hidden pinned facts, hidden facts this turn names and about the
-primary NPC, the primary NPC's private notes; hidden places and the scene's planned place; what the
+primary NPC, the primary NPC's private notes and guarded topics (#1401); hidden places and the scene's planned place; what the
 NPC draw chose; a random encounter; the fight and its attacks already rolled; and the starting prompts
 dealt for the turn (#834).
 
@@ -66,6 +66,14 @@ With random encounters on, one small request for the scene's score goes before e
 opening (`sceneScoreMessages`): where the characters will be and how near trouble is, asked of the
 end of the last narration and the player's action, with no premise or history. The engine reads the
 danger from a grid, then rolls.
+
+In a campaign with rules the same request also asks whether the action starts a short or a long rest
+(#1326). A rest is rolled for in the turn's place, at the turn's chance for a short one and twice it
+for a long one, and only a creature, foes or a hazard break it (SRD 5.2.1, Interrupting the Rest).
+A broken short rest gives nothing. A long one broken at least an hour in gives what a short rest
+does, with no hit dice spent. No rest the reply proposes is applied, and the clock moves only by the
+hours slept. The odds, and the hour it breaks (0 to 7), are AzeRPG's own. A spell cast during a rest
+does not break it here.
 
 ## The scene layer
 
