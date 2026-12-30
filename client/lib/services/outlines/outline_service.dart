@@ -1067,6 +1067,21 @@ class OutlineService {
     // fallback, so it is not asked again for every act.
     var route = task;
     var switched = false;
+    String system([String naming = '']) => outlineSystemPrompt(
+      campaign,
+      relationship: relationship,
+      relationshipStart: start,
+      relationshipPair: pair,
+      chapter: chapter,
+      contentLimits: contentLimits,
+      places: places,
+      cast: cast,
+      story: story,
+      naming: naming,
+    );
+    // One for the whole outline, so its acts give a person the same name
+    // (#1442).
+    StockNameSwapper? names;
     Future<String> ask(String prompt, OutlineRequest one) async {
       final client = route.client;
       final settings = _modelSettings(campaign, route);
@@ -1083,16 +1098,8 @@ class OutlineService {
         messages: [
           {
             'role': 'system',
-            'content': outlineSystemPrompt(
-              campaign,
-              relationship: relationship,
-              relationshipStart: start,
-              relationshipPair: pair,
-              chapter: chapter,
-              contentLimits: contentLimits,
-              places: places,
-              cast: cast,
-              story: story,
+            'content': system(
+              stockNameRule(inUse: stockNamesIn([system(), prompt])),
             ),
           },
           {'role': 'user', 'content': prompt},
@@ -1108,6 +1115,7 @@ class OutlineService {
 
     return ModelOutlineProvider(
       (prompt, one) async {
+        names ??= StockNameSwapper([system(), prompt]);
         while (true) {
           InferenceException refusal;
           try {
@@ -1161,6 +1169,7 @@ class OutlineService {
       },
       env: env,
       onAct: onAct,
+      clean: (reply) => names?.clean(reply) ?? reply,
     );
   }
 }

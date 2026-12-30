@@ -150,7 +150,8 @@ class OutlineReplyError extends EngineError {
 /// [places] (see `outlinePlacesText`), when not empty, follows the
 /// instructions, and [cast] (see `outlineCastText`), when not empty,
 /// follows the places, and [story] (see `outlineStoryText`), when not empty,
-/// follows the cast, all before the safety part.
+/// follows the cast, then [naming] (see `stockNameRule`, #1442), all before
+/// the safety part.
 String outlineSystemPrompt(
   Campaign campaign, {
   bool relationship = false,
@@ -161,6 +162,7 @@ String outlineSystemPrompt(
   String places = '',
   String cast = '',
   String story = '',
+  String naming = '',
 }) {
   final start = relationship ? relationshipOutlineStart(relationshipStart) : '';
   final arc = relationshipPair == null
@@ -182,7 +184,8 @@ String outlineSystemPrompt(
       : chaptered;
   final placed = places.isEmpty ? directed : '$directed\n\n$places';
   final peopled = cast.isEmpty ? placed : '$placed\n\n$cast';
-  final instructions = story.isEmpty ? peopled : '$peopled\n\n$story';
+  final storied = story.isEmpty ? peopled : '$peopled\n\n$story';
+  final instructions = naming.isEmpty ? storied : '$storied\n\n$naming';
   final safety = withContentLimits(
     campaign.promptSettings.contentBoundaries,
     contentLimits,
@@ -408,10 +411,14 @@ OutlineDraft parseOutlineReply(
 /// than asked for, and real director notes are never let into a player
 /// summary. A title, objective or label that only copies its placeholder
 /// refuses the outline.
+///
+/// [clean] changes the decoded reply before it is read, such as to swap
+/// stock names (#1442).
 GeneratedOutline readOutlineReply(
   String raw,
   OutlineRequest request, {
   EngineEnv env = const EngineEnv(),
+  Object? Function(Object? reply)? clean,
 }) {
   final campaignId = request.campaignId;
   if (campaignId == null) {
@@ -424,6 +431,7 @@ GeneratedOutline readOutlineReply(
   } on FormatException {
     throw const OutlineReplyError('the reply is not JSON');
   }
+  if (clean != null) payload = clean(payload);
   if (payload is! Map<String, dynamic>) {
     throw const OutlineReplyError('the reply is not a JSON object');
   }
@@ -773,6 +781,7 @@ class ModelOutlineProvider implements OutlineProvider {
     this.complete, {
     this.env = const EngineEnv(),
     this.onAct,
+    this.clean,
   });
 
   /// Sends one act's prompt to the model and returns its whole reply.
@@ -782,6 +791,10 @@ class ModelOutlineProvider implements OutlineProvider {
 
   /// Called before each act is asked for.
   final OutlineActProgress? onAct;
+
+  /// Changes each act's decoded reply before it is read (see
+  /// [readOutlineReply]), so the next act is written from the changed one.
+  final Object? Function(Object? reply)? clean;
 
   @override
   Future<GeneratedOutline> generate(
@@ -796,7 +809,7 @@ class ModelOutlineProvider implements OutlineProvider {
         outlineActPrompt(prompt, request, act, written),
         one,
       );
-      written.add(readOutlineReply(raw, one, env: env));
+      written.add(readOutlineReply(raw, one, env: env, clean: clean));
     }
     return mergeOutlineActs(written, request, env: env);
   }

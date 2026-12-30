@@ -1078,6 +1078,10 @@ class DirectTurnProvider implements TurnProvider, UsesProvider, ShopProvider {
       yield const TurnEvent.restart();
       throw stopped();
     }
+    trace.stockNamesSaid = inventedStockNames(
+      narration.emitted,
+      inUse: prompt.stockNamesInUse,
+    ).length;
     // Judged after the story (#1185); a judge that fails changes nothing.
     JudgeReply? judge;
     if (outlineJudge && !opening && await store.outlineJudgeOn(campaignId)) {

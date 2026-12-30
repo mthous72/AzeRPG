@@ -319,6 +319,10 @@ class TurnTrace {
   bool openingIdeaFailed = false;
   int overusedWordings = 0;
 
+  /// How many stock names (#1442) the narration gave someone or something
+  /// new. A count: never the names.
+  int stockNamesSaid = 0;
+
   /// The kind of random encounter rolled this turn, a fixed word, or ''.
   String encounter = '';
 

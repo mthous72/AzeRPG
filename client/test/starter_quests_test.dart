@@ -139,7 +139,7 @@ void main() {
       expect(mechanical.skills, isNotEmpty);
       expect(mechanical.inventory, contains('Chain Mail'));
       expect(card['extensions'][characterSheetKey], isA<Map>());
-      expect(card['name'], 'Rurik Vance');
+      expect(card['name'], 'Rurik Stroud');
     });
 
     test('the narrative hero has no mechanics', () {
@@ -354,7 +354,7 @@ void main() {
       expect(find.text('The Lantern Road'), findsOneWidget);
       expect(find.text('Harbour Lights'), findsOneWidget);
       expect(
-        find.text('You play Rurik Vance. With Sister Odalys Thorne.'),
+        find.text('You play Rurik Stroud. With Sister Odalys Thorne.'),
         findsOneWidget,
       );
       expect(find.byKey(const Key('starter-quests-skip')), findsOneWidget);

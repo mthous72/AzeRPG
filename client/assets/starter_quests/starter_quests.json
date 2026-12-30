@@ -10,13 +10,13 @@
       "play_style": "rules",
       "campaign_type": "adventure",
       "relationship_start": "uncertain",
-      "premise": "Rurik Vance, a former militia fighter, has taken a coin-heavy job from Sister Odalys Thorne, a healer who keeps a roadside shrine. He must carry a sealed brass lantern-box across the Hollowmere marsh to the monastery at Saint Verrin's Rest, three days away. The box is warm, it hums at night, and Odalys will not say what is inside it. The causeway through the marsh has been flooding early this year, and something has been moving the waymarkers.",
+      "premise": "Rurik Stroud, a former militia fighter, has taken a coin-heavy job from Sister Odalys Thorne, a healer who keeps a roadside shrine. He must carry a sealed brass lantern-box across the Hollowmere marsh to the monastery at Saint Verrin's Rest, three days away. The box is warm, it hums at night, and Odalys will not say what is inside it. The causeway through the marsh has been flooding early this year, and something has been moving the waymarkers.",
       "story_tone": "Classic fantasy adventure with a touch of dry humour. Dangers are real but fair; give the player clear choices and let dice decide risky actions. Keep the pace moving and describe the marsh with all five senses.",
       "world_rules": "A low-magic fantasy world of small villages, shrines and old roads. Magic is rare and unsettling. The brass lantern-box is a mystery that the story reveals slowly: it should stay warm, hum at night and react to the marsh, and it must not be opened in the first act.",
       "hero": {
         "character": {
           "id": "089fd871-b03b-476b-a939-85813afcd388",
-          "name": "Rurik Vance",
+          "name": "Rurik Stroud",
           "role": "user",
           "description": "A broad, weathered human fighter of twenty-eight, with a notched shield on his back and a spear he keeps oiled. He served six years in the border militia before it was disbanded, and now takes escort and guard work. He is practical, loyal to whoever pays honestly, and quietly sure that a good plan is worth more than a good sword.",
           "aliases": ["Rur"],

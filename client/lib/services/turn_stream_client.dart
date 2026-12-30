@@ -249,6 +249,7 @@ class TurnStreamClient {
         'opening_idea_ms': trace.openingIdeaMilliseconds,
         'opening_idea_failed': trace.openingIdeaFailed,
         'overused_wordings': trace.overusedWordings,
+        'stock_names_said': trace.stockNamesSaid,
         'encounter': trace.encounter,
         'foes': trace.foes,
         'fight_ended': trace.fightEnded,

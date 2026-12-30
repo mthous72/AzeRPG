@@ -194,6 +194,28 @@ Played the same day, same stories and model:
 - Not tried: other wordings of the rule, other models, and a player who asks about a named thing,
   where a character has to use the player's word to answer.
 
+### Stock names (#1442)
+
+2026-12-30, `client/tool/playtest/stock_names_playtest_test.dart`. Models give new people the same
+few names. `stock_names.dart` lists 34 of them. Drafts are asked for without them, and any that
+comes back is swapped in code. Narration gets a note after the player's action, about 155 tokens.
+Results that hold a listed name their request did not:
+
+| | Qwen4 35B before | after | DeepSeek V4.1 Flash before | after |
+| --- | --- | --- | --- | --- |
+| Outlines | 9 of 10 | 0 of 10 | 9 of 10 | 0 of 10 |
+| Characters | 26 of 60 | 0 of 60 | 31 of 58 | 0 of 59 |
+| Narration that needs a new name | 33 of 120 | 2 of 120 | 18 of 120 | 0 of 119 |
+| Openings | not played | 0 of 30 | not played | 0 of 30 |
+| Campaign fill | 0 of 20 | 0 of 20 | 0 of 20 | 0 of 20 |
+
+- Naming the names did not prompt them. Two earlier runs of the finished note gave 1 of 120 and 1
+  of 120 on Qwen, and 0 of 119 and 1 of 119 on DeepSeek.
+- Near copies, such as "Vael", did not become more common. Reply length did not change, and no
+  reply mentioned the note.
+- The speaker tag instructions had used "Mara" as their example on every turn. They name nobody now.
+- Not tried: other models, and long play, where a name that slips through stays in the story.
+
 ## Next
 
 1. Done: NPC actions was removed, as three versions were played and none beat having no draw.

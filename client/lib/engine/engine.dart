@@ -106,6 +106,7 @@ export 'src/followed.dart';
 export 'src/reply_json.dart';
 export 'src/rules.dart';
 export 'src/scene_presence.dart';
+export 'src/stock_names.dart';
 export 'src/fight.dart';
 export 'src/fight_round.dart';
 export 'src/fight_spoils.dart';

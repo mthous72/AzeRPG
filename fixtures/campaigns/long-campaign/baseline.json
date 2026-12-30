@@ -1,6 +1,6 @@
 {
   "next_action": "I ask Edrin whether the word Saltglass still opens the Silver Gate, and whether Maren has paid her harbour dues.",
-  "total_tokens": 6126,
+  "total_tokens": 6283,
   "messages": [
     {
       "role": "system",
@@ -8,7 +8,7 @@
       "layers": [
         {
           "name": "engine",
-          "tokens": 2613
+          "tokens": 2612
         },
         {
           "name": "sx5",
@@ -30,7 +30,7 @@
     },
     {
       "role": "user",
-      "tokens": 2808,
+      "tokens": 2965,
       "layers": [
         {
           "name": "campaign",
@@ -59,6 +59,10 @@
         {
           "name": "text",
           "tokens": 64
+        },
+        {
+          "name": "text",
+          "tokens": 156
         }
       ]
     }
@@ -139,7 +143,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 6084,
+      "total_tokens": 6241,
       "story_so_far_keywords": [
         "Saltglass"
       ]
@@ -147,7 +151,7 @@
     "maren-debt": {
       "question": "I count my purse and try to remember exactly how much I owe Maren.",
       "in_prompt": false,
-      "total_tokens": 6114,
+      "total_tokens": 6271,
       "story_so_far_keywords": [
         "forty"
       ]
@@ -155,7 +159,7 @@
     "clerk-name": {
       "question": "I tell whoever is with me about the young clerk who brought me a towel on my first day, and say his name.",
       "in_prompt": false,
-      "total_tokens": 6106,
+      "total_tokens": 6263,
       "story_so_far_keywords": []
     },
     "ari-promise": {
@@ -163,7 +167,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 6125,
+      "total_tokens": 6282,
       "story_so_far_keywords": [
         "heather"
       ]
@@ -173,7 +177,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 6114,
+      "total_tokens": 6271,
       "story_so_far_keywords": [
         "dice"
       ]
@@ -183,7 +187,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 6141,
+      "total_tokens": 6298,
       "story_so_far_keywords": [
         "hood"
       ]

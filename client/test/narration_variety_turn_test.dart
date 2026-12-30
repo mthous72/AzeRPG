@@ -162,15 +162,17 @@ void main() {
     expect(requests, hasLength(4));
     expect(trace.overusedWordings, greaterThan(0));
     // Last of all, after the player's action and the rule that follows it
-    // on every turn (#1241).
-    final directive = RegExp.escape(echoDirective('Ari'));
+    // on every turn (#1241), and the note on names (#1442).
+    final directive = RegExp.escape(
+      '${echoDirective('Ari')}\n\n${stockNameNote()}',
+    );
     expect(
       user(3),
       matches(
         RegExp('Player action: Ari walks on.\\n+$directive\\n+$overused'),
       ),
     );
-    expect(user(0), endsWith(echoDirective('Ari')));
+    expect(user(0), endsWith('${echoDirective('Ari')}\n\n${stockNameNote()}'));
     expect(user(3), contains('"taps the brass rail with one'));
   });
 

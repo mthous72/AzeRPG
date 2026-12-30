@@ -18,7 +18,7 @@ typedef _Voice = ({String speechStyle, String onHelp, String onDanger});
 class LocalCharacterRandomizer {
   static const _firstNames = [
     'Ari',
-    'Mara',
+    'Tove',
     'Rowan',
     'Sable',
     'Tarin',

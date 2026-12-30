@@ -901,7 +901,8 @@ class DeviceTurnEngine {
             user?.name ?? '',
             joined: switched.joined,
           );
-    final prompt = loaded.turnPrompt(
+    TurnPrompt compose({String nameNote = ''}) => loaded.turnPrompt(
+      nameNote: nameNote,
       opening ? openingAction : playerInput,
       model: model,
       history: turns,
@@ -989,6 +990,12 @@ class DeviceTurnEngine {
                 ),
             ].join('\n\n'),
     );
+    // The stock names (#1442) anywhere in the prompt are in use: everyone's,
+    // the places', the facts', the history's and the player's own.
+    final namesInUse = stockNamesIn([
+      for (final message in compose().messages) message.content,
+    ]);
+    final prompt = compose(nameNote: stockNameNote(inUse: namesInUse));
     final beat = position?.beat;
     final historyText = turns?.text ?? '';
     return DeviceTurnPrompt(
@@ -997,6 +1004,7 @@ class DeviceTurnEngine {
       beatId: beat?.status == BeatStatus.active ? beat?.id : null,
       historyTokens: historyText.isEmpty ? 0 : estimateTokens(historyText),
       hasExamples: examples.isNotEmpty,
+      stockNamesInUse: namesInUse,
     );
   });
 
@@ -1592,27 +1600,33 @@ class DeviceTurnEngine {
   }) async {
     final campaign = context.campaign;
     final settings = effectiveModelSettings(campaign, defaults: defaults);
+    final messages = openingIdeaMessages(
+      premise: cutText(campaign.premise, 2000),
+      tone: cutText(campaign.promptSettings.storyTone, 500),
+      player: context.user?.name,
+      cast: [
+        for (final character in [
+          ?context.user,
+          ?context.npc,
+          for (final other in context.cast) other.character,
+        ])
+          '${character.name}: ${cutText(character.description, 300)}',
+      ],
+    );
     final text = await complete(
-      openingIdeaMessages(
-        premise: cutText(campaign.premise, 2000),
-        tone: cutText(campaign.promptSettings.storyTone, 500),
-        player: context.user?.name,
-        cast: [
-          for (final character in [
-            ?context.user,
-            ?context.npc,
-            for (final other in context.cast) other.character,
-          ])
-            '${character.name}: ${cutText(character.description, 300)}',
-        ],
-      ),
+      messages,
       ModelOverrides(
         model: settings.model,
         temperature: 0.9,
         maxOutputTokens: 1200,
       ),
     );
-    final idea = drawOpeningIdea(readOpeningIdeas(text), turnId);
+    final drawn = drawOpeningIdea(readOpeningIdeas(text), turnId);
+    // Swapped here (#1442), or the narration would take the name as given.
+    final idea = StockNameSwapper([
+      campaign.title,
+      messages.last.content,
+    ], seed: checkSeed('$turnId:stock-names')).clean(drawn) as String?;
     trace.openingDrawn = idea != null;
     trace.openingIdeaFailed = idea == null;
     return idea;
@@ -5283,6 +5297,7 @@ class DeviceTurnPrompt extends TurnPrompt {
     this.beatId,
     this.historyTokens = 0,
     this.hasExamples = false,
+    this.stockNamesInUse = const {},
   });
 
   /// The beat the prompt named as active and asked the model to say is
@@ -5295,6 +5310,9 @@ class DeviceTurnPrompt extends TurnPrompt {
 
   /// Whether the prompt has the primary NPC's example lines (#1031).
   final bool hasExamples;
+
+  /// The stock names the story may use, in lower case (#1442).
+  final Set<String> stockNamesInUse;
 }
 
 /// What saving a turn changed.
