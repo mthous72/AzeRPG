@@ -139,12 +139,44 @@ class _Recorder extends http.BaseClient {
 
   final http.Client _inner;
   final requests = <String>[];
+  final replies = <StringBuffer>[];
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (request is http.Request) requests.add(request.body);
-    return _inner.send(request);
+    final response = await _inner.send(request);
+    final kept = StringBuffer();
+    replies.add(kept);
+    return http.StreamedResponse(
+      response.stream.map((bytes) {
+        kept.write(latin1.decode(bytes));
+        return bytes;
+      }),
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
   }
+
+  /// The text of every streamed reply since [replies] was cleared.
+  String get text => [
+    for (final reply in replies)
+      [
+        for (final line in const LineSplitter().convert(
+          utf8.decode(latin1.encode('$reply'), allowMalformed: true),
+        ))
+          if (line.startsWith('data: {'))
+            if (jsonDecode(line.substring(6)) case {
+              'choices': [final Map<String, dynamic> choice, ...],
+            })
+              '${(choice['delta'] as Map?)?['content'] ?? ''}'
+                  '${choice['finish_reason'] == null ? '' : '\n[${choice['finish_reason']}]'}',
+      ].join(),
+  ].join('\n---\n');
 
   @override
   void close() => _inner.close();
@@ -286,6 +318,7 @@ void main() {
           for (var attempt = 1; attempt <= _attempts; attempt++) {
             failed = null;
             recorder.requests.clear();
+            recorder.replies.clear();
             try {
               await for (final event in turns.stream(
                 trace,
@@ -302,7 +335,17 @@ void main() {
                 key,
                 '<key>',
               );
-              print('  $turnId attempt $attempt: $failed');
+              print(
+                '  $turnId attempt $attempt: $failed '
+                '${trace.replyProblem ?? ''}',
+              );
+              // What could not be read, to look at.
+              File('${file.path}-unread.txt').writeAsStringSync(
+                '## $turnId attempt $attempt: $failed '
+                '${trace.replyProblem ?? ''}\n'
+                '${recorder.text.replaceAll(key, '<key>')}\n\n',
+                mode: FileMode.append,
+              );
               await Future<void>.delayed(Duration(seconds: 20 * attempt));
             }
           }
