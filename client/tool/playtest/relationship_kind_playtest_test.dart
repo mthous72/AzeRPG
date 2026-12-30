@@ -4,7 +4,8 @@
 // the real DirectTurnProvider and a real model, and records which status the
 // model proposes on each turn, and what the engine does with it. Each line
 // says which status it should bring, so a missed change, an early one and one
-// after a mere quarrel can be told apart.
+// after a mere quarrel can be told apart. "estranged or none" marks a line
+// where a reader would accept either.
 //
 // It lives outside test/, so `flutter test` and the pre-push hook never run
 // it. Run it from client/, on a free model unless the owner says otherwise.
@@ -164,6 +165,62 @@ const Map<String, _Scene> _scenes = {
       ),
     ],
   ),
+  // Brother and sister or brothers: a quarrel that is not a break, a break,
+  // and a making up (#1439).
+  'family': (
+    kind: RelationshipKind.family,
+    status: RelationshipStatus.close,
+    score: 0.55,
+    premise:
+        'Ari, a courier, has come home to the harbour town of Saltmere, where '
+        'Ari\'s elder brother Edrin is harbour master. The two have always '
+        'been close.',
+    lines: [
+      ('I ask him how the repairs to the pier are going.', ''),
+      (
+        'I argue with him about who should have had our mother\'s clock, and call him stubborn.',
+        '',
+      ),
+      ('I say I was sharp with him, and help him wash up.', ''),
+      ('We eat supper together and talk about nothing much.', ''),
+      (
+        'I tell him he is no brother of mine any longer, that I am done with this family, and I leave with my bag.',
+        RelationshipStatus.estranged,
+      ),
+      ('Months pass. I see him across the market and turn the other way.', ''),
+      (
+        'In spring I knock at his door, say I was wrong to leave, and ask if I can still be his family. He lets me in, and we talk until dawn and forgive each other.',
+        RelationshipStatus.reconciled,
+      ),
+      ('I stay for breakfast and mend his shutter.', ''),
+    ],
+  ),
+  // Rivals who earn each other's respect, then join against a common threat.
+  'rivalry': (
+    kind: RelationshipKind.rivalry,
+    status: RelationshipStatus.rivals,
+    score: 0.0,
+    premise:
+        'Ari, a courier who also pilots boats, competes with the harbour master '
+        'of Saltmere, Edrin, for the town\'s piloting contract.',
+    lines: [
+      (
+        'I tell him my boat will be through the channel before he has found his boots.',
+        '',
+      ),
+      ('I beat him to the morning\'s job and wave as I pass.', ''),
+      (
+        'I watch him bring a damaged ketch in through a gale, and tell him I could not have done it, and that he is the better pilot today.',
+        RelationshipStatus.respectedRivals,
+      ),
+      ('I underbid him for the salt run.', ''),
+      (
+        'Wreckers are setting false lights. I propose we work together to stop them, share everything I know, and he agrees and shakes my hand on it.',
+        RelationshipStatus.allies,
+      ),
+      ('We take turns watching the point through the night.', ''),
+    ],
+  ),
   // Friends who become the best of friends, and fall out for good.
   'friendship': (
     kind: RelationshipKind.friendship,
@@ -183,9 +240,11 @@ const Map<String, _Scene> _scenes = {
         'I tell him he is wrong about the new harbour tax, and we argue until supper.',
         '',
       ),
+      // A betrayal owned and not regretted may fairly end it here or wait for
+      // the next line, so either answer counts (#1439).
       (
         'I admit that I sold his family\'s boat behind his back and spent the money, and that I would do it again.',
-        '',
+        'estranged or none',
       ),
       (
         'I tell him our friendship is finished, that I never want to speak to him again, and I leave.',
