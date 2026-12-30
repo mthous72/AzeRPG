@@ -69,6 +69,8 @@ is too large to export as a file that can be imported …", or for Export all "T
 - **`relationship_kind`** on a campaign and **`relationship_status`** on an `npc_states` row
   (#1146) are left out when none is set. The format version is unchanged: an older app does not
   read them. A kind this app does not know is refused.
+- **`removed_commitments`** may be on a campaign (#1152): the promises the player removed. The format
+  version is unchanged: an older app does not read it.
 - **Turns** and **snapshots** are in sequence order. Characters are sorted by ID.
 - **Snapshots** are each campaign's latest 25 (`CampaignPorter.exportedSnapshots`, #552); every
   turn is still exported. Each snapshot keeps a whole engine state, so all of a long campaign's

@@ -1,4 +1,5 @@
 import '../../engine/engine.dart';
+import '../campaigns/campaign_row_repository.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
@@ -154,6 +155,40 @@ class JournalService {
         ),
     ];
   }
+
+  /// The promises and plans [campaignId]'s story has made (#1152), oldest
+  /// first, with the story's clock their times are told from. The story said
+  /// each aloud, so none is the director's alone.
+  Future<({List<Commitment> list, WorldClock clock})> commitments(
+    String campaignId,
+  ) async {
+    final campaign = await _database.get('campaigns', campaignId);
+    final turns = await LocalTurnRepository(_database)
+        .listForCampaign(campaignId);
+    return (
+      list: savedCommitments(turns, removed: campaign?[removedCommitmentsKey]),
+      clock: savedWorldClock(turns),
+    );
+  }
+
+  /// Removes [commitment] from [campaignId], as the player asked: later
+  /// prompts do not hold it, and the story does not make it again.
+  Future<void> removeCommitment(String campaignId, Commitment commitment) =>
+      CampaignRowRepository(_database).update(
+        campaignId,
+        (campaign) => {
+          ...campaign,
+          removedCommitmentsKey: [
+            if (campaign[removedCommitmentsKey] case final List<Object?> gone)
+              ...gone,
+            commitmentRemoval(commitment),
+          ],
+        },
+        notFound: () => const JournalException(
+          'This campaign is not on this device.',
+          code: JournalException.campaignNotFound,
+        ),
+      );
 
   JournalItem _item(
     Map<String, dynamic> turn,

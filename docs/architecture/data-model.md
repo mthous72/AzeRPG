@@ -153,6 +153,10 @@ What a character has put on or taken off in the story is in their row's `state` 
 
 A character's mechanical state also keeps `attuned`, the names of the magic items it is attuned to (three at most), and `charges_spent`, the charges used of each item that has them (#1135). Both are device only and absent when empty.
 
+### Promises and plans
+
+A relationship campaign's promises (#1152) are kept on the turns as an outcome of kind `commitments` (`client/lib/engine/src/commitments.dart`). Its payload has `made` and `moved`, lists of `{number, by, to, what, due_day, due_time}` (the last two left out when no time was agreed), and `kept` and `broken`, lists of numbers. `savedCommitments` puts the turns' changes together. What the player removed is on the campaign's row as `removed_commitments`, a list of `{number, what}`; it is left out when nothing was removed.
+
 ### How things stand
 
 Where people and things are, and what lasting condition they are in, with or without a card, is kept on the turns as an outcome of kind `standing` (`client/lib/engine/src/standing.dart`), as hazards and locks are. Its payload's `changed` lists what that turn learned: `name`, `kind` (`person` or `thing`), and, when there is something to say, `where`, `state` and `was` (the name it was recorded under before). `savedStanding` puts the turns' changes together, so Undo, restore and export need nothing of their own, and no row changes. A change replaces the record's condition, and its place when it gives one. The changes come from `standing` in the reply to the check decision, about the narration **before** that turn; with no such reply, from the story's own `standing` proposals. At most 8 are kept a turn. The app drops an entry about the player character, one whose name the narration never used, and one that tells of an armed hazard or a hidden secret the narration did not (ADR-006).

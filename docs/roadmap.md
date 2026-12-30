@@ -65,7 +65,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 - **Prices and trap damage:** a price in silver or copper is charged in its own coin (#1275), and the story is told a trap's harm is already counted (#1251).
 - **Character cards:** fifteen starter characters, editing and adding cards in the library (#1311, #1320), filling in a card and its whole sheet (#1325, #1336, #1350), and age checks on a card's other text and lorebook entries (#1316, #1333).
 - **Portraits:** kept and shown (#1365, [ADR-028](decisions/ADR-028-character-portraits.md)), or made by an image model with the player's own key (#1395, [ADR-030](decisions/ADR-030-created-portraits.md)).
-- **Relationship play:** how other characters feel is followed too (#1158), and a relationship between two NPCs keeps both directions (#1159).
+- **Relationship play:** promises and plans are kept until they are met or broken (#1152), how other characters feel is followed too (#1158), and a relationship between two NPCs keeps both directions (#1159).
 - **The Google Play build's content rules:** no sexual text in cards, lorebooks and campaigns, whether imported, typed or filled in (#1379), and an on-device check of portraits (#1372, [ADR-029](decisions/ADR-029-portrait-check.md)).
 
 ## Next up
@@ -93,7 +93,7 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 
 ### Later
 
-- **Relationship play (epic #1140):** #1143, #1144, #1146 to #1148, #1152 to #1154, #1160. DeepSeek can stay on one beat for more than 8 turns (#1306). Promises (#1152) were not tested by the playtest.
+- **Relationship play (epic #1140):** #1143, #1144, #1146 to #1148, #1153, #1154, #1160. DeepSeek can stay on one beat for more than 8 turns (#1306).
 - **How a character is played (new, not placed in the order yet):** send the main NPC's personality and goals to the story model, which does not get them today (#1399), core traits with how each shows (#1400), and topics an NPC avoids until the relationship is close enough (#1401).
 - **D&D 5e, what is left (epic #1108):** the rest of the spell effects, such as Shield, Haste and Slow (#1134); two checks in one action, or an attack and then something else (#1112); a dangerous scene that interrupts a rest (#1326); carrying on after a character's death (#1330); and asking the player to confirm a payment the story sets (#1284).
 - **Traps and hazards, left open when #1128 closed:** a claimed key can still be accepted when the story only mentions one, and a secret is now and then given away.
