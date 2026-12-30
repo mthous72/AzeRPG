@@ -1,5 +1,5 @@
 # The format, analysis and test steps of tools/check.ps1, on every pull request
-# and every push to main. It has read-only access and uses no secrets: release
+# and every push to main, with the tests also run as the Google Play build. It has read-only access and uses no secrets: release
 # builds and paid playtests stay on a developer's computer.
 name: quality
 
@@ -44,12 +44,14 @@ jobs:
       - run: flutter analyze --no-pub
 
   test:
-    name: test (${{ matrix.part }} of 4)
+    name: ${{ matrix.build == 'play' && 'Google Play test' || 'test' }} (${{ matrix.part }} of 4)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
+        # play: without Explicit mode, as `tools/check.ps1 -Play` tests it (#251).
+        build: [normal, play]
         part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,7 +70,8 @@ jobs:
       - name: Run every fourth test file
         env:
           PART: ${{ matrix.part }}
+          FLAGS: ${{ matrix.build == 'play' && '--dart-define=AZERPG_EXPLICIT_MODE=false --exclude-tags explicit-mode' || '' }}
         run: |
           find test -name '*_test.dart' | sort | awk -v part="$PART" 'NR % 4 == part - 1' > "$RUNNER_TEMP/files"
           test -s "$RUNNER_TEMP/files"
-          xargs -a "$RUNNER_TEMP/files" flutter test --no-pub --reporter failures-only
+          xargs -a "$RUNNER_TEMP/files" flutter test --no-pub --reporter failures-only $FLAGS
