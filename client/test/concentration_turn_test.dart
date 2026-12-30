@@ -41,7 +41,15 @@ String reply([List<Map<String, dynamic>> proposals = const []]) => jsonEncode({
 String plan([
   List<Map<String, dynamic>> casts = const [],
   List<Map<String, dynamic>> attacks = const [],
-]) => jsonEncode({'check': null, 'attacks': attacks, 'casts': casts});
+]) => jsonEncode({
+  'check': null,
+  'attacks': attacks,
+  'casts': casts,
+  if (attacks.isNotEmpty)
+    'foes': [
+      {'name': 'Bandit', 'like': 'Bandit', 'count': 1},
+    ],
+});
 
 const holdPerson = {'by': 'Ari', 'spell': 'Hold Person'};
 const paralyze = {
@@ -200,6 +208,30 @@ void main() {
     );
     expect(shown.join('\n'), contains('Constitution save'));
     expect(shown.join('\n'), contains('against 14'));
+  });
+
+  test('Hex is cast, hits for more, and Undo takes it back (#1134)', () async {
+    await seed(spells: const ['Hex']);
+    final shown = await play(
+      [
+        plan(
+          [
+            {'by': 'Ari', 'spell': 'Hex'},
+          ],
+          [
+            {'attacker': 'Ari', 'target': 'Bandit'},
+          ],
+        ),
+        reply(),
+      ],
+      'turn-1',
+      says: 'I hex the bandit and strike.',
+    );
+    expect(shown.join('\n'), contains('Bandit is hexed.'));
+    expect(shown.join('\n'), contains('necrotic damage'));
+    expect(await held(), 'Hex');
+    await turns().undoLastTurn(campaignId);
+    expect(await held(), isNull);
   });
 
   test('cast, hurt until it breaks, and undone', () async {

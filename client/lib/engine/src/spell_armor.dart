@@ -15,6 +15,10 @@ const shieldedCondition = 'shielded by faith';
 const mageArmoredCondition = 'mage armored';
 const barkSkinnedCondition = 'bark-skinned';
 
+/// The Shield spell, up until the start of its caster's next turn.
+const shieldRaisedCondition = 'behind a shield spell';
+const shieldSpellBonus = 5;
+
 /// The least Barkskin leaves an armor class at.
 const _barkskinArmorClass = 17;
 
@@ -31,8 +35,10 @@ Iterable<ConditionTimer> _under(
 
 /// The armor class [base] is under the spells on [state].
 int armorClassWith(MechanicalState state, int base) {
-  if (state.conditionTimers.isEmpty) return base;
-  var armor = base;
+  var armor = state.conditions.contains(shieldRaisedCondition)
+      ? base + shieldSpellBonus
+      : base;
+  if (state.conditionTimers.isEmpty) return armor;
   final mage = _under(state, mageArmoredCondition, 'Mage Armor').firstOrNull;
   armor += mage?.armorBonus ?? 0;
   if (_under(state, shieldedCondition, 'Shield of Faith').isNotEmpty) {

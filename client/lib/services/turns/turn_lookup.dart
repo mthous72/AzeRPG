@@ -313,7 +313,12 @@ class CharacterLookup {
     for (final MapEntry(:key, :value) in characters.entries)
       if (!value.creature)
         if (await sheetOf(value.characterId, value.state) case final sheet?)
-          key: [for (final one in sheet.castableSpells) one.spell],
+          key: [
+            for (final one in sheet.castableSpells) one.spell,
+            // Favored Enemy: a ranger always has it prepared.
+            if (sheet.classes.any((one) => one.classKey == 'ranger'))
+              "hunter's-mark",
+          ],
   };
 
   /// What the saves of [characters] and [foes] against a spell are rolled with

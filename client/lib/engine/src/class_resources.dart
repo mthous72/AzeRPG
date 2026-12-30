@@ -19,6 +19,9 @@ const sorceryPointsResource = 'sorcery_points';
 /// Paladin's Smite: one Divine Smite a day without a slot (#1132).
 const divineSmiteResource = 'divine_smite';
 
+/// A ranger's free casts of Hunter's Mark.
+const favoredEnemyResource = 'favored_enemy';
+
 /// The features that give slots or points back outside a rest (#1327), each
 /// once until a long rest.
 const arcaneRecoveryResource = 'arcane_recovery';
@@ -58,6 +61,7 @@ const classResourceKeys = {
   layOnHandsResource,
   sorceryPointsResource,
   divineSmiteResource,
+  favoredEnemyResource,
   ...restoreCounterResources,
 };
 
@@ -120,6 +124,11 @@ Map<String, int> classResourcesOf(CharacterSheet sheet) {
       case 'monk':
         give(focusPointsResource, level >= 2 ? level : 0);
         give(uncannyMetabolismResource, level >= 2 ? 1 : 0);
+      case 'ranger':
+        give(
+          favoredEnemyResource,
+          at(level, const [(1, 2), (5, 3), (9, 4), (13, 5), (17, 6)]),
+        );
       case 'paladin':
         give(divineSmiteResource, level >= 2 ? 1 : 0);
         give(layOnHandsResource, 5 * level);
