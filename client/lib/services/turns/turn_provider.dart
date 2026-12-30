@@ -237,6 +237,7 @@ class TurnTrace {
   bool judgeFailed = false;
   bool judgeFilledBeat = false;
   bool judgeFilledScore = false;
+  bool judgeFilledStatus = false;
   bool judgeRefused = false;
 
   /// Whether the turn finished the campaign's active beat.

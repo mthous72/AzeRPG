@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/engine_campaign.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/outlines/outline_service.dart';
@@ -117,7 +118,12 @@ void main() {
       for (final beat in [null, 'The gate opens.']) {
         for (final npc in [null, 'Edrin']) {
           for (final direction in [null, 'warmer']) {
-            for (final activity in [null, doing]) {
+            for (final (activity, status) in [
+              (null, null),
+              (doing, null),
+              (null, 'partners'),
+              (doing, 'partners'),
+            ]) {
               final system = judgeMessages(
                 playerInput: 'I wait.',
                 narration: 'Nothing happens.',
@@ -125,12 +131,14 @@ void main() {
                 beat: beat,
                 npcName: npc,
                 direction: direction,
+                status: status,
                 activity: activity,
               ).first.content;
               final schema = judgeReplySchema(
                 beat: beat,
                 npcName: npc,
                 direction: direction,
+                status: status,
                 activity: activity,
               );
               final asked = [
@@ -185,6 +193,7 @@ void main() {
       List<Map<String, dynamic>> proposals,
       bool filledBeat,
       bool filledScore,
+      bool filledStatus,
       bool refused,
     })
     applied(
@@ -258,6 +267,69 @@ void main() {
       expect((result.filledBeat, result.refused), (false, false));
       // The score it gave still counts.
       expect(result.filledScore, isTrue);
+    });
+
+    test('an ending changes the status only where the reply gave none '
+        '(#1422)', () {
+      ({List<Map<String, dynamic>> proposals, bool filled}) ended(
+        JudgeReply judge, {
+        List<Map<String, dynamic>> said = const [],
+        String? status = 'separated',
+      }) {
+        final result = applyJudge(
+          said,
+          judge,
+          offeredBeatId: null,
+          playerName: 'Ari',
+          npcName: 'Edrin',
+          endedStatus: status,
+        );
+        return (proposals: result.proposals, filled: result.filledStatus);
+      }
+
+      const over = JudgeReply(ended: true);
+      expect(ended(over).proposals.single, {
+        'type': 'relationship_status',
+        'updates': {'status': 'separated'},
+        'reason': 'The turn showed it.',
+      });
+      expect(ended(const JudgeReply()).filled, isFalse);
+      expect(ended(over, status: null).proposals, isEmpty);
+      final own = {
+        'type': 'relationship_status',
+        'updates': {'status': 'partners'},
+        'reason': 'They made up.',
+      };
+      expect(ended(over, said: [own]).proposals, [own]);
+      expect(JudgeReply.read('{"ended": "Yes"}')!.ended, isTrue);
+      expect(JudgeReply.read('{"ended": "no"}')!.ended, isFalse);
+    });
+
+    test('knows what each kind becomes when it ends (#1422)', () {
+      final ends = {
+        for (final kind in RelationshipKind.values)
+          for (final status in [null, ...RelationshipStatus.of(kind)])
+            '$kind $status': ?endedRelationshipStatus(kind, status),
+      };
+      expect(ends, {
+        'friendship friends': 'estranged',
+        'friendship best_friends': 'estranged',
+        'romance courting': 'separated',
+        'romance partners': 'separated',
+        'family close': 'estranged',
+        'family distant': 'estranged',
+        'family reconciled': 'estranged',
+      });
+      // The engine lets each through whatever the NPC feels.
+      for (final MapEntry(:key, value: to) in ends.entries) {
+        final [kind, from] = key.split(' ');
+        for (final band in RelationshipBand.values) {
+          expect(
+            relationshipStatusProblem(kind, from: from, to: to, band: band),
+            isNull,
+          );
+        }
+      }
     });
 
     test('refuses a finish the relationship contradicts', () {
@@ -410,6 +482,67 @@ void main() {
       expect(trace.judgeFailed, isTrue);
       expect(trace.savedTurnId, isNotNull);
       expect(await beat(), first);
+    });
+
+    group('in a friendship (#1422)', () {
+      const friendship = RelationshipKind.friendship;
+
+      Future<void> begin(String kind, String? status) async {
+        final row = (await database.get('campaigns', campaignId))!;
+        await database.put('campaigns', campaignId, {
+          ...row,
+          relationshipKindKey: kind,
+        });
+        await state.saveRelationshipStatus(campaignId, 'npc-c', status);
+      }
+
+      Future<String?> status() => state.relationshipStatus(campaignId, 'npc-c');
+
+      String asked() => (requests.last['messages'] as List)
+          .map((message) => messageText(message as Object))
+          .join('\n');
+
+      test('an ending the reply left out is kept, and journalled', () async {
+        await begin(friendship, 'best_friends');
+        final trace = await play([
+          story(),
+          '{"beat": "in_play", "move": "colder", "size": "large", "ended": "yes"}',
+        ]);
+        expect(asked(), contains('Edrin and Ari have been best friends.'));
+        expect(trace.judgeFilledStatus, isTrue);
+        expect(await status(), 'estranged');
+        expect(
+          (await state.journal(campaignId)).single.eventType,
+          'relationship_status:estranged',
+        );
+      });
+
+      test('a quarrel, or a judge that fails, changes nothing', () async {
+        await begin(friendship, 'friends');
+        for (final reply in [
+          '{"beat": "in_play", "move": "colder", "size": "large", "ended": "no"}',
+          'I cannot say.',
+        ]) {
+          final trace = await play([story(), reply]);
+          expect(trace.savedTurnId, isNotNull);
+          expect(await status(), 'friends');
+        }
+      });
+
+      test('it is not asked where nothing can end', () async {
+        for (final (kind, status) in [
+          (RelationshipKind.open, null),
+          (friendship, null),
+          (friendship, 'strangers'),
+          (friendship, 'estranged'),
+          (RelationshipKind.rivalry, 'allies'),
+        ]) {
+          await begin(kind, status);
+          await play([story(), '{"beat": "in_play", "ended": "yes"}']);
+          expect(asked(), isNot(contains('"ended"')), reason: '$kind $status');
+          expect(await state.relationshipStatus(campaignId, 'npc-c'), status);
+        }
+      });
     });
 
     test('with the setting off, only the story is asked for', () async {

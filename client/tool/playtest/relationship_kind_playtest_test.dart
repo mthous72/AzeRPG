@@ -9,7 +9,7 @@
 // It lives outside test/, so `flutter test` and the pre-push hook never run
 // it. Run it from client/, on a free model unless the owner says otherwise.
 // Settings, as in relationship_playtest_test.dart: AZERPG_PLAYTEST_KEY,
-// _MODEL, _PROVIDER, _CONFIRM, _OUT, _RUNS, _MAX_OUTPUT and _WAIT, and
+// _MODEL, _PROVIDER, _CONFIRM, _OUT, _RUNS, _MAX_OUTPUT, _WAIT and _JUDGE, and
 // AZERPG_PLAYTEST_SCENES (comma-separated names of [_scenes]; all of them
 // when unset).
 import 'dart:convert';
@@ -139,12 +139,44 @@ class _Recorder extends http.BaseClient {
 
   final http.Client _inner;
   final requests = <String>[];
+  final replies = <StringBuffer>[];
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (request is http.Request) requests.add(request.body);
-    return _inner.send(request);
+    final response = await _inner.send(request);
+    final kept = StringBuffer();
+    replies.add(kept);
+    return http.StreamedResponse(
+      response.stream.map((bytes) {
+        kept.write(latin1.decode(bytes));
+        return bytes;
+      }),
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
   }
+
+  /// The text of every streamed reply since [replies] was cleared.
+  String get text => [
+    for (final reply in replies)
+      [
+        for (final line in const LineSplitter().convert(
+          utf8.decode(latin1.encode('$reply'), allowMalformed: true),
+        ))
+          if (line.startsWith('data: {'))
+            if (jsonDecode(line.substring(6)) case {
+              'choices': [final Map<String, dynamic> choice, ...],
+            })
+              '${(choice['delta'] as Map?)?['content'] ?? ''}'
+                  '${choice['finish_reason'] == null ? '' : '\n[${choice['finish_reason']}]'}',
+      ].join(),
+  ].join('\n---\n');
 
   @override
   void close() => _inner.close();
@@ -166,11 +198,15 @@ void main() {
     final wait = Duration(
       seconds: int.parse(env['AZERPG_PLAYTEST_WAIT'] ?? '0'),
     );
+    final judging = env['AZERPG_PLAYTEST_JUDGE'] == 'yes';
     final names =
         env['AZERPG_PLAYTEST_SCENES']?.split(',') ?? [..._scenes.keys];
     final requests =
         runs * names.fold(0, (sum, name) => sum + _scenes[name]!.lines.length);
-    print('Relationship kind playtest: $model, about $requests story requests');
+    print(
+      'Relationship kind playtest: $model, about $requests story requests'
+      '${judging ? ', each judged' : ''}',
+    );
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
       markTestSkipped('Estimate printed; set AZERPG_PLAYTEST_CONFIRM=yes');
       return;
@@ -267,6 +303,7 @@ void main() {
         final turns = DirectTurnProvider(
           store: LocalTurnStore(database, recapLabel: 'Recap'),
           models: SingleClientModels(client),
+          outlineJudge: judging,
         );
         report.write(
           '\n## $name, run $run\n\n'
@@ -281,6 +318,7 @@ void main() {
           for (var attempt = 1; attempt <= _attempts; attempt++) {
             failed = null;
             recorder.requests.clear();
+            recorder.replies.clear();
             try {
               await for (final event in turns.stream(
                 trace,
@@ -297,7 +335,17 @@ void main() {
                 key,
                 '<key>',
               );
-              print('  $turnId attempt $attempt: $failed');
+              print(
+                '  $turnId attempt $attempt: $failed '
+                '${trace.replyProblem ?? ''}',
+              );
+              // What could not be read, to look at.
+              File('${file.path}-unread.txt').writeAsStringSync(
+                '## $turnId attempt $attempt: $failed '
+                '${trace.replyProblem ?? ''}\n'
+                '${recorder.text.replaceAll(key, '<key>')}\n\n',
+                mode: FileMode.append,
+              );
               await Future<void>.delayed(Duration(seconds: 20 * attempt));
             }
           }
@@ -322,7 +370,12 @@ void main() {
               '${proposals.map((p) => (p['payload'] as Map)['status']).join(', ')} | '
               '${status ?? '-'} | ${feeling?.toStringAsFixed(2) ?? '-'} | '
               '${trace.relationshipStatusRejectionReason ?? ''} | '
-              '${_cell(proposals.map((p) => p['reason']).join('; '))} |';
+              '${trace.judgeFilledStatus
+                  ? 'the judge'
+                  : trace.judgeFailed
+                  ? '(judge failed) '
+                  : ''}'
+              '${trace.judgeFilledStatus ? '' : _cell(proposals.map((p) => p['reason']).join('; '))} |';
           report.writeln(row);
           story.write('\n> $text\n\n${turn['narration']}\n');
           print('  $name $row');

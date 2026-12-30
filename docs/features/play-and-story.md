@@ -98,7 +98,11 @@ at the end of the scale the judge's answer counts instead. What a beat needs is 
 (`relationship_direction`: `warmer`, `colder` or `either`), set by the template arc and asked of a
 model that writes a relationship outline; a beat without one (an older outline, or one added by
 hand) is judged by what the judge says it needs, and is not completed on a turn that went the
-other way. A judge that fails or cannot be
+other way. In a relationship campaign with a kind (#1146), and a status that can end, the judge is
+also asked whether one of the two broke it off for good (#1422). If they did, and the story reply
+proposed no status, a romance becomes *separated* and a friendship or a family *estranged*. It is
+asked only while they are courting or partners, friends or best friends, or family not yet
+estranged; never of a rivalry, which has no status for it, and never whether they grew closer. A judge that fails or cannot be
 read changes nothing. It is on by default, adds a request a turn, and is turned off per campaign
 under Play settings, **Follow the story** (Advanced features).
 

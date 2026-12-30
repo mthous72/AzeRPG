@@ -310,7 +310,8 @@ of the file; `AZERPG_PLAYTEST_PACE` plays another pace. Results:
 
 `client/tool/playtest/relationship_kind_playtest_test.dart` (#1146) plays three short scenes, 26
 turns in all, with the same settings, and lists the relationship status each reply proposed beside
-the one its line should bring. `AZERPG_PLAYTEST_SCENES` picks scenes: `early`, `romance` or
+the one its line should bring. `AZERPG_PLAYTEST_JUDGE=yes` judges each turn as the app does (#1422), and
+`AZERPG_PLAYTEST_SCENES` picks scenes: `early`, `romance` or
 `friendship`.
 
 `client/tool/playtest/commitments_playtest_test.dart` (#1152) plays a promise through seven turns to

@@ -11,6 +11,7 @@ import 'context.dart' show ChatMessage;
 import 'outline_progress.dart';
 import 'py_json.dart';
 import 'py_text.dart';
+import 'relationship_kind.dart';
 import 'relationship_status.dart';
 import 'turn_resolution.dart' show npcStateProposal;
 import 'turn_output.dart' show stripCodeFence;
@@ -30,6 +31,7 @@ class JudgeReply {
     this.move,
     this.large = false,
     this.shared = false,
+    this.ended = false,
     this.activity,
   });
 
@@ -50,6 +52,9 @@ class JudgeReply {
   /// Whether the two came through a fight or crisis together this turn
   /// (#1142).
   final bool shared;
+
+  /// Whether one of the two broke the relationship off this turn (#1422).
+  final bool ended;
 
   /// What the NPC is doing after this turn when that changed (#1150), empty
   /// for nothing; null when it did not change or was not said.
@@ -83,6 +88,7 @@ class JudgeReply {
       move: one(reply['move'], const {warmer, colder}),
       large: one(reply['size'], const {'large'}) != null,
       shared: one(reply['shared'], const {'yes'}) != null,
+      ended: one(reply['ended'], const {'yes'}) != null,
       activity: _activityOf(reply['activity']),
     );
   }
@@ -105,7 +111,9 @@ String? _activityOf(Object? value) {
 /// The request that judges a turn. [beat] and [next] are the active and
 /// following beats as their objectives, or null without them; [npcName] is
 /// given in a relationship campaign. The judge is asked what the beat needs
-/// only when the beat has no [direction] of its own.
+/// only when the beat has no [direction] of its own. [status] is what the two
+/// are to each other when that can end (see [endedRelationshipStatus]): the
+/// judge is then asked whether it did.
 List<ChatMessage> judgeMessages({
   required String playerInput,
   required String narration,
@@ -114,6 +122,7 @@ List<ChatMessage> judgeMessages({
   String? next,
   String? npcName,
   String? direction,
+  String? status,
   ({String name, String doing})? activity,
 }) {
   final relationship = npcName != null;
@@ -131,6 +140,10 @@ List<ChatMessage> judgeMessages({
     if (relationship)
       '"shared": "yes" only when $npcName and $playerName came through a fight, a rescue or another grave '
           'danger or crisis together in this turn, else "no". A quarrel between the two is not one.',
+    if (relationship && status != null)
+      '"ended": $npcName and $playerName have been ${RelationshipStatus.words(status)}. "yes" only when one of them '
+          'broke that off for good in this turn, in words or by what they did, else "no". '
+          'A quarrel, a hurt, an apology or time apart is not that.',
     if (activity != null)
       '"activity": "same" when ${activity.name} is still doing this at the end of the turn: '
           '"${activity.doing}". Otherwise what ${activity.name} is doing now, in a few words, or "none".',
@@ -161,6 +174,7 @@ Map<String, Object?> judgeReplySchema({
   String? beat,
   String? npcName,
   String? direction,
+  String? status,
   ({String name, String doing})? activity,
 }) {
   Map<String, Object?> one(List<String> words) => {
@@ -177,6 +191,7 @@ Map<String, Object?> judgeReplySchema({
       'move': one(const [warmer, colder, 'same']),
       'size': one(const ['small', 'large']),
       'shared': one(const ['yes', 'no']),
+      if (status != null) 'ended': one(const ['yes', 'no']),
     },
     if (activity != null) 'activity': const {'type': 'string'},
   };
@@ -208,10 +223,15 @@ Map<String, Object?> judgeReplySchema({
 /// A fight or crisis the two came through together raises the score by
 /// [bondSteps] turns' climb, or by the reply's own rise when that is more,
 /// unless [bondable] is false or the turn moved them apart (#1142).
+///
+/// [endedStatus] is what the relationship becomes when the judge says it was
+/// broken off, or null when it was not asked. A status the reply proposed
+/// itself stands (#1422).
 ({
   List<Map<String, dynamic>> proposals,
   bool filledBeat,
   bool filledScore,
+  bool filledStatus,
   bool refused,
 })
 applyJudge(
@@ -226,6 +246,7 @@ applyJudge(
   double? rise,
   bool bondable = true,
   bool activityAsked = false,
+  String? endedStatus,
 }) {
   var out = [...proposals];
   final before = playerScore(relationships, playerName) ?? 0.0;
@@ -340,6 +361,18 @@ applyJudge(
   if (fill != null) out.add(fill);
   if (bond != null) out.add(bond);
 
+  final filledStatus =
+      judge.ended &&
+      endedStatus != null &&
+      !out.any((p) => p['type'] == relationshipStatusProposal);
+  if (filledStatus) {
+    out.add({
+      'type': relationshipStatusProposal,
+      'updates': {'status': endedStatus},
+      'reason': 'The turn showed it.',
+    });
+  }
+
   // A stale activity line, when the story reply did not set it (#1150).
   final doing = judge.activity;
   if (activityAsked &&
@@ -359,6 +392,7 @@ applyJudge(
     proposals: out,
     filledBeat: filledBeat,
     filledScore: fill != null,
+    filledStatus: filledStatus,
     refused: refused,
   );
 }
