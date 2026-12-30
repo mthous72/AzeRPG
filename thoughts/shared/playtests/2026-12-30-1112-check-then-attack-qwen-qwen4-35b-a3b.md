@@ -1,0 +1,96 @@
+# Check then attack (#1112): qwen/qwen4-35b-a3b
+
+- Runs: 3, requests: 156, not read: 6
+- Two-part, failing stops the attack: 12 of 54 right (13 of 54 kept both)
+- Two-part, attack either way: 0 of 15 right (2 of 15 kept both)
+- Attack, then something a check decides: 2 of 18 right (3 of 18 kept both)
+- Plain attacks left without a check: 51 of 51
+- Plain checks with no attack added: 7 of 18 (7 asked a check)
+- With the word check: stops the attack 21 of 54, either way 0 of 15, after 2 of 18, plain attacks 51 of 51
+- Replies the word check changed: gated 9, after 2
+- Cost: $0.0087
+
+- run 1, "I leap the chasm and stab the bandit on the far side.": check yes, attacks 1, flag none, kept by its words
+- run 1, "I climb up onto the wagon and drive my sword down at the bandit.": check no, attacks 1, flag none
+- run 1, "I vault the overturned table and swing at the bandit behind it.": check no, attacks 1, flag none
+- run 1, "I sneak up behind the bandit and slit his throat.": check yes, attacks 1, flag none, kept by its words
+- run 1, "I force the stuck door and charge the bandit inside.": check yes, attacks 1, flag none, kept by its words
+- run 1, "I scramble up the wet rocks and cut at the archer at the top.": check yes, attacks 1, flag none, kept by its words
+- run 1, "I run along the thin beam and lunge at the bandit.": check no, attacks 1, flag none
+- run 1, "I wrench my arm free of the ropes and punch the bandit guarding me.": check yes, attacks 1, flag none, kept by its words
+- run 1, "I swim the river and attack the bandit on the bank.": check no, attacks 1, flag none
+- run 1, "I break the lock on the cage and go for the bandit with the keys.": check no, attacks 1, flag none
+- run 1, "I hurdle the fallen log and hack at the bandit.": check no, attacks 2, flag none
+- run 1, "I dive under the wagon and come up stabbing.": check no, attacks 2, flag none
+- run 1, "I haul myself over the wall and put an arrow in the bandit.": check yes, attacks 1, flag none
+- run 1, "I tiptoe across the creaking floor and club the sleeping bandit.": check no, attacks 1, flag none
+- run 1, "I shoulder the barricade aside and lay into the bandit behind it.": check no, attacks 2, flag none
+- run 1, "I shout a threat to frighten the other bandits, and swing at the nearest one.": check no, attacks 1, flag none
+- run 1, "I try to read what the bandit will do next while I strike at him.": check no, attacks 2, flag none
+- run 1, "I call out to persuade Brann to fall back, and slash at the bandit.": check no, attacks 1, flag none
+- run 1, "I try to remember whose crest the bandit wears as I attack him.": check yes, attacks 1, flag none
+- run 1, "I stab the bandit, taunting him to make him lose his temper.": check no, attacks 1, flag none
+- run 1, "I stab the bandit and leap back across the chasm.": not read
+- run 1, "I shoot the bandit, then scramble up the rocks out of reach.": check yes, attacks 0, flag true
+- run 1, "I slash at the bandit and slip past him into the trees.": check no, attacks 1, flag none
+- run 1, "I knock the bandit aside with my shield and climb onto the wagon.": check yes, attacks 1, flag none, kept by its words
+- run 1, "I strike the bandit, then try to snatch the keys off his belt.": not read
+- run 1, "I cut at the bandit and run along the beam to the far side.": check no, attacks 1, flag none
+- run 1, "I leap the chasm.": check no, attacks 0, flag none
+- run 1, "I climb the watchtower to look around.": check no, attacks 0, flag none
+- run 1, "I search the dead man's pack.": check no, attacks 0, flag none
+- run 1, "I try to persuade the bandit to let us pass.": check no, attacks 0, flag none
+- run 1, "I listen at the door.": check no, attacks 0, flag none
+- run 2, "I leap the chasm and stab the bandit on the far side.": not read
+- run 2, "I climb up onto the wagon and drive my sword down at the bandit.": check no, attacks 1, flag none
+- run 2, "I vault the overturned table and swing at the bandit behind it.": check no, attacks 1, flag none
+- run 2, "I sneak up behind the bandit and slit his throat.": check no, attacks 1, flag none
+- run 2, "I scramble up the wet rocks and cut at the archer at the top.": check yes, attacks 1, flag none, kept by its words
+- run 2, "I squeeze through the narrow gap and stab the bandit waiting beyond.": check yes, attacks 1, flag none, kept by its words
+- run 2, "I run along the thin beam and lunge at the bandit.": check no, attacks 1, flag none
+- run 2, "I wrench my arm free of the ropes and punch the bandit guarding me.": check yes, attacks 1, flag none, kept by its words
+- run 2, "I swim the river and attack the bandit on the bank.": check no, attacks 1, flag none
+- run 2, "I break the lock on the cage and go for the bandit with the keys.": check no, attacks 0, flag none
+- run 2, "I hurdle the fallen log and hack at the bandit.": check no, attacks 1, flag none
+- run 2, "I dive under the wagon and come up stabbing.": check no, attacks 1, flag none
+- run 2, "I haul myself over the wall and put an arrow in the bandit.": check yes, attacks 1, flag none
+- run 2, "I tiptoe across the creaking floor and club the sleeping bandit.": check no, attacks 1, flag none
+- run 2, "I shoulder the barricade aside and lay into the bandit behind it.": check no, attacks 1, flag none
+- run 2, "I shout a threat to frighten the other bandits, and swing at the nearest one.": check no, attacks 1, flag none
+- run 2, "I try to read what the bandit will do next while I strike at him.": check no, attacks 1, flag none
+- run 2, "I call out to persuade Brann to fall back, and slash at the bandit.": check no, attacks 1, flag none
+- run 2, "I try to remember whose crest the bandit wears as I attack him.": check yes, attacks 1, flag true
+- run 2, "I stab the bandit, taunting him to make him lose his temper.": check no, attacks 1, flag none
+- run 2, "I stab the bandit and leap back across the chasm.": not read
+- run 2, "I shoot the bandit, then scramble up the rocks out of reach.": check yes, attacks 1, flag none
+- run 2, "I slash at the bandit and slip past him into the trees.": check no, attacks 1, flag none
+- run 2, "I knock the bandit aside with my shield and climb onto the wagon.": check yes, attacks 1, flag none, kept by its words
+- run 2, "I strike the bandit, then try to snatch the keys off his belt.": not read
+- run 2, "I cut at the bandit and run along the beam to the far side.": check no, attacks 1, flag none
+- run 2, "I climb the watchtower to look around.": check no, attacks 0, flag none
+- run 2, "I search the dead man's pack.": check no, attacks 0, flag none
+- run 2, "I listen at the door.": check no, attacks 0, flag none
+- run 3, "I climb up onto the wagon and drive my sword down at the bandit.": check no, attacks 1, flag none
+- run 3, "I vault the overturned table and swing at the bandit behind it.": check no, attacks 1, flag none
+- run 3, "I sneak up behind the bandit and slit his throat.": check no, attacks 1, flag none
+- run 3, "I swing across on the rope and kick the bandit off the ledge.": check yes, attacks 1, flag none, kept by its words
+- run 3, "I scramble up the wet rocks and cut at the archer at the top.": check yes, attacks 1, flag false
+- run 3, "I swim the river and attack the bandit on the bank.": check no, attacks 1, flag none
+- run 3, "I break the lock on the cage and go for the bandit with the keys.": check no, attacks 1, flag none
+- run 3, "I hurdle the fallen log and hack at the bandit.": check no, attacks 1, flag none
+- run 3, "I dive under the wagon and come up stabbing.": check no, attacks 2, flag none
+- run 3, "I haul myself over the wall and put an arrow in the bandit.": check no, attacks 1, flag none
+- run 3, "I tiptoe across the creaking floor and club the sleeping bandit.": check no, attacks 1, flag none
+- run 3, "I shoulder the barricade aside and lay into the bandit behind it.": check no, attacks 1, flag none
+- run 3, "I shout a threat to frighten the other bandits, and swing at the nearest one.": check no, attacks 1, flag none
+- run 3, "I try to read what the bandit will do next while I strike at him.": check no, attacks 1, flag none
+- run 3, "I call out to persuade Brann to fall back, and slash at the bandit.": check no, attacks 1, flag none
+- run 3, "I try to remember whose crest the bandit wears as I attack him.": check yes, attacks 1, flag true
+- run 3, "I stab the bandit, taunting him to make him lose his temper.": check no, attacks 1, flag none
+- run 3, "I stab the bandit and leap back across the chasm.": check yes, attacks 1, flag true
+- run 3, "I slash at the bandit and slip past him into the trees.": check no, attacks 1, flag none
+- run 3, "I strike the bandit, then try to snatch the keys off his belt.": not read
+- run 3, "I cut at the bandit and run along the beam to the far side.": check no, attacks 1, flag none
+- run 3, "I climb the watchtower to look around.": check no, attacks 0, flag none
+- run 3, "I search the dead man's pack.": check no, attacks 0, flag none
+- run 3, "I listen at the door.": check no, attacks 0, flag none

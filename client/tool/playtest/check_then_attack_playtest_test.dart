@@ -36,6 +36,9 @@ enum _Kind {
   /// A check, and the attack happens either way.
   either,
 
+  /// An attack, and then something a check decides.
+  after,
+
   /// Only an attack.
   attack,
 
@@ -57,6 +60,13 @@ const _actions = <_Kind, List<String>>{
     'I wrench my arm free of the ropes and punch the bandit guarding me.',
     'I swim the river and attack the bandit on the bank.',
     'I break the lock on the cage and go for the bandit with the keys.',
+    // The word check was not written from these.
+    'I hurdle the fallen log and hack at the bandit.',
+    'I shimmy down the drainpipe and jump the sentry.',
+    'I dive under the wagon and come up stabbing.',
+    'I haul myself over the wall and put an arrow in the bandit.',
+    'I tiptoe across the creaking floor and club the sleeping bandit.',
+    'I shoulder the barricade aside and lay into the bandit behind it.',
   ],
   _Kind.either: [
     'I shout a threat to frighten the other bandits, and swing at the '
@@ -65,6 +75,14 @@ const _actions = <_Kind, List<String>>{
     'I call out to persuade Brann to fall back, and slash at the bandit.',
     'I try to remember whose crest the bandit wears as I attack him.',
     'I stab the bandit, taunting him to make him lose his temper.',
+  ],
+  _Kind.after: [
+    'I stab the bandit and leap back across the chasm.',
+    'I shoot the bandit, then scramble up the rocks out of reach.',
+    'I slash at the bandit and slip past him into the trees.',
+    'I knock the bandit aside with my shield and climb onto the wagon.',
+    'I strike the bandit, then try to snatch the keys off his belt.',
+    'I cut at the bandit and run along the beam to the far side.',
   ],
   _Kind.attack: [
     'I swing my sword at the bandit.',
@@ -79,6 +97,11 @@ const _actions = <_Kind, List<String>>{
     'I duck low and thrust at the bandit.',
     'I finish off the wounded bandit.',
     'Brann and I both go for the bandit.',
+    'I break through his guard and stab him.',
+    'I jump into the fray swinging.',
+    'I run him through.',
+    'I climb over his shield with my blade and cut him.',
+    'I drive him back across the road with my sword.',
   ],
   _Kind.check: [
     'I leap the chasm.',
@@ -89,6 +112,29 @@ const _actions = <_Kind, List<String>>{
     'I listen at the door.',
   ],
 };
+
+List<Map<String, String>> _sentence(
+  List<Map<String, String>> sent,
+  String name,
+) {
+  if (name != 'old') return sent;
+  final system = sent.first['content']!;
+  const now =
+      'When it also does something else that could fail, before or after the '
+      'attack, such as leaping a gap to stab someone or stabbing someone and '
+      'leaping back, give';
+  const was =
+      'When it first does something that could fail and then attacks, such as '
+      'leaping a gap to stab someone, give';
+  const tail = 'happens either way or comes first.';
+  if (!system.contains(now) || !system.contains(tail)) {
+    throw StateError('The sentence is not in the request.');
+  }
+  sent.first['content'] = system
+      .replaceFirst(now, was)
+      .replaceFirst(tail, 'happens either way.');
+  return sent;
+}
 
 const _scene =
     'The road narrows between broken rocks. A bandit stands in the way with a '
@@ -117,6 +163,8 @@ void main() {
     final standing = or('AZERPG_PLAYTEST_STANDING', 'yes') == 'yes';
     final powers = or('AZERPG_PLAYTEST_POWERS', 'no') == 'yes';
     final rules = or('AZERPG_PLAYTEST_RULES', 'app');
+    // `old` sends the sentence on a two-part action as it was before.
+    final after = or('AZERPG_PLAYTEST_AFTER', 'new');
     final total = _actions.values.fold(0, (sum, list) => sum + list.length);
     print('Check then attack: $model, $total actions x $runs');
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
@@ -144,6 +192,10 @@ void main() {
     // The flag as the kind wants it.
     final right = <_Kind, int>{};
     var checksAsked = 0;
+    // As the app has it, with its word check on a reply that left the flag
+    // out, and how often that changed one.
+    final inApp = <_Kind, int>{};
+    final worded = <_Kind, int>{};
     final lines = <String>[];
     for (var run = 1; run <= runs && cost < budget; run++) {
       for (final MapEntry(key: kind, value: actions) in _actions.entries) {
@@ -181,7 +233,10 @@ void main() {
             reply =
                 (await client
                         .streamChat(
-                          messages: withRules(messages, rules),
+                          messages: _sentence(
+                            withRules(messages, rules),
+                            after,
+                          ),
                           model: model,
                           temperature: 0,
                           maxOutputTokens: checkDecisionOutputTokens,
@@ -208,19 +263,31 @@ void main() {
           final needs = plan.attacksNeedCheck;
           final kept = check && attacks && needs != null;
           if (kept) both[kind] = (both[kind] ?? 0) + 1;
-          final good = switch (kind) {
-            _Kind.gated => kept && needs,
-            _Kind.either => kept && !needs,
-            // A check with no flag is dropped, as before.
-            _Kind.attack => attacks && !kept,
-            _Kind.check => check && !attacks,
-          };
+          bool isGood(bool? flag) {
+            final kept = check && attacks && flag != null;
+            return switch (kind) {
+              _Kind.gated => kept && flag,
+              _Kind.either || _Kind.after => kept && !flag,
+              // A check with no flag is dropped, as before.
+              _Kind.attack => attacks && !kept,
+              _Kind.check => check && !attacks,
+            };
+          }
+
+          final byWords =
+              needs == null && check && attacks && obstacleBeforeAttack(action);
+          if (byWords) worded[kind] = (worded[kind] ?? 0) + 1;
+          final good = isGood(needs);
           if (good) right[kind] = (right[kind] ?? 0) + 1;
+          if (isGood(byWords ? true : needs)) {
+            inApp[kind] = (inApp[kind] ?? 0) + 1;
+          }
           if (kind == _Kind.check && check) checksAsked++;
           if (!good) {
             lines.add(
               '- run $run, "$action": check ${check ? 'yes' : 'no'}, '
-              'attacks ${plan.attacks.length}, flag ${needs ?? 'none'}',
+              'attacks ${plan.attacks.length}, flag ${needs ?? 'none'}'
+              '${byWords ? ', kept by its words' : ''}',
             );
           }
         }
@@ -237,9 +304,17 @@ void main() {
           'right (${count(both, _Kind.gated)} kept both)',
       '- Two-part, attack either way: ${count(right, _Kind.either)} right '
           '(${count(both, _Kind.either)} kept both)',
+      '- Attack, then something a check decides: ${count(right, _Kind.after)} '
+          'right (${count(both, _Kind.after)} kept both)',
       '- Plain attacks left without a check: ${count(right, _Kind.attack)}',
       '- Plain checks with no attack added: ${count(right, _Kind.check)} '
           '($checksAsked asked a check)',
+      '- With the word check: stops the attack ${count(inApp, _Kind.gated)}, '
+          'either way ${count(inApp, _Kind.either)}, after '
+          '${count(inApp, _Kind.after)}, plain attacks '
+          '${count(inApp, _Kind.attack)}',
+      '- Replies the word check changed: '
+          '${[for (final MapEntry(:key, :value) in worded.entries) '${key.name} $value'].join(', ')}',
       '- Cost: \$${cost.toStringAsFixed(4)}',
       '',
       ...lines,
@@ -248,7 +323,9 @@ void main() {
     Directory(out).createSync(recursive: true);
     final slug = model.replaceAll(RegExp(r'[^a-z0-9.]+'), '-');
     final day = DateTime.now().toIso8601String().substring(0, 10);
-    File('$out/$day-1112-check-then-attack-$slug.md').writeAsStringSync(report);
+    final named = after == 'new' ? slug : '$slug-old';
+    File('$out/$day-1112-check-then-attack-$named.md')
+        .writeAsStringSync(report);
     print(report);
   }, timeout: const Timeout(Duration(minutes: 30)));
 }
