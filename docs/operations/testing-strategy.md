@@ -317,8 +317,8 @@ the one its line should bring. `AZERPG_PLAYTEST_JUDGE=yes` judges each turn as t
 Results: [best friends](../../thoughts/shared/playtests/2026-12-30-1437-best-friends.md), [family and rivalry](../../thoughts/shared/playtests/2026-12-30-1439-family-rivalry-qwen4-35b.md).
 
 `client/tool/playtest/arc_finish_playtest_test.dart` (#1436) plays a Relationship campaign with a
-one-scene, two-beat outline until the finished arc offers its choice (#1156), then plays a new chapter,
-an ending and open play, each on its own copy of the campaign. It takes the same settings, with the
+one-scene, two-beat outline until the finished arc offers its choice (#1156), then plays a new chapter
+and open play, each on its own copy of the campaign. It takes the same settings, with the
 outline judge on unless `AZERPG_PLAYTEST_JUDGE=no`. It reports whether each request told the model what
 the choice calls for, and lists the new chapter's plan for a reader. Results:
 [Qwen4 35B](../../thoughts/shared/playtests/2026-12-30-1436-arc-qwen-qwen4-35b-a3b.md) and

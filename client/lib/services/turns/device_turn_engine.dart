@@ -3,7 +3,6 @@ import 'dart:math';
 
 import '../../explicit_feature.dart';
 import '../campaigns/player_switch.dart';
-import '../campaigns/arc_service.dart' show arcEndingDue, latestSequence;
 import '../../engine/engine.dart';
 import '../../engine/src/proposal_applier.dart' show ProposalRejection;
 import '../campaign_settings_randomizer.dart';
@@ -845,10 +844,6 @@ class DeviceTurnEngine {
         // not in a fight.
         raisePursuit:
             !opening && fight?.fight == null && pursuitDue(existing.length + 1),
-        // The ending the player chose once the arc finished (#1156).
-        arcEnding:
-            !opening &&
-            arcEndingDue(context.row, approved, latestSequence(existing)),
         partner: context.partner,
         partnerScore: switch ((context.partner, npc)) {
           (final partner?, final npc?) => _factScore(facts, partner.id, npc.id),
@@ -894,7 +889,7 @@ class DeviceTurnEngine {
     // The first turn after the player took over another character (#1330).
     final switched = opening ? null : playerSwitches(context.row).lastOrNull;
     final switchNote =
-        switched == null || switched.after != latestSequence(existing)
+        switched == null || switched.after != _latestSequence(existing)
         ? null
         : newPlayerInstruction(
             jsonText(context.card(switched.from)?['name']),
@@ -5415,3 +5410,12 @@ class SavedTurn {
     ...placeSummaries,
   ];
 }
+
+/// The highest sequence of [turns], or 0 with none.
+int _latestSequence(Iterable<Map<String, dynamic>> turns) => turns.fold(
+  0,
+  (latest, turn) => switch (turn['sequence']) {
+    final num at when at > latest => at.toInt(),
+    _ => latest,
+  },
+);

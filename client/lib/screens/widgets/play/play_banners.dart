@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../services/campaigns/arc_service.dart' show ArcStage;
 import '../../../services/campaigns/campaign_model_settings_service.dart';
 import '../../../services/campaigns/default_models_service.dart';
 import '../../../services/campaigns/level_up_service.dart';
@@ -554,20 +553,15 @@ class LevelUpNote extends StatelessWidget {
   }
 }
 
-/// The choice a finished relationship arc offers (#1156), and what became
-/// of it.
+/// The choice a finished relationship arc offers (#1156).
 class ArcEndNote extends StatelessWidget {
   const ArcEndNote({
     super.key,
-    required this.stage,
     required this.busy,
     required this.writing,
     required this.onNewChapter,
     required this.onPlayOn,
-    required this.onEnd,
   });
-
-  final ArcStage stage;
 
   /// A turn is playing.
   final bool busy;
@@ -576,7 +570,6 @@ class ArcEndNote extends StatelessWidget {
   final bool writing;
   final VoidCallback onNewChapter;
   final VoidCallback onPlayOn;
-  final VoidCallback onEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -587,32 +580,19 @@ class ArcEndNote extends StatelessWidget {
       content: Text(
         writing
             ? 'Writing the next chapter…'
-            : switch (stage) {
-                ArcStage.offered =>
-                  'This part of the story is complete. How should it go on?',
-                ArcStage.endingNext => 'Your next turn tells the ending.',
-                ArcStage.ended => 'The story has ended.',
-              },
+            : 'This part of the story is complete. How should it go on?',
       ),
       actions: [
-        if (stage != ArcStage.endingNext)
-          TextButton(
-            key: const Key('arc-new-chapter'),
-            onPressed: off ? null : onNewChapter,
-            child: const Text('New chapter'),
-          ),
-        if (stage != ArcStage.ended)
-          TextButton(
-            key: const Key('arc-play-on'),
-            onPressed: off ? null : onPlayOn,
-            child: const Text('Keep playing'),
-          ),
-        if (stage == ArcStage.offered)
-          TextButton(
-            key: const Key('arc-end'),
-            onPressed: off ? null : onEnd,
-            child: const Text('End the story'),
-          ),
+        TextButton(
+          key: const Key('arc-new-chapter'),
+          onPressed: off ? null : onNewChapter,
+          child: const Text('New chapter'),
+        ),
+        TextButton(
+          key: const Key('arc-play-on'),
+          onPressed: off ? null : onPlayOn,
+          child: const Text('Keep playing'),
+        ),
       ],
     );
   }

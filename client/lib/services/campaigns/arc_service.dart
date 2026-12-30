@@ -15,61 +15,24 @@ class ArcException implements Exception {
   String toString() => message;
 }
 
-/// Where the story stands once its arc is finished (#1156).
-enum ArcStage {
-  /// Every beat is finished and the player has not chosen what comes next.
-  offered,
-
-  /// The player chose an ending, and the next turn tells it.
-  endingNext,
-
-  /// The latest turn told the ending.
-  ended,
-}
-
 /// Whether every beat of [outline] is finished.
 bool arcFinished(OutlineDraft? outline) =>
     outline != null &&
     outline.beats.isNotEmpty &&
     outlinePosition(outline) == null;
 
-/// What [row] records about the arc of outline [version], or null.
-({String choice, int after})? _record(Map<String, dynamic>? row, int version) {
+/// Whether the player of the campaign stored as [row] has chosen to keep
+/// playing after the arc of outline [version]. A campaign that chose the
+/// ending an earlier build offered counts too (#1457).
+bool _chosen(Map<String, dynamic>? row, int version) {
   final record = row?[arcEndKey];
-  if (record is! Map || record['version'] != version) return null;
-  final choice = record['choice'];
-  final after = record['after'];
-  if (choice is! String || after is! int) return null;
-  return (choice: choice, after: after);
+  return record is Map && record['version'] == version;
 }
-
-/// Whether the turn that follows turn [latest] of the campaign stored as
-/// [row] tells the ending of the finished [outline].
-bool arcEndingDue(
-  Map<String, dynamic>? row,
-  OutlineDraft? outline,
-  int latest,
-) {
-  if (!arcFinished(outline)) return false;
-  final record = _record(row, outline!.version);
-  return record != null && record.choice == _ending && record.after == latest;
-}
-
-const _ending = 'ending';
-const _open = 'open';
-
-/// The highest sequence of [turns], or 0 with none.
-int latestSequence(Iterable<Map<String, dynamic>> turns) => turns.fold(
-  0,
-  (latest, turn) => switch (turn['sequence']) {
-    final num at when at > latest => at.toInt(),
-    _ => latest,
-  },
-);
 
 /// What happens when a relationship campaign on this device finishes its
-/// arc (#1156): a new chapter, play with no arc, or an ending. Only a
-/// player's own relationship story has the choice.
+/// arc (#1156): a new chapter, or play with no arc. Only a player's own
+/// relationship story has the choice. Nothing ends a story: a player who is
+/// done stops playing (#1457).
 class ArcService {
   ArcService(this._database, this._outlines, {this.env = const EngineEnv()})
     : _rows = CampaignRowRepository(_database);
@@ -103,44 +66,26 @@ class ArcService {
     return arcFinished(outline) ? outline : null;
   }
 
-  Future<int> _latest(String campaignId) async =>
-      latestSequence(await _database.listCampaignItems('turns', campaignId));
-
-  /// What the play screen offers for [campaignId], or null for nothing.
-  Future<ArcStage?> stage(String campaignId) async {
+  /// Whether the play screen offers [campaignId] the choice.
+  Future<bool> offered(String campaignId) async {
     final outline = await _finished(campaignId);
-    if (outline == null) return null;
-    final record = _record(await _rows.get(campaignId), outline.version);
-    if (record == null) return ArcStage.offered;
-    if (record.choice != _ending) return null;
-    final latest = await _latest(campaignId);
-    if (latest == record.after) return ArcStage.endingNext;
-    return latest == record.after + 1 ? ArcStage.ended : null;
+    return outline != null &&
+        !_chosen(await _rows.get(campaignId), outline.version);
   }
 
-  Future<void> _choose(String campaignId, String choice) async {
+  /// Keeps playing with no arc.
+  Future<void> playOn(String campaignId) async {
     final outline = await _finished(campaignId);
     if (outline == null) return;
-    final after = await _latest(campaignId);
     await _rows.update(
       campaignId,
       (row) => {
         ...row,
-        arcEndKey: {
-          'version': outline.version,
-          'choice': choice,
-          'after': after,
-        },
+        arcEndKey: {'version': outline.version, 'choice': 'open'},
       },
       notFound: () => _gone,
     );
   }
-
-  /// Keeps playing with no arc.
-  Future<void> playOn(String campaignId) => _choose(campaignId, _open);
-
-  /// Has the next turn tell the ending.
-  Future<void> end(String campaignId) => _choose(campaignId, _ending);
 
   /// Plans the next arc from how the relationship stands now, with the last
   /// outline's shape, and starts it.
