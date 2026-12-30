@@ -64,7 +64,18 @@ class _Card extends StatelessWidget {
                   style: theme.textTheme.titleSmall,
                 ),
                 const SizedBox(height: StorybookSpacing.small),
-                _Lines(lines: release.lines),
+                // A large release has many lines: they scroll inside the
+                // card, so the menu below stays in reach.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 280),
+                  child: Scrollbar(
+                    child: SingleChildScrollView(
+                      key: const Key('whats-new-lines'),
+                      primary: false,
+                      child: _Lines(lines: release.lines),
+                    ),
+                  ),
+                ),
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: TextButton(
