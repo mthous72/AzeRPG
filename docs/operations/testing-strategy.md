@@ -304,16 +304,17 @@ scenario, so treat it as an anecdote.
 opening and 32 scripted turns: meeting, warmth, a slight, an argument, an apology, time apart and a
 reconciliation. It reports, for each turn, the score the model proposed, the score the engine kept, the
 band and the beat, and saves the raw replies for a reader to judge the rest. The settings are at the top
-of the file; `AZERPG_PLAYTEST_PACE` plays another pace. Results:
+of the file; `AZERPG_PLAYTEST_PACE` plays another pace. `AZERPG_PLAYTEST_WARM=N` plays the script's
+first two lines and then N lines meant only to warm, to count the turns to "warming" and "close"; its
+reports are named `<date>-1141-relationship-<model>-<pace>-warm.md`. Results:
 [2026-12-24](../../thoughts/shared/playtests/2026-12-24-1141-relationship.md) and
 [2026-12-25](../../thoughts/shared/playtests/2026-12-25-1141-relationship-deepseek.md).
 
-`client/tool/playtest/relationship_kind_playtest_test.dart` (#1146) plays three short scenes, 26
-turns in all, with the same settings, and lists the relationship status each reply proposed beside
+`client/tool/playtest/relationship_kind_playtest_test.dart` (#1146) plays short scripted scenes, with the same settings, and lists the relationship status each reply proposed beside
 the one its line should bring. `AZERPG_PLAYTEST_JUDGE=yes` judges each turn as the app does (#1422), and
 `AZERPG_PLAYTEST_SCENES` picks scenes: `early`, `romance` or
-`friendship`; `long-friendship` (#1437) gives two friends long enough to become best friends.
-Results: [2026-12-30](../../thoughts/shared/playtests/2026-12-30-1437-best-friends.md).
+`friendship`; `family` and `rivalry` (#1439); `long-friendship` (#1437) gives two friends long enough to become best friends.
+Results: [best friends](../../thoughts/shared/playtests/2026-12-30-1437-best-friends.md), [family and rivalry](../../thoughts/shared/playtests/2026-12-30-1439-family-rivalry-qwen4-35b.md).
 
 `client/tool/playtest/arc_finish_playtest_test.dart` (#1436) plays a Relationship campaign with a
 one-scene, two-beat outline until the finished arc offers its choice (#1156), then plays a new chapter,
