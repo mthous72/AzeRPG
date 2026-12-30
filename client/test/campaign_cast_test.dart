@@ -1019,7 +1019,10 @@ void main() {
           't3',
           'wave',
         );
-        expect(promptOf(bRequests), contains('- Bram: A fisher.'));
+        expect(
+          promptOf(bRequests),
+          contains('- Bram (named lately): A fisher.'),
+        );
       },
     );
 

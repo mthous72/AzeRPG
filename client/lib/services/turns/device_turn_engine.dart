@@ -453,6 +453,36 @@ class DeviceTurnEngine {
       sticky: sticky,
       sentPinned: sentPinned,
     );
+    // The other NPCs, and those the action, the last turns or the scene name
+    // (#1405), whom the prompt describes in full.
+    final members = [
+      for (final other in cast)
+        await _withLines(
+          context,
+          other,
+          // As this turn's death save or attacks left them (#1412).
+          dead: await _isDeadNow(context, other, saves, fight),
+        ),
+    ];
+    final named = castNamedIn(
+      [
+        if (!opening) (text: [playerInput, ...about].join('\n'), typed: true),
+        for (final turn in history.reversed.take(factWindowTurns)) ...[
+          (text: turn.narration, typed: false),
+          (text: turn.playerInput, typed: true),
+        ],
+        // A scene that gives only a first name does not mark them as in it.
+        (text: castSceneText(position?.scene, position?.beat), typed: false),
+      ],
+      members,
+      others: [?user?.name, ?npc?.name],
+    );
+    final full = castInFull(
+      members,
+      scene: position?.scene,
+      beat: position?.beat,
+      named: named,
+    );
     // Only the primary NPC's card is read for examples (#1031), and for a
     // personality and goals here (#1399): the cast section has the others'.
     // A game master story has no player, so `{{user}}` there is another NPC,
@@ -482,8 +512,8 @@ class DeviceTurnEngine {
             liveGoals: npcState?.goals.isNotEmpty ?? false,
             livePursuit: npcState?.pursuit?.isNotEmpty ?? false,
           );
-    // The core traits (#1400) of the primary NPC, and of the other NPCs the
-    // scene names; never the player character's. A character's are refused
+    // The core traits (#1400) of the primary NPC, and of the other NPCs
+    // described in full; never the player character's. A character's are refused
     // whole, as the fields above are.
     ({String name, List<CoreTrait> traits}) traitsOf(
       String name,
@@ -507,13 +537,8 @@ class DeviceTurnEngine {
 
     final coreTraits = coreTraitsText([
       if (npc != null) traitsOf(npc.name, npcCard),
-      for (final other in cast)
-        if (castMemberInScene(
-          other.member,
-          scene: position?.scene,
-          beat: position?.beat,
-        ))
-          traitsOf(other.character.name, context.card(other.character.id)),
+      for (final member in [...full.present, ...full.named])
+        traitsOf(member.name, context.card(member.characterId)),
     ]);
     final overused = variety && !opening
         ? overusedWording(
@@ -689,17 +714,10 @@ class DeviceTurnEngine {
               ].where((section) => section.isNotEmpty).join('\n'),
         campaignFacts: true,
         cast: castText(
-          [
-            for (final other in cast)
-              await _withLines(
-                context,
-                other,
-                // As this turn's death save or attacks left them (#1412).
-                dead: await _isDeadNow(context, other, saves, fight),
-              ),
-          ],
+          members,
           scene: position?.scene,
           beat: position?.beat,
+          named: named,
           primaryNpc: npc != null,
         ),
         storyDetails: [

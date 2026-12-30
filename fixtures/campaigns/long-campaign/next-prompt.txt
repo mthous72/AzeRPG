@@ -112,9 +112,10 @@ The harbour master of Saltmere: careful, proud and tired of storms.
 
 [scene]
 Other NPCs in this campaign, besides the primary NPC:
-- Brann: A broad-shouldered smith who keeps a forge by the quay.
-- Cora: A river pilot who knows every channel between the coast and the hills.
+- Cora (named lately): A river pilot who knows every channel between the coast and the hills.
+- Brann (named lately): A broad-shouldered smith who keeps a forge by the quay.
 Bring them in when the story calls for them, and voice each in character. Proposals of type "npc_state" change only the primary NPC.
+Someone marked named lately is not said to be here. Unless the story already shows them here or the player speaks to them, they are elsewhere: while others only talk about them, they do not arrive, appear or speak.
 To set what one of them is doing or pursuing, add: {"type": "cast_activity", "updates": {"character": "<their name>", "current_activity": "<what they are doing now>", "pursuit": "<what they are trying to get or protect>"}, "reason": "<why>"}. Send either line or both, each at most 200 characters; each replaces the old line, and an empty string clears it. Set them when the scene changes them, not every turn. A member with a line listed carries on with it unless something truly interrupts it, and may return to an interrupted pursuit later.
 Pronouns:
 - Not given for Ari, Edrin, Brann, Cora: use the pronouns their own description uses. If it uses none, use their name or "they", and never guess a gender from a name, a role or a look.
