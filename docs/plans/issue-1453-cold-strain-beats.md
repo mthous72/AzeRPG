@@ -4,6 +4,9 @@ On "A disagreement" and "Distance", the NPC often pulls away from a player who i
 finds which wording stops that on Qwen4 35B, then ships only that. It was written from the code on
 `main` at `f6b622d3` and the playtests of 2026-12-30.
 
+**Outcome (2026-12-30): nothing shipped.** B passed on single turns and not in whole campaigns on
+Qwen4 35B. See [the results](../../thoughts/shared/playtests/2026-12-30-1453-strain-kindness.md).
+
 ## What the saved runs show
 
 Counted from the 20 warm runs of 2026-12-30 (8 before #1450 and 12 after). A **cold answer** is a warm
