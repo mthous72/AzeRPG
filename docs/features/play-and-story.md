@@ -499,7 +499,31 @@ In a relationship campaign the player can follow the relationship while playing
   cut in a long campaign. A turn on which the story changes the status is
   `relationship_status:<status>`, shown as "They are now partners" over anything else the turn did;
   the first status named says what they already were, so it marks nothing (#1146). The player setting the relationship marks nothing. A turn that finishes a beat of the arc stays
-  `beat_finished`.
+  `beat_finished`, unless it also breaks a promise, which is `promise_broken` ("A promise was broken",
+  #1152).
+
+**Promises and plans** (#1152) are kept in a relationship campaign until they are met or broken
+(`client/lib/engine/src/commitments.dart`). Adventures have none.
+
+- **Made.** The reply proposes a `commitment`: who promised whom, what, and when, in days from today
+  and a part of the day. The app works out the story day from the clock, so the model does no sums.
+  It keeps at most two a turn, only between characters it knows (one of the two may be a passer-by),
+  only when the player's line or the story said it, and not one that is already open.
+- **In the prompt.** Every turn lists up to eight open ones, outside the fact limits, those whose
+  time has come first, and the last three that were kept or broken. When the time comes or has gone
+  by, the end of the prompt asks for it to be spoken of, unless one of the last three replies did. It
+  stops asking three days after. It never decides for the player's character whether they keep one.
+- **Settled.** The reply proposes `kept`, `broken` or `moved`. The app takes it only for an open
+  promise, and only when the player's line or the story names what was promised, so none is broken
+  without the player reading of it.
+- **What a broken one does.** The journal marks the turn. When the player's character broke a promise
+  to the main NPC, the NPC's feeling falls by a full step of the campaign's pace. An NPC who breaks
+  their own is remembered for it, but does not like the player less for it.
+- **The player** sees them at the top of the journal, with when each is due, and can remove any. A
+  removed one leaves the prompt and is not made again.
+
+They live on the turns that changed them (outcome `commitments`), so Undo, restore, branches and
+exports need nothing more.
 
 A player's relationship campaign can follow up to two more of its NPCs (#1158), chosen on the
 campaign's NPCs page with **Follow**. Each has their own feeling about the player character, kept
@@ -855,8 +879,9 @@ morning or a timed wait that the player's line plainly states, in English; quest
 memories and speech are passed over. Time the line says runs into the evening reaches 7 in the
 evening. The prompt states the day and
 part of day each turn. The clock is kept on the turn that moved it (outcome `world_clock`), so Undo,
-restore, branches and exports need nothing more. It stands still during a fight. No screen shows it
-yet, and nothing reads it for rest limits or durations yet.
+restore, branches and exports need nothing more. It stands still during a fight. Promises
+are due by it (#1152), and the journal tells their times from it. No screen shows the clock itself,
+and nothing reads it for rest limits or durations yet.
 
 ## Memory enhancement: finding memories by meaning (#1088, #1167)
 

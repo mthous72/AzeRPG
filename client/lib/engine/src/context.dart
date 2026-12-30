@@ -23,6 +23,7 @@ import 'fight.dart' show fightContract;
 import 'feature_play.dart' show featureContract;
 import 'hazard_play.dart' show hazardContract;
 import 'py_text.dart';
+import 'commitments.dart' show commitmentContract;
 import 'standing.dart' show standingContract;
 import 'schema.dart';
 import 'speaker_tags.dart';
@@ -496,7 +497,9 @@ ModelOverrides effectiveModelSettings(
 /// [features] does the same for the locks and secrets (`featuresHereText`),
 /// with [featureContract]. [standing] is how people and things stand (see
 /// `standingText`); [reportStanding] adds [standingContract], for a turn with no
-/// check decision to say what changed.
+/// check decision to say what changed. [commitments], the promises still open
+/// (see `commitmentsText`, #1152) or '' for none, adds [commitmentContract];
+/// null when the campaign keeps none. [commitmentCue] goes last.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -550,6 +553,8 @@ LoadedCampaignContext loadCampaignContext({
   String? features,
   String standing = '',
   bool reportStanding = false,
+  String? commitments,
+  String commitmentCue = '',
   List<String> startingPrompts = const [],
   SpeakerCast? speakerCast,
   EngineEnv env = const EngineEnv(),
@@ -660,6 +665,7 @@ LoadedCampaignContext loadCampaignContext({
       if (reportStanding) standingContract,
       // Time in the story (#1110).
       if (worldClock.isNotEmpty) worldClockContract,
+      if (commitments != null) commitmentContract,
       if (continuity)
         narrative ? narrativeContinuityContract : continuityContract,
     ].join('\n\n'),
@@ -723,6 +729,7 @@ LoadedCampaignContext loadCampaignContext({
       if (mechanics.isNotEmpty) mechanics,
       if (deadPlayer.isNotEmpty) deadPlayer,
       if (worldClock.isNotEmpty) worldClock,
+      if (commitments != null && commitments.isNotEmpty) commitments,
       // Who is in the scene, when a child could be (#1049).
       if (whosThere.isNotEmpty) whosThere,
       if (campaignFacts && hiddenPinnedFacts.isNotEmpty) hiddenPinnedFacts,
@@ -744,9 +751,15 @@ LoadedCampaignContext loadCampaignContext({
       if (startingPrompts.isNotEmpty) startingPromptsText(startingPrompts),
       // The NPC comes back to their own aim (#1150): last, where a small
       // model heeds it, and not on the turn that ends the story.
-      if (raisePursuit && !arcEnding && npcActivity && primary != null)
+      if (raisePursuit &&
+          commitmentCue.isEmpty &&
+          !arcEnding &&
+          npcActivity &&
+          primary != null)
         if (campaign.primaryNpcState?.pursuit case final pursuit?)
           pursuitCue(primary.name, pursuit),
+      // Or to a promise whose time has come (#1152), in its place.
+      if (commitmentCue.isNotEmpty && !arcEnding) commitmentCue,
     ].join('\n\n'),
     sx5: sx5Instructions,
     rules: withHouseRules(

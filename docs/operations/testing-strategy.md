@@ -313,6 +313,11 @@ turns in all, with the same settings, and lists the relationship status each rep
 the one its line should bring. `AZERPG_PLAYTEST_SCENES` picks scenes: `early`, `romance` or
 `friendship`.
 
+`client/tool/playtest/commitments_playtest_test.dart` (#1152) plays a promise through seven turns to
+its keeping, its breaking or silence, and separately asks, 41 turns after it was made, whether the
+story still brings it up when its time comes. Results:
+[2026-12-30](../../thoughts/shared/playtests/2026-12-30-1152-commitments.md).
+
 ## Definition of done
 
 A change requires relevant tests, documented schema or format changes, error handling, and acceptance-criteria evidence in its pull request.

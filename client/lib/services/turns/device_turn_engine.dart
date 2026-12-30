@@ -623,6 +623,12 @@ class DeviceTurnEngine {
         context.card(id),
     ];
     final deadName = await deadPlayer(context);
+    final promises = context.relationship
+        ? savedCommitments(
+            existing,
+            removed: context.row[removedCommitmentsKey],
+          )
+        : const <Commitment>[];
     final LoadedCampaignContext loaded;
     try {
       loaded = loadCampaignContext(
@@ -641,6 +647,21 @@ class DeviceTurnEngine {
             ? ''
             : sceneDangerText(encounter, struck: fight?.struck),
         worldClock: worldClockText(savedWorldClock(existing)),
+        // The promises still open, for relationship play (#1152).
+        commitments: context.relationship
+            ? commitmentsText(promises, savedWorldClock(existing))
+            : null,
+        commitmentCue: opening
+            ? ''
+            : commitmentCue(
+                promises,
+                savedWorldClock(existing),
+                recent: [
+                  for (final turn in existing)
+                    stripSpeakerTags(_text(turn['narration'])),
+                ],
+                player: user?.name,
+              ),
         deadPlayer: deadName == null ? '' : deadPlayerInstruction(deadName),
         // The fight and this turn's attacks, already rolled (#1081).
         fight: fight == null
@@ -2570,6 +2591,24 @@ class DeviceTurnEngine {
       trace.judgeFilledScore = judged.filledScore;
       trace.judgeRefused = judged.refused;
     }
+    // A promise the player broke lowers how the NPC feels (#1152).
+    if (context.relationship && context.npc != null && context.user != null) {
+      proposals = withBrokenPromises(
+        proposals,
+        known: savedCommitments(
+          existing,
+          removed: context.row[removedCommitmentsKey],
+        ),
+        said:
+            '${opening != null ? '' : playerInput}\n'
+            '${stripSpeakerTags(reply.narration)}',
+        playerName: context.user!.name,
+        npcName: context.npc!.name,
+        relationships: campaign.primaryNpcState?.relationships ?? const {},
+        step: RelationshipPace.step(context.relationshipPace),
+        rise: RelationshipPace.rise(context.relationshipPace),
+      );
+    }
     final AppliedTurn applied;
     var envelopesRejected = 0;
     final npcRejections = <String>[];
@@ -2926,6 +2965,24 @@ class DeviceTurnEngine {
       hidden: past.hidden,
     );
     final stands = [...?standing, ...told.changes];
+    // The promises made, moved, kept or broken (#1152).
+    final promises = context.relationship
+        ? commitmentChanges(
+            turn.proposedUpdates,
+            existing: existing,
+            removed: context.row[removedCommitmentsKey],
+            said:
+                '${opening != null ? '' : playerInput}\n'
+                '${stripSpeakerTags(turn.narration)}',
+            player: context.user?.name,
+            names: [
+              ?context.npc?.name,
+              ?context.partner?.name,
+              for (final other in context.cast) other.character.name,
+            ],
+            clock: savedWorldClock(existing),
+          )
+        : const CommitmentChanges();
     final shownWarnings = [
       ...places.warnings,
       ...warnings.warnings,
@@ -3043,6 +3100,12 @@ class DeviceTurnEngine {
           'payload': standingPayload(stands),
           'authoritative': false,
         }, env).json,
+      if (!promises.isEmpty)
+        TurnOutcome.validate({
+          'kind': commitmentOutcomeKind,
+          'payload': promises.payload,
+          'authoritative': false,
+        }, env).json,
     ];
     // An NPC state proposal that also carries a memory is applied twice, as
     // the state change and as the memory fact (#600); its ID is listed once.
@@ -3060,6 +3123,7 @@ class DeviceTurnEngine {
       ...hazards.appliedIds,
       ...features.appliedIds,
       ...told.appliedIds,
+      ...promises.appliedIds,
       ?time.appliedId,
     }.toList();
     // The move's version of a place wins: it ran on the places after the
@@ -3118,6 +3182,7 @@ class DeviceTurnEngine {
         advance,
         relationshipEvent: turningPoint,
         relationshipStatus: changedStatus,
+        promiseBroken: promises.broken.isNotEmpty,
       ),
       for (final fact in facts.recorded) EngineStateStore.campaignFactRow(fact),
       for (final place in placeRows.values)
@@ -3488,6 +3553,7 @@ class DeviceTurnEngine {
     OutlineAdvance? advance, {
     String? relationshipEvent,
     String? relationshipStatus,
+    bool promiseBroken = false,
   }) async {
     final position = await orNull(
       () async => outlinePosition(
@@ -3502,6 +3568,7 @@ class DeviceTurnEngine {
           beatFinished: advance?.changed ?? false,
           relationshipEvent: relationshipEvent,
           relationshipStatus: relationshipStatus,
+          promiseBroken: promiseBroken,
           env: env,
         ),
       );
