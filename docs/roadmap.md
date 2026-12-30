@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-12-30 (main 2f6156c5). The latest release is 0.9.0 (`main-pre.19`, 2026-12-30), built from 3aaee81. Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
+Last updated 2026-12-30 (main 63a9c72). The latest release is 0.9.1 (`main-pre.20`, 2026-12-30), built from 63a9c72. Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
 AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Work towards Google Play distribution has started (#251, #656); nothing is published there yet.
 
@@ -86,13 +86,14 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 
 ### Now
 
-1. **After release 0.9.0 (`main-pre.19`):** published on 2026-12-30 from `main` at 3aaee81, as a pre-release on GitHub: three Android APKs, the Windows installer and zip, and the Linux bundle ([release notes](operations/release-notes-0.9.0.md)). The release before it is 0.5.4 (2026-12-24); no 0.5.5 was published. Nothing is on Google Play. What's New is no longer held to five lines: this release has fifteen. In 0.9.0 the card scrolls in a box of its own, which on a phone fills the menu and keeps every swipe: **Got it** and the menu are reached only by dragging the card's title. Fixed on `main` after the release, so the next build has it.
+1. **Release 0.9.1 (`main-pre.20`):** published on 2026-12-30 from `main` at 63a9c72 ([release notes](operations/release-notes-0.9.1.md)). It fixes the What's New card that kept every swipe on a phone (#1432, #1435) and gives the starter quest characters ages, so Romance can be chosen in Harbour Lights (#1434). The release build now finishes in one command while the Windows integration tests are blocked (#1438). Installed over 0.9.0 on a Pixel 7 Pro, the card scrolled with the menu and **Got it** dismissed it; its three lines are too few to repeat the old trap, which a widget test covers.
+
+**Release 0.9.0 (`main-pre.19`):** published the same day from 3aaee81 ([release notes](operations/release-notes-0.9.0.md)). What's New is no longer held to five lines: it has fifteen.
    - **Tried on a phone on 2026-12-30** (Pixel 7 Pro, Android 17, installed over a 0.5.5 development build of 2026-12-28, after a backup): the old build offered the update, 0.9.0 installed and started, all five of the owner's campaigns were listed with the same turn counts and one opened, and four saved keys showed as saved, with live replies in two new stories (#1171). In a D&D 5e starter quest the engine rolled a check, a check followed by an attack, and the foe's attack; the battle panel, the Shop and the use button worked. Play settings listed the relationship kinds and statuses, and the Get started page opened.
-   - **Found on the phone:** the What's New card kept every swipe, so **Got it** and the menu were reached only by dragging its title; fixed on `main` (#1432), so players on 0.9.0 have it until the next build (#1435). In the Harbour Lights starter quest Romance cannot be chosen, because the four starter quest characters have no age on their cards (#1434).
+   - **Found on the phone:** the What's New card trap and the missing quest ages, both fixed in 0.9.1.
    - **Still to check by hand:** the upgrade from the published 0.5.4, 0.9.0 on Windows, the Memory enhancement download (#1228; on the phone it was already downloaded and still on after the upgrade, so the download did not run), and a promise in the journal (in one try the character refused the promise and nothing was recorded).
    - The Windows integration tests did not run for this release: the security software on the release computer still blocks them (#1019). The build script stops there, so the Android and Linux steps were run by hand with the script's settings; a switch to build them and report the tests as not run is #1438.
    - Most of the D&D 5e, relationship and character work since 0.5.4 is tested in code and by model playtests. In the running app only the items above were tried.
-   - **Next release (#1435):** a build from `main` with the What's New card fix, a test of the card at a phone's size, and the starter quest ages (#1434) if they are in by then.
    - Count taps, screens and minutes to a first reply on 0.5.4, which has no Get started page, and then on 0.9.0. These are the "before" and "after" figures for #1169. The 0.5.4 files are still on its release page.
 
 ### Next: finish what has merged
@@ -134,7 +135,7 @@ Waits until the owner is at their PC (2026-12-26). The hold on this work was lif
 
 ### Blocked
 
-- **A clean Windows integration run (#1019):** the GitHub half is done. The local half waits for the security software on the release computer to allow the build folder. Until then a release build cannot finish in one command (#1438).
+- **A clean Windows integration run (#1019):** the GitHub half is done. The local half waits for the security software on the release computer to allow the build folder. Until then a release build leaves the tests out with `-SkipIntegrationTests` (#1438).
 
 ### On hold
 
