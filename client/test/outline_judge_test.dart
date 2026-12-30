@@ -237,6 +237,31 @@ void main() {
       );
     });
 
+    test('knows whether a turn moved the two apart (#1306)', () {
+      bool apart(List<Map<String, dynamic>> proposals, [JudgeReply? judge]) =>
+          movedApart(
+            proposals,
+            playerName: 'Ari',
+            relationships: const {'Ari': 0.2},
+            judge: judge,
+          );
+      List<Map<String, dynamic>> score(double value) => [
+        {
+          'type': 'npc_state',
+          'updates': {
+            'relationships': {'Ari': value},
+          },
+        },
+      ];
+
+      expect(apart(score(0.1)), isTrue);
+      expect(apart(score(0.3)), isFalse);
+      expect(apart(score(0.3), const JudgeReply(move: 'colder')), isFalse);
+      expect(apart(const [], const JudgeReply(move: 'colder')), isTrue);
+      expect(apart(const [], const JudgeReply(move: 'warmer')), isFalse);
+      expect(apart(const []), isFalse);
+    });
+
     test('leaves what the story reply said', () {
       final said = [
         finish(),
@@ -447,6 +472,106 @@ void main() {
       final npc = (await state.npcState(campaignId, 'npc-c'))!;
       // A turn's climb at the steady pace (#1142).
       expect(playerScore(npc.relationships, 'Ari'), 0.0076);
+    });
+
+    group('on a beat that does not finish (#1306)', () {
+      const warm = '{"beat": "in_play", "move": "warmer", "size": "small"}';
+      const cold = '{"beat": "in_play", "move": "colder", "size": "small"}';
+
+      /// Makes the active beat need [direction].
+      Future<void> need(String direction) async {
+        final outline = (await state.approvedOutline(campaignId))!;
+        final active = outlinePosition(outline)!.beat.id;
+        await state.saveOutline(
+          outline.copyWith({
+            'beats': [
+              for (final beat in outline.beats)
+                {
+                  ...beat.json,
+                  if (beat.id == active) 'relationship_direction': direction,
+                },
+            ],
+          }),
+        );
+      }
+
+      Future<List<bool>> passed(int turns, String judged) async => [
+        for (var i = 0; i < turns; i++)
+          (await play([story(), judged])).beatPassedOver,
+      ];
+
+      test('a strain nobody takes up is skipped on its fourth turn', () async {
+        await need(BeatDirection.colder);
+        final first = await beat();
+
+        expect(await passed(4, warm), [false, false, false, true]);
+
+        final outline = (await state.approvedOutline(campaignId))!;
+        final left = outline.beats.firstWhere((beat) => beat.title == first);
+        expect(left.status, BeatStatus.skipped);
+        expect(left.transitionHistory.last.source, 'engine');
+        expect(await beat(), isNot(first));
+      });
+
+      test('a strain being played goes on to its eighth turn', () async {
+        await need(BeatDirection.colder);
+
+        expect(await passed(8, cold), [
+          for (var turn = 1; turn <= 8; turn++) turn == 8,
+        ]);
+      });
+
+      test('a beat finished on that turn is completed', () async {
+        await need(BeatDirection.colder);
+        final first = await beat();
+        await passed(3, warm);
+
+        final trace = await play([
+          story(),
+          '{"beat": "completed", "move": "colder", "size": "small"}',
+        ]);
+
+        expect(trace.beatPassedOver, isFalse);
+        final outline = (await state.approvedOutline(campaignId))!;
+        expect(
+          outline.beats.firstWhere((beat) => beat.title == first).status,
+          BeatStatus.completed,
+        );
+      });
+
+      test('it is counted with no judge, and with one that fails', () async {
+        await need(BeatDirection.colder);
+        await passed(2, 'I cannot say.');
+        await OutlineJudgeStore(database).set(campaignId, on: false);
+
+        expect((await play([story()])).beatPassedOver, isFalse);
+        expect((await play([story()])).beatPassedOver, isTrue);
+      });
+
+      test('an undone turn is not counted', () async {
+        await need(BeatDirection.colder);
+        final first = await beat();
+        final turns = LocalTurnStore(database, recapLabel: 'Recap');
+        await passed(3, warm);
+        await turns.undoLastTurn(campaignId);
+
+        expect(await passed(1, warm), [false]);
+        expect(await passed(1, warm), [true]);
+        await turns.undoLastTurn(campaignId);
+        expect(await beat(), first);
+        expect(await passed(1, warm), [true]);
+      });
+
+      test('an adventure and a story the player directs keep it', () async {
+        final row = (await database.get('campaigns', campaignId))!;
+        for (final other in [
+          {'campaign_type': 'adventure'},
+          {'story_kind': 'game_master', 'user_character_id': null},
+        ]) {
+          await database.put('campaigns', campaignId, {...row, ...other});
+          expect(await passed(9, warm), everyElement(isFalse));
+        }
+      });
     });
 
     test('asks for the judge\'s reply in a schema (#1297)', () async {

@@ -40,6 +40,36 @@ List<String> turns(int count, {int from = 1}) => [
 ];
 
 void main() {
+  group('a relationship beat is passed over (#1306)', () {
+    List<int> passedOn(String? direction, {bool movedColder = false}) => [
+      for (var turns = 1; turns <= 9; turns++)
+        if (passesOver(
+          direction: direction,
+          turns: turns,
+          movedColder: movedColder,
+        ))
+          turns,
+    ];
+
+    test('from the fourth turn when it needs a strain that never came', () {
+      expect(passedOn(BeatDirection.colder), [4, 5, 6, 7, 8, 9]);
+    });
+
+    test('only from the eighth while the strain is being played', () {
+      expect(passedOn(BeatDirection.colder, movedColder: true), [8, 9]);
+    });
+
+    test('only from the eighth when it needs no strain', () {
+      for (final direction in [
+        BeatDirection.warmer,
+        BeatDirection.either,
+        null,
+      ]) {
+        expect(passedOn(direction), [8, 9], reason: '$direction');
+      }
+    });
+  });
+
   late OutlinePosition position;
 
   setUp(() => position = outlinePosition(started())!);

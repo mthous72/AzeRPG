@@ -251,16 +251,8 @@ applyJudge(
   var out = [...proposals];
   final before = playerScore(relationships, playerName) ?? 0.0;
 
-  /// The score [proposal] gives the player, or null when it gives none.
-  double? scored(Map<String, dynamic> proposal) {
-    if (proposal['type'] != npcStateProposal) return null;
-    final given = _updatesOf(proposal)['relationships'];
-    if (given is! Map) return null;
-    // One that only repeats other entries says nothing of the player.
-    return playerScore({
-      for (final MapEntry(:key, :value) in given.entries) '$key': value,
-    }, playerName);
-  }
+  double? scored(Map<String, dynamic> proposal) =>
+      _scoreIn(proposal, playerName);
 
   // The judge's score, when the reply gave the player none.
   Map<String, dynamic>? fill;
@@ -395,6 +387,34 @@ applyJudge(
     filledStatus: filledStatus,
     refused: refused,
   );
+}
+
+/// The score [proposal] gives the player, or null when it gives none.
+double? _scoreIn(Map<String, dynamic> proposal, String playerName) {
+  if (proposal['type'] != npcStateProposal) return null;
+  final given = _updatesOf(proposal)['relationships'];
+  if (given is! Map) return null;
+  // One that only repeats other entries says nothing of the player.
+  return playerScore({
+    for (final MapEntry(:key, :value) in given.entries) '$key': value,
+  }, playerName);
+}
+
+/// Whether a turn with [proposals] moved the two apart: its score for the
+/// player is below the one in [relationships], the scores as the turn found
+/// them. With no score it goes by what the [judge] said, if it was asked.
+bool movedApart(
+  List<Map<String, dynamic>> proposals, {
+  required String playerName,
+  required Map<String, Object?> relationships,
+  JudgeReply? judge,
+}) {
+  final after = proposals
+      .map((proposal) => _scoreIn(proposal, playerName))
+      .nonNulls
+      .lastOrNull;
+  if (after == null) return judge?.move == colder;
+  return after < (playerScore(relationships, playerName) ?? 0.0);
 }
 
 Map<Object?, Object?> _updatesOf(Map<Object?, Object?> proposal) {

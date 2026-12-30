@@ -240,6 +240,9 @@ class TurnTrace {
   bool judgeFilledStatus = false;
   bool judgeRefused = false;
 
+  /// Whether the engine passed over a beat that had had its turns (#1306).
+  bool beatPassedOver = false;
+
   /// Whether the turn finished the campaign's active beat.
   bool beatAdvanced = false;
 
