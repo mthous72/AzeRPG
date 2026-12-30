@@ -76,7 +76,8 @@ In order, each only when there is something to say:
 3. Character details: background and speech style. Then the primary NPC's personality and goals from
    the campaign's copy of the card, at most 500 characters each (`cardNatureText`, #1399); the goals
    only until play has set some. Then
-   pronouns, with a rule not to guess for each character whose card gives none (#1177).
+   the core traits of the primary NPC and of the other NPCs the scene names (`coreTraitsText`, #1400).
+   Then pronouns, with a rule not to guess for each character whose card gives none (#1177).
 4. The primary NPC's example messages (#1031).
 5. Pinned facts the player may know.
 6. Known facts: memories, relationships and world facts, at most 8 of each.

@@ -63,6 +63,9 @@ is too large to export as a file that can be imported …", or for Export all "T
   (#432), and then only its player character and any other NPCs are bundled. A campaign that
   names a primary NPC must include it. The format version is unchanged; an older app refuses
   such a bundle as "missing its primary NPC".
+- **`relationship_standing`** may be on an `npc_states` row, beside its `state` (#1148): where the
+  journal has the NPC's relationship. The format version is unchanged: an older app does not read
+  it, and a file without it is played from the score.
 - **Turns** and **snapshots** are in sequence order. Characters are sorted by ID.
 - **Snapshots** are each campaign's latest 25 (`CampaignPorter.exportedSnapshots`, #552); every
   turn is still exported. Each snapshot keeps a whole engine state, so all of a long campaign's

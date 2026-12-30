@@ -5,13 +5,20 @@ import 'package:flutter/foundation.dart';
 import '../../engine/engine.dart'
     show
         CharacterSheet,
+        CoreTrait,
         SheetStats,
         SrdRules,
         characterSheetKey,
         characterSheetOf,
         checkSheet,
+        coreTraitsKey,
+        coreTraitsOf,
+        cutText,
         deriveSheet,
         formatTimestamp,
+        maxCoreTraitName,
+        maxCoreTraitShows,
+        maxCoreTraits,
         maxPronounsLength,
         sheetMechanical,
         withOverride;
@@ -293,6 +300,43 @@ class CharacterCardEditor extends ChangeNotifier {
     _kind = value;
     notifyListeners();
   }
+
+  /// The core traits in the draft (#1400), in order, at most
+  /// [maxCoreTraits], each cut to its limits.
+  List<CoreTrait> get coreTraits => List.unmodifiable(_coreTraits);
+  List<CoreTrait> _coreTraits = const [];
+
+  void addCoreTrait(CoreTrait trait) {
+    if (_coreTraits.length < maxCoreTraits) {
+      _setCoreTraits([..._coreTraits, _cutTrait(trait)]);
+    }
+  }
+
+  void setCoreTrait(int index, CoreTrait trait) =>
+      _setCoreTraits([..._coreTraits]..[index] = _cutTrait(trait));
+
+  void removeCoreTrait(int index) =>
+      _setCoreTraits([..._coreTraits]..removeAt(index));
+
+  void swapCoreTraits(int a, int b) => _setCoreTraits(
+    [..._coreTraits]
+      ..[a] = _coreTraits[b]
+      ..[b] = _coreTraits[a],
+  );
+
+  void _setCoreTraits(List<CoreTrait> traits) {
+    _coreTraits = traits;
+    notifyListeners();
+  }
+
+  static CoreTrait _cutTrait(CoreTrait trait) => (
+    name: cutText(trait.name.trim(), maxCoreTraitName),
+    shows: cutText(trait.shows.trim(), maxCoreTraitShows),
+  );
+
+  static List<CoreTrait> _traitsIn(CharacterCard card) => [
+    for (final trait in coreTraitsOf(card.character)) _cutTrait(trait),
+  ];
 
   StoredLorebookReview? _reviewDraft;
 
@@ -583,6 +627,7 @@ class CharacterCardEditor extends ChangeNotifier {
     return CardField.values.any((f) => text(f) != (saved.fields[f] ?? '')) ||
         _sheetChangedFrom(_saved) ||
         _kind != chosenKind(_saved.character) ||
+        !listEquals(_coreTraits, _traitsIn(_saved)) ||
         _reviewChangedFrom(_saved) ||
         _textChangedFrom(_saved);
   }
@@ -596,6 +641,7 @@ class CharacterCardEditor extends ChangeNotifier {
         ) ||
         _sheetChangedFrom(_original) ||
         _kind != chosenKind(_original.character) ||
+        !listEquals(_coreTraits, _traitsIn(_original)) ||
         _reviewChangedFrom(_original) ||
         _textChangedFrom(_original);
   }
@@ -763,6 +809,7 @@ class CharacterCardEditor extends ChangeNotifier {
       ..addAll(draft.fields);
     _sheetDraft = narrative ? null : characterSheetOf(card.character);
     _kind = chosenKind(card.character);
+    _coreTraits = _traitsIn(card);
     _reviewDraft = StoredLorebookReview.of(card.character);
     _text = CardTextDraft(card.character);
     _revision++;
@@ -822,6 +869,7 @@ class CharacterCardEditor extends ChangeNotifier {
     }
     _writeReview(character);
     _writeKind(character);
+    _writeCoreTraits(character);
     _text.applyTo(character);
     // A rules campaign writes only the extra story fields the player
     // changed, so what the card holds in the others stays as it is.
@@ -933,14 +981,40 @@ class CharacterCardEditor extends ChangeNotifier {
   /// the player changed it.
   void _writeKind(Map<String, dynamic> character) {
     if (_kind == chosenKind(character)) return;
+    _putStory(character, characterKindKey, _kind);
+  }
+
+  /// Puts the core traits there, when the player changed them: otherwise
+  /// what the card holds stays as it is.
+  void _writeCoreTraits(Map<String, dynamic> character) {
+    if (listEquals(_coreTraits, _traitsIn(_original))) return;
+    _putStory(
+      character,
+      coreTraitsKey,
+      _coreTraits.isEmpty
+          ? null
+          : [
+              for (final trait in _coreTraits)
+                {'name': trait.name, 'shows': trait.shows},
+            ],
+    );
+  }
+
+  /// Sets [key] in [character]'s `extensions.story`, or removes it when
+  /// [value] is null.
+  static void _putStory(
+    Map<String, dynamic> character,
+    String key,
+    Object? value,
+  ) {
     final extensions = Map<String, dynamic>.from(
       jsonMap(character['extensions']),
     );
     final story = Map<String, dynamic>.from(jsonMap(extensions['story']));
-    if (_kind case final kind?) {
-      story[characterKindKey] = kind;
+    if (value == null) {
+      story.remove(key);
     } else {
-      story.remove(characterKindKey);
+      story[key] = value;
     }
     if (story.isEmpty) {
       extensions.remove('story');

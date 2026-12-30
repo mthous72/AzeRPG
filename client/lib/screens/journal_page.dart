@@ -38,6 +38,8 @@ class JournalPage extends StatefulWidget {
   static String? eventLabel(String eventType) => switch (eventType) {
     JournalEventType.beatFinished => 'A beat finished',
     JournalEventType.relationshipMilestone => 'A milestone in the relationship',
+    JournalEventType.relationshipSetback => 'A setback in the relationship',
+    JournalEventType.relationshipRecovery => 'The relationship is mending',
     JournalEventType.stateUpdate => 'The NPC changed',
     JournalEventType.ruleResolution => 'A check was rolled',
     _ => null,

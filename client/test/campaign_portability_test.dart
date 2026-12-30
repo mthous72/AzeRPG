@@ -446,6 +446,31 @@ void main() {
   });
 
   group('round trip', () {
+    test('keeps where the journal has a relationship, beside the state '
+        '(#1148)', () async {
+      const standing = {'band': 'warming', 'warmest': 'close', 'score': 0.51};
+      final state = engine.NpcState.validate({
+        'character_id': 'c1-npc',
+        'relationships': {'Ari': 0.51},
+      });
+      final row = EngineStateStore.npcStateRow(
+        'c1',
+        state,
+        standing: engine.RelationshipStanding.read(standing),
+      );
+      await phone.put(row.table, row.id, row.payload);
+
+      await importTo(desktop, await exportPhone());
+
+      final store = EngineStateStore(desktop);
+      expect(
+        (await store.relationshipStanding('c1', 'c1-npc'))?.toJson(),
+        standing,
+      );
+      // Not in the state, whose unknown fields an older app refuses.
+      expect((await store.npcState('c1', 'c1-npc'))!.json, state.json);
+    });
+
     test('a new device gets every row and the default settings', () async {
       final result = await importTo(desktop, await exportPhone());
 

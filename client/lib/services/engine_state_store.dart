@@ -66,13 +66,32 @@ class EngineStateStore {
     );
   }
 
-  /// The row of an NPC's state in a campaign.
-  static LocalRow npcStateRow(String campaignId, NpcState state) => _stateRow(
-    EngineTables.npcStates,
-    campaignId,
-    state.characterId,
-    state.json,
-  );
+  /// The key of an NPC state row that holds the relationship's
+  /// [RelationshipStanding] (#1148). It is beside the state and not in it, so
+  /// that an older app, which refuses a state with a field it does not know,
+  /// still imports the campaign.
+  static const relationshipStandingKey = 'relationship_standing';
+
+  /// The row of an NPC's state in a campaign, with where the journal has
+  /// their relationship when they have one.
+  static LocalRow npcStateRow(
+    String campaignId,
+    NpcState state, {
+    RelationshipStanding? standing,
+  }) {
+    final row = _stateRow(
+      EngineTables.npcStates,
+      campaignId,
+      state.characterId,
+      state.json,
+    );
+    if (standing == null) return row;
+    return (
+      table: row.table,
+      id: row.id,
+      payload: {...row.payload, relationshipStandingKey: standing.toJson()},
+    );
+  }
 
   /// The row of a character's mechanical state in a campaign.
   static LocalRow mechanicalStateRow(
@@ -250,8 +269,27 @@ class EngineStateStore {
     return accepted.isEmpty ? null : accepted.last;
   }
 
-  Future<void> saveNpcState(String campaignId, NpcState state) =>
-      _put(npcStateRow(campaignId, state));
+  /// Saves [state], keeping the relationship standing saved with it.
+  Future<void> saveNpcState(String campaignId, NpcState state) async => _put(
+    npcStateRow(
+      campaignId,
+      state,
+      standing: await relationshipStanding(campaignId, state.characterId),
+    ),
+  );
+
+  /// Where the journal has the relationship of NPC [characterId] in a
+  /// campaign, or null when none is saved.
+  Future<RelationshipStanding?> relationshipStanding(
+    String campaignId,
+    String characterId,
+  ) async {
+    final row = await _database.get(
+      EngineTables.npcStates,
+      '$campaignId:$characterId',
+    );
+    return RelationshipStanding.read(row?[relationshipStandingKey]);
+  }
 
   /// The state of NPC [characterId] in a campaign, or null when it has
   /// none yet.
