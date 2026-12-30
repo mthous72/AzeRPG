@@ -450,7 +450,8 @@ In a relationship campaign the player can follow the relationship while playing
   `relationship_kind`, and the status on the primary NPC's `npc_states` row as
   `relationship_status`, so Undo and restore put the status back. `relationshipStatusProblem` says
   which status the story may move to: it has to fit the feeling (no *partners* while hostile) and
-  what they were (no *reconciled* without a rift). The player may set any.
+  what they were (no *reconciled* without a rift). *Separated*, *estranged* and *distant* fit any
+  feeling: either of the two can break it off. The player may set any.
 
   In a campaign with a kind, the story model is told the kind, its statuses and the one they have
   now, and may propose another with a `relationship_status` proposal. The engine checks it against

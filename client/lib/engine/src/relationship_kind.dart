@@ -125,7 +125,8 @@ String relationshipStatusNowInstructions(
     ? 'What $npcName and $otherName are to each other has no status yet: propose the one that '
           'fits what the story has already shown.'
     : 'What $npcName and $otherName are to each other now: ${RelationshipStatus.words(status)}. '
-          'Narrate them as that, whatever $npcName feels at the moment.';
+          'Narrate them as that, whatever $npcName feels at the moment. '
+          'If the story has already changed that, propose the status that fits now.';
 
 /// What a turn's status proposal does.
 typedef RelationshipStatusChange = ({
@@ -236,6 +237,8 @@ String? relationshipStatusProblem(
 
   const uncertain = RelationshipBand.uncertain;
   const warming = RelationshipBand.warming;
+  // Estranged, distant and separated need no feeling: either of the two can
+  // break it off, and the score falls too slowly to say so (#1142).
   final (coldest, warmest) = switch (to) {
     RelationshipStatus.acquaintances => (RelationshipBand.wary, null),
     RelationshipStatus.friends ||
@@ -246,8 +249,6 @@ String? relationshipStatusProblem(
     RelationshipStatus.bestFriends => (RelationshipBand.close, null),
     RelationshipStatus.respectedRivals ||
     RelationshipStatus.reconciled => (uncertain, null),
-    RelationshipStatus.estranged ||
-    RelationshipStatus.distant => (null, uncertain),
     RelationshipStatus.enemies => (null, RelationshipBand.wary),
     _ => (null, null),
   };

@@ -151,6 +151,7 @@ void main() {
         prompt,
         contains('What Edrin and Ari are to each other now: partners.'),
       );
+      expect(prompt, contains('If the story has already changed that'));
       expect(prompt, contains('Never decide it for Ari.'));
     });
 
