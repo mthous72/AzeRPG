@@ -689,8 +689,9 @@ void main() {
         expect(trackedSpell(key), isNotNull, reason: key);
         for (final condition in value.conditions) {
           // A spell that helps marks its own, as Bane does.
-          if (value.helps || value.marks || condition == banedCondition)
+          if (value.helps || value.marks || condition == banedCondition) {
             continue;
+          }
           expect(parseCondition(condition)?.key, condition);
         }
       }
