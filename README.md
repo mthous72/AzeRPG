@@ -206,7 +206,7 @@ Any other mode name is read as `offline`. An offline build says on the play scre
 
 ### Local checks
 
-GitHub Actions checks the format, analysis and tests of every pull request and every push to `main` (`.github/workflows/quality.yml`). The full gate and release builds run on a developer's computer with `tools/check.ps1` (PowerShell 7).
+GitHub Actions checks the format, analysis and tests (as the normal and the Google Play build) of every pull request and every push to `main` (`.github/workflows/quality.yml`). The full gate and release builds run on a developer's computer with `tools/check.ps1` (PowerShell 7).
 
 ```powershell
 pwsh tools/check.ps1            # quality gate: pub get, format, analyze, test
