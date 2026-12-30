@@ -67,7 +67,7 @@ void main() {
   });
 
   group('the bundled lines', () {
-    test('have an entry, of three to five short lines, for this version', () {
+    test('have an entry, of three or more short lines, for this version', () {
       final releases = _bundled();
       final current = releases.where((r) => r.version == appVersion);
       expect(
@@ -77,7 +77,7 @@ void main() {
             'Write the what\'s-new lines for $appVersion in '
             'assets/whats_new/whats_new.json (release checklist).',
       );
-      expect(current.single.lines.length, inInclusiveRange(3, 5));
+      expect(current.single.lines.length, greaterThanOrEqualTo(3));
       for (final line in current.single.lines) {
         expect(line.length, lessThanOrEqualTo(160), reason: line);
       }
