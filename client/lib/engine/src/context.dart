@@ -16,12 +16,14 @@ import 'outline_progress.dart';
 import 'campaign_type.dart';
 import 'npc_activity.dart';
 import 'play_style.dart';
+import 'relationship_kind.dart';
 import 'relationship_pace.dart';
 import 'relationship_status.dart';
 import 'fight.dart' show fightContract;
 import 'feature_play.dart' show featureContract;
 import 'hazard_play.dart' show hazardContract;
 import 'py_text.dart';
+import 'commitments.dart' show commitmentContract;
 import 'standing.dart' show standingContract;
 import 'schema.dart';
 import 'speaker_tags.dart';
@@ -469,6 +471,10 @@ ModelOverrides effectiveModelSettings(
 /// both feelings; [partnerScore] is how [partner] feels about [npc], from
 /// their relationship fact, or null when there is none.
 ///
+/// [relationshipKind] and [relationshipStatus] are what the two are to each
+/// other (#1146): with a kind, the model is told both and may propose a change
+/// ([relationshipStatusContract]).
+///
 /// With [narrationStyle], the model is told how to write the narration
 /// ([narrationStyleContract]): third person, answering the action, with no
 /// closing question or list of choices, and how to read the player's
@@ -491,7 +497,9 @@ ModelOverrides effectiveModelSettings(
 /// [features] does the same for the locks and secrets (`featuresHereText`),
 /// with [featureContract]. [standing] is how people and things stand (see
 /// `standingText`); [reportStanding] adds [standingContract], for a turn with no
-/// check decision to say what changed.
+/// check decision to say what changed. [commitments], the promises still open
+/// (see `commitmentsText`, #1152) or '' for none, adds [commitmentContract];
+/// null when the campaign keeps none. [commitmentCue] goes last.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -529,6 +537,8 @@ LoadedCampaignContext loadCampaignContext({
   NpcState? partnerState,
   List<FollowedFeeling> followed = const [],
   String relationshipPace = RelationshipPace.steady,
+  String relationshipKind = RelationshipKind.open,
+  String? relationshipStatus,
   bool arcEnding = false,
   bool raisePursuit = false,
   bool narrationStyle = false,
@@ -543,6 +553,8 @@ LoadedCampaignContext loadCampaignContext({
   String? features,
   String standing = '',
   bool reportStanding = false,
+  String? commitments,
+  String commitmentCue = '',
   List<String> startingPrompts = const [],
   SpeakerCast? speakerCast,
   EngineEnv env = const EngineEnv(),
@@ -583,6 +595,12 @@ LoadedCampaignContext loadCampaignContext({
       ? null
       : speakerCast;
   final pair = gameMaster && relationship && primary != null && partner != null;
+  final other = user ?? partner;
+  final hasKind =
+      relationship &&
+      primary != null &&
+      other != null &&
+      relationshipKind != RelationshipKind.open;
   final protected = ProtectedInstructions(
     // The same on every turn of the campaign (#532).
     engine: [
@@ -615,6 +633,13 @@ LoadedCampaignContext loadCampaignContext({
           primary != null &&
           RelationshipPace.instructions(relationshipPace).isNotEmpty)
         RelationshipPace.instructions(relationshipPace),
+      if (hasKind)
+        relationshipStatusContract(
+          primary.name,
+          other.name,
+          relationshipKind,
+          playerIsOne: user != null,
+        ),
       // More characters the player follows (#1158).
       if (relationship &&
           primary != null &&
@@ -640,6 +665,7 @@ LoadedCampaignContext loadCampaignContext({
       if (reportStanding) standingContract,
       // Time in the story (#1110).
       if (worldClock.isNotEmpty) worldClockContract,
+      if (commitments != null) commitmentContract,
       if (continuity)
         narrative ? narrativeContinuityContract : continuityContract,
     ].join('\n\n'),
@@ -694,9 +720,16 @@ LoadedCampaignContext loadCampaignContext({
             case final recent when recent.isNotEmpty)
           recent,
       ],
+      if (hasKind)
+        relationshipStatusNowInstructions(
+          primary.name,
+          other.name,
+          RelationshipStatus.read(relationshipStatus, relationshipKind),
+        ),
       if (mechanics.isNotEmpty) mechanics,
       if (deadPlayer.isNotEmpty) deadPlayer,
       if (worldClock.isNotEmpty) worldClock,
+      if (commitments != null && commitments.isNotEmpty) commitments,
       // Who is in the scene, when a child could be (#1049).
       if (whosThere.isNotEmpty) whosThere,
       if (campaignFacts && hiddenPinnedFacts.isNotEmpty) hiddenPinnedFacts,
@@ -718,9 +751,15 @@ LoadedCampaignContext loadCampaignContext({
       if (startingPrompts.isNotEmpty) startingPromptsText(startingPrompts),
       // The NPC comes back to their own aim (#1150): last, where a small
       // model heeds it, and not on the turn that ends the story.
-      if (raisePursuit && !arcEnding && npcActivity && primary != null)
+      if (raisePursuit &&
+          commitmentCue.isEmpty &&
+          !arcEnding &&
+          npcActivity &&
+          primary != null)
         if (campaign.primaryNpcState?.pursuit case final pursuit?)
           pursuitCue(primary.name, pursuit),
+      // Or to a promise whose time has come (#1152), in its place.
+      if (commitmentCue.isNotEmpty && !arcEnding) commitmentCue,
     ].join('\n\n'),
     sx5: sx5Instructions,
     rules: withHouseRules(

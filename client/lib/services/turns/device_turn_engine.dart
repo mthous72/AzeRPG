@@ -183,8 +183,15 @@ class DeviceTurnEngine {
       ages: ages,
       presence: presence,
       explicitModeAllowed: explicitModeAllowed,
+      relationshipStatus: await _savedStatus(campaign),
     );
   }
+
+  Future<String?> _savedStatus(Campaign campaign) async =>
+      switch (campaign.primaryNpcId) {
+        final id? => _store.engineState.relationshipStatus(campaign.id, id),
+        null => null,
+      };
 
   /// What an opening turn of [campaign] is made from: the two characters'
   /// names, the premise and opening hook, and a card greeting with its
@@ -616,6 +623,12 @@ class DeviceTurnEngine {
         context.card(id),
     ];
     final deadName = await deadPlayer(context);
+    final promises = context.relationship
+        ? savedCommitments(
+            existing,
+            removed: context.row[removedCommitmentsKey],
+          )
+        : const <Commitment>[];
     final LoadedCampaignContext loaded;
     try {
       loaded = loadCampaignContext(
@@ -634,6 +647,21 @@ class DeviceTurnEngine {
             ? ''
             : sceneDangerText(encounter, struck: fight?.struck),
         worldClock: worldClockText(savedWorldClock(existing)),
+        // The promises still open, for relationship play (#1152).
+        commitments: context.relationship
+            ? commitmentsText(promises, savedWorldClock(existing))
+            : null,
+        commitmentCue: opening
+            ? ''
+            : commitmentCue(
+                promises,
+                savedWorldClock(existing),
+                recent: [
+                  for (final turn in existing)
+                    stripSpeakerTags(_text(turn['narration'])),
+                ],
+                player: user?.name,
+              ),
         deadPlayer: deadName == null ? '' : deadPlayerInstruction(deadName),
         // The fight and this turn's attacks, already rolled (#1081).
         fight: fight == null
@@ -811,6 +839,8 @@ class DeviceTurnEngine {
         relationship: relationship,
         relationshipStart: context.relationshipStart,
         relationshipPace: context.relationshipPace,
+        relationshipKind: context.relationshipKind,
+        relationshipStatus: context.relationshipStatus,
         // Every few turns the NPC comes back to their own aim (#1150), but
         // not in a fight.
         raisePursuit:
@@ -2571,6 +2601,24 @@ class DeviceTurnEngine {
       trace.judgeFilledScore = judged.filledScore;
       trace.judgeRefused = judged.refused;
     }
+    // A promise the player broke lowers how the NPC feels (#1152).
+    if (context.relationship && context.npc != null && context.user != null) {
+      proposals = withBrokenPromises(
+        proposals,
+        known: savedCommitments(
+          existing,
+          removed: context.row[removedCommitmentsKey],
+        ),
+        said:
+            '${opening != null ? '' : playerInput}\n'
+            '${stripSpeakerTags(reply.narration)}',
+        playerName: context.user!.name,
+        npcName: context.npc!.name,
+        relationships: campaign.primaryNpcState?.relationships ?? const {},
+        step: RelationshipPace.step(context.relationshipPace),
+        rise: RelationshipPace.rise(context.relationshipPace),
+      );
+    }
     final AppliedTurn applied;
     var envelopesRejected = 0;
     final npcRejections = <String>[];
@@ -2808,6 +2856,29 @@ class DeviceTurnEngine {
       JournalEventType.relationshipSetback,
       JournalEventType.relationshipRecovery,
     ].where(turningPoints.contains).firstOrNull;
+    // What the two are to each other (#1146), against the feeling the turn
+    // leaves. One the player set while the reply was written stays.
+    final npcState = applied.campaign.primaryNpcState;
+    final savedStatus = await _savedStatus(campaign);
+    final status = relationshipStatusAfter(
+      turn,
+      kind:
+          context.npc == null ||
+              other == null ||
+              savedStatus != context.relationshipStatus
+          ? RelationshipKind.open
+          : context.relationshipKind,
+      from: savedStatus,
+      band: RelationshipBand.of(
+        playerScore(npcState?.relationships, other?.name ?? ''),
+      ),
+    );
+    trace.relationshipStatusRejectionReason = status.problem;
+    // The first one names what they already were: nothing changed.
+    final changedStatus =
+        RelationshipStatus.read(savedStatus, context.relationshipKind) == null
+        ? null
+        : status.status;
     final danger = encounter == null ? null : sceneDangerAfter(encounter);
     final fought = played == null
         ? null
@@ -2904,6 +2975,24 @@ class DeviceTurnEngine {
       hidden: past.hidden,
     );
     final stands = [...?standing, ...told.changes];
+    // The promises made, moved, kept or broken (#1152).
+    final promises = context.relationship
+        ? commitmentChanges(
+            turn.proposedUpdates,
+            existing: existing,
+            removed: context.row[removedCommitmentsKey],
+            said:
+                '${opening != null ? '' : playerInput}\n'
+                '${stripSpeakerTags(turn.narration)}',
+            player: context.user?.name,
+            names: [
+              ?context.npc?.name,
+              ?context.partner?.name,
+              for (final other in context.cast) other.character.name,
+            ],
+            clock: savedWorldClock(existing),
+          )
+        : const CommitmentChanges();
     final shownWarnings = [
       ...places.warnings,
       ...warnings.warnings,
@@ -2911,6 +3000,20 @@ class DeviceTurnEngine {
         ContinuityWarning(
           contradictionWarning(contradicted),
           source: WarningSource.model,
+        ),
+      // Once, not on every turn that asks for it again.
+      if (status.refused case final refused?
+          when existing.isEmpty ||
+              proposedRelationshipStatus(existing.last['proposed_updates']) !=
+                  refused)
+        ContinuityWarning(
+          relationshipStatusWarning(
+            context.npc!.name,
+            other!.name,
+            refused,
+            status.problem!,
+          ),
+          source: WarningSource.engine,
         ),
     ];
     final outcomes = [
@@ -3007,6 +3110,12 @@ class DeviceTurnEngine {
           'payload': standingPayload(stands),
           'authoritative': false,
         }, env).json,
+      if (!promises.isEmpty)
+        TurnOutcome.validate({
+          'kind': commitmentOutcomeKind,
+          'payload': promises.payload,
+          'authoritative': false,
+        }, env).json,
     ];
     // An NPC state proposal that also carries a memory is applied twice, as
     // the state change and as the memory fact (#600); its ID is listed once.
@@ -3015,6 +3124,7 @@ class DeviceTurnEngine {
       ?advance?.appliedId,
       ...?mechanics?.appliedIds,
       ...?castActivity?.appliedIds,
+      ?status.appliedId,
       ...facts.appliedIds,
       ...places.appliedIds,
       ...move.appliedIds,
@@ -3023,6 +3133,7 @@ class DeviceTurnEngine {
       ...hazards.appliedIds,
       ...features.appliedIds,
       ...told.appliedIds,
+      ...promises.appliedIds,
       ?time.appliedId,
     }.toList();
     // The move's version of a place wins: it ran on the places after the
@@ -3033,17 +3144,27 @@ class DeviceTurnEngine {
       ?move.place?.id: ?move.place,
     };
     final engineRows = <LocalRow>[
-      if (npcIds.isNotEmpty)
+      if (npcIds.isNotEmpty || status.status != null)
         EngineStateStore.npcStateRow(
           campaign.id,
-          applied.campaign.primaryNpcState!,
-          standing: standings[applied.campaign.primaryNpcState!.characterId],
+          npcState ?? NpcState.validate({'character_id': context.npc!.id}, env),
+          standing:
+              standings[campaign.primaryNpcId] ??
+              await _store.engineState.relationshipStanding(
+                campaign.id,
+                campaign.primaryNpcId!,
+              ),
+          status: status.status ?? savedStatus,
         ),
       for (final m in moved)
         EngineStateStore.npcStateRow(
           campaign.id,
           m.state,
           standing: standings[m.state.characterId],
+          status: await _store.engineState.relationshipStatus(
+            campaign.id,
+            m.state.characterId,
+          ),
         ),
       if (advance != null && advance.changed)
         EngineStateStore.outlineRow(advance.outline),
@@ -3070,6 +3191,8 @@ class DeviceTurnEngine {
         turn.copyWith({'applied_update_ids': appliedIds}),
         advance,
         relationshipEvent: turningPoint,
+        relationshipStatus: changedStatus,
+        promiseBroken: promises.broken.isNotEmpty,
       ),
       for (final fact in facts.recorded) EngineStateStore.campaignFactRow(fact),
       for (final place in placeRows.values)
@@ -3439,6 +3562,8 @@ class DeviceTurnEngine {
     Turn turn,
     OutlineAdvance? advance, {
     String? relationshipEvent,
+    String? relationshipStatus,
+    bool promiseBroken = false,
   }) async {
     final position = await orNull(
       () async => outlinePosition(
@@ -3452,6 +3577,8 @@ class DeviceTurnEngine {
           position: position,
           beatFinished: advance?.changed ?? false,
           relationshipEvent: relationshipEvent,
+          relationshipStatus: relationshipStatus,
+          promiseBroken: promiseBroken,
           env: env,
         ),
       );

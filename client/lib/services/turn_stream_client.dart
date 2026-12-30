@@ -240,6 +240,8 @@ class TurnStreamClient {
         'location_repairs': trace.locationRepairs,
         'move_rejection_reasons': trace.moveRejectionReasons,
         'move_repairs': trace.moveRepairs,
+        'relationship_status_rejection_reason':
+            trace.relationshipStatusRejectionReason,
         'check_rolled': trace.checkRolled,
         'mechanical_applied': trace.mechanicalApplied,
         'mechanical_rejected': trace.mechanicalRejected,

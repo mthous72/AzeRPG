@@ -2,7 +2,13 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show JournalEventType;
+import '../engine/engine.dart'
+    show
+        Commitment,
+        CommitmentStatus,
+        JournalEventType,
+        RelationshipStatus,
+        WorldClock;
 import '../services/journal/journal_service.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
@@ -37,12 +43,16 @@ class JournalPage extends StatefulWidget {
   /// only the story went on.
   static String? eventLabel(String eventType) => switch (eventType) {
     JournalEventType.beatFinished => 'A beat finished',
+    JournalEventType.promiseBroken => 'A promise was broken',
     JournalEventType.relationshipMilestone => 'A milestone in the relationship',
     JournalEventType.relationshipSetback => 'A setback in the relationship',
     JournalEventType.relationshipRecovery => 'The relationship is mending',
     JournalEventType.stateUpdate => 'The NPC changed',
     JournalEventType.ruleResolution => 'A check was rolled',
-    _ => null,
+    _ => switch (JournalEventType.statusOf(eventType)) {
+      final status? => 'They are now ${RelationshipStatus.words(status)}',
+      null => null,
+    },
   };
 
   @override
@@ -52,6 +62,7 @@ class JournalPage extends StatefulWidget {
 class _JournalPageState extends State<JournalPage>
     with LoaderState<JournalPage, List<JournalItem>> {
   List<JournalItem>? get _items => loaded;
+  ({List<Commitment> list, WorldClock clock})? _promises;
   bool _director = false;
   bool get _loading => loading;
   String? get _error => loadError;
@@ -64,16 +75,84 @@ class _JournalPageState extends State<JournalPage>
 
   Future<void> _load() {
     var director = false;
+    ({List<Commitment> list, WorldClock clock})? promises;
     return runLoad(
       () async {
+        promises = await widget.journal.commitments(widget.campaignId);
         director = await widget.journal.directorMode.isOn(widget.campaignId);
         return widget.journal.load(widget.campaignId, director: director);
       },
       describe: (error) => error is JournalException
           ? error.message
           : describeFailure('That did not work', error),
-      onLoaded: (_) => _director = director,
+      onLoaded: (_) {
+        _director = director;
+        _promises = promises;
+      },
     );
+  }
+
+  Future<void> _removePromise(Commitment one) async {
+    try {
+      await widget.journal.removeCommitment(widget.campaignId, one);
+    } catch (error) {
+      if (!mounted) return;
+      context.showMessage(
+        error is JournalException
+            ? error.message
+            : describeFailure('That did not work', error),
+      );
+      return;
+    }
+    if (mounted) await _load();
+  }
+
+  /// The promises and plans (#1152), the open ones first, each with a button
+  /// that removes it.
+  List<Widget> _promiseSection(ThemeData theme) {
+    final promises = _promises;
+    if (promises == null || promises.list.isEmpty) return const [];
+    final open = [
+      for (final one in promises.list)
+        if (one.status == CommitmentStatus.open) one,
+    ];
+    final closed = [
+      for (final one in promises.list)
+        if (one.status != CommitmentStatus.open) one,
+    ];
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: StorybookSpacing.large),
+        child: Semantics(
+          header: true,
+          child: Text(
+            'Promises and plans',
+            key: const Key('journal-promises'),
+            style: theme.textTheme.titleLarge,
+          ),
+        ),
+      ),
+      for (final one in [...open, ...closed.reversed])
+        ListTile(
+          key: Key('journal-promise-${one.number}'),
+          contentPadding: EdgeInsets.zero,
+          title: Text('${one.by} to ${one.to}: ${one.what}'),
+          subtitle: Text(switch (one.status) {
+            CommitmentStatus.kept => 'Kept',
+            CommitmentStatus.broken => 'Broken',
+            CommitmentStatus.open => switch (one.dueText(promises.clock)) {
+              '' => 'Open',
+              final due => 'Due $due',
+            },
+          }),
+          trailing: IconButton(
+            key: Key('journal-promise-remove-${one.number}'),
+            onPressed: () => _removePromise(one),
+            tooltip: 'Remove this promise: ${one.what}',
+            icon: const Icon(Icons.close),
+          ),
+        ),
+    ];
   }
 
   Future<void> _setDirector(bool on) async {
@@ -216,6 +295,7 @@ class _JournalPageState extends State<JournalPage>
         ),
         const SizedBox(height: StorybookSpacing.small),
         directorSwitch,
+        ..._promiseSection(theme),
         for (final group in groups.take(split)) ...group,
       ],
       [for (final group in groups.skip(split)) ...group],

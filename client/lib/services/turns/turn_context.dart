@@ -28,6 +28,7 @@ class TurnContext {
     this.ages = CastAges.unread,
     this.presence = const ScenePresence(),
     this.explicitModeAllowed = false,
+    this.relationshipStatus,
   });
 
   /// The campaign as the engine reads it, with its primary NPC's state.
@@ -57,6 +58,10 @@ class TurnContext {
 
   /// Whether this build offers Explicit mode (#676).
   final bool explicitModeAllowed;
+
+  /// What the two of a relationship campaign were to each other as the turn
+  /// began (#1146), as it is saved.
+  final String? relationshipStatus;
 
   /// The campaign's characters under 18 or of unknown age (#1049).
   final CastAges ages;
@@ -126,6 +131,12 @@ class TurnContext {
 
   /// How fast the relationship moves (#1050).
   String get relationshipPace => campaignRelationshipPace(row);
+
+  /// The kind of relationship the campaign is played as (#1146).
+  String get relationshipKind => playedRelationshipKind(row, [
+    card(campaign.primaryNpcId),
+    card(campaignRelationshipPartner(row) ?? campaign.userCharacterId),
+  ]);
 
   /// Whether a model that reasons first is asked to reason as little as it
   /// can: unless the campaign lets it (#481).

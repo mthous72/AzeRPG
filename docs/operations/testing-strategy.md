@@ -308,6 +308,16 @@ of the file; `AZERPG_PLAYTEST_PACE` plays another pace. Results:
 [2026-12-24](../../thoughts/shared/playtests/2026-12-24-1141-relationship.md) and
 [2026-12-25](../../thoughts/shared/playtests/2026-12-25-1141-relationship-deepseek.md).
 
+`client/tool/playtest/relationship_kind_playtest_test.dart` (#1146) plays three short scenes, 26
+turns in all, with the same settings, and lists the relationship status each reply proposed beside
+the one its line should bring. `AZERPG_PLAYTEST_SCENES` picks scenes: `early`, `romance` or
+`friendship`.
+
+`client/tool/playtest/commitments_playtest_test.dart` (#1152) plays a promise through seven turns to
+its keeping, its breaking or silence, and separately asks, 41 turns after it was made, whether the
+story still brings it up when its time comes. Results:
+[2026-12-30](../../thoughts/shared/playtests/2026-12-30-1152-commitments.md).
+
 ## Definition of done
 
 A change requires relevant tests, documented schema or format changes, error handling, and acceptance-criteria evidence in its pull request.

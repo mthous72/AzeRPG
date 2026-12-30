@@ -35,7 +35,7 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 | `snapshots` | restore point, one per turn; from v10 all but a campaign's latest keep only their changes (see [Snapshots as changes](#snapshots-as-changes)) | v2 |
 | `recaps` | campaign: its latest recap | v3 |
 | `outlines` | outline version: `{id, campaign_id, version, outline}` | v4 |
-| `npc_states` | NPC in a campaign: `{id, campaign_id, character_id, state}`, and `relationship_standing` when the journal follows their relationship (#1148) | v4 |
+| `npc_states` | NPC in a campaign: `{id, campaign_id, character_id, state}`, and `relationship_standing` when the journal follows their relationship (#1148) and `relationship_status` when one is set (#1146) | v4 |
 | `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}`. Written by the first turn that changes the character's hit points or conditions; until then the character's card holds the starting state. From #515 a turn reads the campaign card's sheet values with the row's current hit points, conditions, audit history and inventory (`campaignMechanicalState`, ADR-016); from v12 the resources are the card's maximums, and the row keeps what was spent. From v11 a dying player character's `state` also has `death_save_successes` and `death_save_failures` (0-3, #568); a character who is not dying has neither key, so rows are as before. From v12 it also has `resources_spent` (resource key → count) and `hit_dice_spent` once the story spends any (#569); neither key is there until then | v4 |
 | `journal_entries` | journal entry, which names its turn | v4 |
 | `campaign_facts` | memory, relationship or world fact: `{id, campaign_id, kind, owner_id, record}`, and from v8 its pin state when it has one: `pinned` and `pinned_at` when pinned, `player_unpinned` when the player unpinned it (#487); from v9 a world fact copied from a lorebook entry has `lore` (#474) | v5 |
@@ -152,6 +152,10 @@ The spell a character concentrates on is in their row's `state` as `concentratio
 What a character has put on or taken off in the story is in their row's `state` as `gear_worn`, a map of item name (lower case) to `true` or `false`, the latest last; the key is absent while the story has changed nothing. The sheet's `equipped` flags are never written by a turn, and hold for every item not in the map. `wornSheet` (`client/lib/engine/src/worn_gear.dart`) puts the two together, and armor class, disadvantage on Stealth, the weapon of an attack, the prompt's Sheet line and the Characters view all read it. The changes come from `gear` in the reply to the check decision, applied before that turn's rolls, and from the story's `mechanical_change` of `item_equipped` or `item_unequipped`. When the player changes an item's `equipped` on the campaign's card, the map's entry for it is dropped. How long armor takes to put on or take off (SRD 5.2.1, `equipment.md`) is not enforced.
 
 A character's mechanical state also keeps `attuned`, the names of the magic items it is attuned to (three at most), and `charges_spent`, the charges used of each item that has them (#1135). Both are device only and absent when empty.
+
+### Promises and plans
+
+A relationship campaign's promises (#1152) are kept on the turns as an outcome of kind `commitments` (`client/lib/engine/src/commitments.dart`). Its payload has `made` and `moved`, lists of `{number, by, to, what, due_day, due_time}` (the last two left out when no time was agreed), and `kept` and `broken`, lists of numbers. `savedCommitments` puts the turns' changes together. What the player removed is on the campaign's row as `removed_commitments`, a list of `{number, what}`; it is left out when nothing was removed.
 
 ### How things stand
 

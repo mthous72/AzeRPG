@@ -522,6 +522,10 @@ class TurnTrace {
   /// Why move proposals were refused, the same way.
   String? moveRejectionReasons;
 
+  /// Why a change of what the two of a relationship campaign are to each other
+  /// was refused (#1146), or null.
+  String? relationshipStatusRejectionReason;
+
   /// The repairs the location proposals needed, sorted and comma-joined,
   /// or null.
   String? locationRepairs;

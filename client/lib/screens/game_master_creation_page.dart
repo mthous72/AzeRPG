@@ -4,7 +4,8 @@ import '../services/picked_file.dart';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show PlayStyle, maxCampaignNpcs;
+import '../engine/engine.dart'
+    show PlayStyle, RelationshipKind, maxCampaignNpcs, romanceProblem;
 import '../services/campaigns/campaign_store.dart';
 import '../services/characters/card_character_service.dart';
 import '../services/characters/card_greetings.dart';
@@ -20,9 +21,11 @@ import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
 import 'widgets/draft_character_store.dart';
 import 'widgets/messages.dart';
+import '../services/campaigns/relationship_kind_service.dart';
 import '../services/campaigns/relationship_pace_service.dart';
 import '../services/starter_characters/starter_character_ids.dart';
 import 'widgets/new_campaign_model.dart';
+import 'widgets/relationship_kind_choice.dart';
 import 'widgets/relationship_pace_choice.dart';
 import 'widgets/picker_dialog.dart';
 import 'widgets/play_style_choice.dart';
@@ -114,9 +117,13 @@ class GameMasterCreationPage extends StatefulWidget {
     this.cardCharacters,
     this.pickFile,
     this.models,
+    this.relationshipKind,
     this.relationshipPace,
     super.key,
   });
+
+  /// What kind of relationship it is (#1146); null leaves it out.
+  final RelationshipKindService? relationshipKind;
 
   /// Saves the pace chosen for a relationship (#1050); null offers none.
   final RelationshipPaceService? relationshipPace;
@@ -168,6 +175,7 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
   /// chosen.
   bool _relationship = false;
   String _pace = RelationshipPace.steady;
+  String _kind = RelationshipKind.open;
   String _playStyle = PlayStyle.narrative;
   String? _firstId;
   String? _secondId;
@@ -461,6 +469,16 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
     );
   }
 
+  /// Why the pair's relationship cannot be a romance, or null when it can.
+  String? get _romanceProblem =>
+      romanceProblem([_pairFirst?.json, _pairSecond?.json]);
+
+  /// The kind chosen; open while a romance is chosen that may not be one.
+  String get _playableKind =>
+      _kind == RelationshipKind.romance && _romanceProblem != null
+      ? RelationshipKind.open
+      : _kind;
+
   Future<void> _start() async {
     final store = widget.campaignStore;
     if (store is! GameMasterStoryStore || _problem != null) return;
@@ -497,6 +515,13 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
       // Before the story opens, so its opening uses the model.
       await NewCampaignModelChoice.applyOrTell(context, _model, campaign.id);
       if (mounted && _relationship) {
+        await saveKindOrTell(
+          context,
+          widget.relationshipKind,
+          campaign.id,
+          _playableKind,
+        );
+        if (!mounted) return;
         await savePaceOrTell(
           context,
           widget.relationshipPace,
@@ -598,6 +623,13 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
                   }),
           ),
           if (_relationship) ...[
+            if (widget.relationshipKind != null)
+              RelationshipKindChoice(
+                value: _playableKind,
+                romanceProblem: _romanceProblem,
+                enabled: !_saving,
+                onChanged: (kind) => setState(() => _kind = kind),
+              ),
             if (widget.relationshipPace != null)
               RelationshipPaceChoice(
                 value: _pace,

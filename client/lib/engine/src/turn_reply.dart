@@ -53,6 +53,8 @@ const knownTurnProposalTypes = [
   'feature',
   'time_passed',
   'standing',
+  'relationship_status',
+  'commitment',
 ];
 
 /// The most proposals [turnReplySchema] allows, well above what a turn needs.

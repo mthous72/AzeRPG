@@ -20,6 +20,7 @@ import '../services/campaigns/house_rules_service.dart';
 import '../services/campaigns/arc_service.dart';
 import '../services/campaigns/level_up_service.dart';
 import '../services/campaigns/play_style_service.dart';
+import '../services/campaigns/relationship_kind_service.dart';
 import '../services/campaigns/relationship_pace_service.dart';
 import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
@@ -108,6 +109,7 @@ class ConversationPage extends StatefulWidget {
     this.arcs,
     this.contentLimits,
     this.houseRules,
+    this.relationshipKind,
     this.relationshipPace,
     this.modelSettings,
     this.models,
@@ -170,6 +172,9 @@ class ConversationPage extends StatefulWidget {
   /// Changes the campaign's house rules (#670). Null hides the button;
   /// simple mode never shows it.
   final HouseRulesService? houseRules;
+
+  /// What kind of relationship it is (#1146); null leaves it out.
+  final RelationshipKindService? relationshipKind;
 
   /// The relationship pace setting (#1050); null leaves it out.
   final RelationshipPaceService? relationshipPace;
@@ -1011,6 +1016,7 @@ class _ConversationPageState extends State<ConversationPage>
         playStyle: widget.playStyle,
         contentLimits: widget.contentLimits,
         houseRules: widget.houseRules,
+        relationshipKind: widget.relationshipKind,
         relationshipPace: widget.relationshipPace,
         modelSettings: widget.modelSettings,
         narrationVariety: widget.narrationVariety,

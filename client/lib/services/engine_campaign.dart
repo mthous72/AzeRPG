@@ -270,11 +270,49 @@ const relationshipStartKey = 'relationship_start';
 /// own. A steady campaign has no key.
 const relationshipPaceKey = 'relationship_pace';
 
+/// The key of a campaign row that holds what kind of relationship it is about
+/// (#1146, see [RelationshipKind]). Like [playStyleKey], it is the device's
+/// own. A campaign with no kind has no key.
+const relationshipKindKey = 'relationship_kind';
+
 /// The key of a campaign row that holds what the player chose when the
 /// arc of a relationship campaign finished (#1156): the outline version,
 /// the choice and the last turn before it. Like [playStyleKey], it is the
 /// device's own.
 const arcEndKey = 'arc_end';
+
+/// [campaign]'s stored kind of relationship; [RelationshipKind.open] when it
+/// has none. A romance here has not been checked for the characters' ages: see
+/// [playedRelationshipKind].
+String campaignRelationshipKind(Map<String, dynamic>? campaign) =>
+    RelationshipKind.of(campaign?[relationshipKindKey]);
+
+/// Why [campaign] cannot be a romance (see [romanceProblem]), or null when it
+/// can. [cards] are those of the two characters it is about.
+String? campaignRomanceProblem(
+  Map<String, dynamic>? campaign,
+  List<Map<String, dynamic>?> cards,
+) => romanceProblem(
+  cards,
+  allowed: campaignContentLimits(campaign)?.romance ?? true,
+);
+
+/// The kind of relationship [campaign] is played as: its stored kind, but
+/// [RelationshipKind.open] for a romance that may not be one, such as after an
+/// age was taken off a card, and for any other type of campaign.
+String playedRelationshipKind(
+  Map<String, dynamic>? campaign,
+  List<Map<String, dynamic>?> cards,
+) {
+  if (campaignTypeOf(campaign) != CampaignType.relationship) {
+    return RelationshipKind.open;
+  }
+  final stored = campaignRelationshipKind(campaign);
+  return stored == RelationshipKind.romance &&
+          campaignRomanceProblem(campaign, cards) != null
+      ? RelationshipKind.open
+      : stored;
+}
 
 /// [campaign]'s relationship pace; steady when it has none stored.
 String campaignRelationshipPace(Map<String, dynamic>? campaign) =>
