@@ -5,6 +5,8 @@
 // Recognition: each line is sent as the score request the app sends before a
 // reply, with the question of a rest and without it, to see whether rests are
 // told from other actions and whether place and threat are answered the same.
+// The request without it is sent twice, to show how much the answers vary by
+// themselves.
 //
 // Narration: the story request of a turn whose rest is broken off, built by the
 // engine, sent with the lines saying so and without them, to see whether the
@@ -235,11 +237,12 @@ void main() {
     final right = <String, int>{'long': 0, 'short': 0, 'none': 0};
     final asked = <String, int>{'long': 0, 'short': 0, 'none': 0};
     var withRead = 0, withoutRead = 0, pairs = 0, same = 0;
+    var oldPairs = 0, oldSame = 0;
     final misses = StringBuffer();
     for (var run = 1; run <= runs; run++) {
       for (final (passage, action, expected) in _lines) {
         final answers = <SceneScore?>[];
-        for (final rest in const [true, false]) {
+        for (final rest in const [true, false, false]) {
           answers.add(
             readSceneScore(
               await ask([
@@ -253,7 +256,11 @@ void main() {
             ),
           );
         }
-        final [a, b] = answers;
+        final [a, b, again] = answers;
+        if (b != null && again != null) {
+          oldPairs++;
+          if (b.place == again.place && b.threat == again.threat) oldSame++;
+        }
         asked[expected] = asked[expected]! + 1;
         if (a != null) {
           withRead++;
@@ -311,6 +318,7 @@ void main() {
           '${right['none']}/${asked['none']}',
       '- Scores read: $withRead with the question, $withoutRead without',
       '- Same place and threat in both: $same/$pairs',
+      '- Same place and threat, the old question sent twice: $oldSame/$oldPairs',
       '- Rest proposed although broken off: ${proposed[true]}/${replied[true]} '
           'told, ${proposed[false]}/${replied[false]} untold',
       '- Cost: \$${cost.toStringAsFixed(4)}',

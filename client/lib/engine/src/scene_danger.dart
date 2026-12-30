@@ -883,8 +883,10 @@ final sceneScoreRestInstructions =
     'rest: "long" when in the action they lie down to sleep for the night, or '
     'set out to rest for many hours; "short" when they stop to rest for about '
     'an hour; "none" otherwise. A pause, a drink, a talk, sitting down or '
-    'only speaking of rest is "none". Where they rest, answer place and '
-    'threat for that spot.';
+    'only speaking of rest is "none". Only what the action itself does counts. '
+    'Looking or asking for somewhere to rest, barring a door, or lying down to '
+    'listen or think is "none". Where they rest, answer place and threat for '
+    'that spot.';
 
 /// A scene's score, read from an answer to [sceneScoreMessages].
 typedef SceneScore = ({
