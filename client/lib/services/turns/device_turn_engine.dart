@@ -656,7 +656,15 @@ class DeviceTurnEngine {
               ].where((section) => section.isNotEmpty).join('\n'),
         campaignFacts: true,
         cast: castText(
-          [for (final other in cast) await _withLines(context, other)],
+          [
+            for (final other in cast)
+              await _withLines(
+                context,
+                other,
+                // As this turn's death save or attacks left them (#1412).
+                dead: await _isDeadNow(context, other, saves, fight),
+              ),
+          ],
           scene: position?.scene,
           beat: position?.beat,
           primaryNpc: npc != null,
@@ -3331,14 +3339,32 @@ class DeviceTurnEngine {
   /// [other] with the lines the story has set for them (#923).
   Future<CastMember> _withLines(
     TurnContext context,
-    CastCharacter other,
-  ) async {
+    CastCharacter other, {
+    bool dead = false,
+  }) async {
     final state = await _look(context).stateOf(other.character.id);
     return other.member.withLines(
       currentActivity: state.currentActivity,
       pursuit: state.pursuit,
+      dead: dead,
     );
   }
+
+  /// Whether [other] is dead as this turn starts (#1412): false for one
+  /// whose state cannot be read.
+  Future<bool> _isDeadNow(
+    TurnContext context,
+    CastCharacter other,
+    List<DeathSaveRoll> saves,
+    FightTurn? fight,
+  ) async =>
+      await orNull(() async {
+        final saved = await _look(context).characterOf(other.character);
+        return isDead(
+          _fought(_savedState(saved, saves, other.character.id), fight).state,
+        );
+      }) ??
+      false;
 
   /// What [turn]'s `cast_activity` proposals do to the campaign's other
   /// NPCs (#923), or null when it has none. Each member starts from the

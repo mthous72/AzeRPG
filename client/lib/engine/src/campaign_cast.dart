@@ -36,6 +36,7 @@ class CastMember {
     this.goals = const [],
     this.currentActivity = '',
     this.pursuit = '',
+    this.dead = false,
   });
 
   final String characterId;
@@ -49,19 +50,31 @@ class CastMember {
   final String currentActivity;
   final String pursuit;
 
-  /// This member with their lines from [state], as the story left them.
-  CastMember withLines({String currentActivity = '', String pursuit = ''}) =>
-      CastMember(
-        characterId: characterId,
-        name: name,
-        description: description,
-        aliases: aliases,
-        personality: personality,
-        goals: goals,
-        currentActivity: currentActivity,
-        pursuit: pursuit,
-      );
+  /// Whether the engine holds them as dead (#1412).
+  final bool dead;
+
+  /// This member with their lines from [state], as the story left them, and
+  /// whether they are [dead].
+  CastMember withLines({
+    String currentActivity = '',
+    String pursuit = '',
+    bool dead = false,
+  }) => CastMember(
+    characterId: characterId,
+    name: name,
+    description: description,
+    aliases: aliases,
+    personality: personality,
+    goals: goals,
+    currentActivity: currentActivity,
+    pursuit: pursuit,
+    dead: dead,
+  );
 }
+
+/// Added to the section when it lists a dead character (#1412).
+const deadCastInstruction =
+    'Someone marked dead is dead: they do not act or speak.';
 
 /// Whether the active [scene] or [beat] names [member], by name or alias,
 /// as a whole word and without regard to case. Director notes count: they
@@ -94,6 +107,9 @@ bool castMemberInScene(CastMember member, {Scene? scene, Beat? beat}) {
 /// none. Those the active [scene] or [beat] names come first, marked as in
 /// the scene and described more fully; the others get a line each.
 ///
+/// A dead member is marked dead and never as in the scene, and is given no
+/// personality, goals, activity or pursuit (#1412).
+///
 /// With [primaryNpc] false, for a campaign with no primary NPC (#432), the
 /// section names none, and says nothing of `npc_state` proposals.
 String castText(
@@ -106,7 +122,9 @@ String castText(
   final present = <CastMember>[];
   final others = <CastMember>[];
   for (final member in cast.take(maxCampaignNpcs)) {
-    (castMemberInScene(member, scene: scene, beat: beat) ? present : others)
+    (!member.dead && castMemberInScene(member, scene: scene, beat: beat)
+            ? present
+            : others)
         .add(member);
   }
   String list(String label, List<String> items) {
@@ -147,15 +165,18 @@ String castText(
           '${list('Goals', member.goals)}'
           '${lines(member)}',
     for (final member in others)
-      '- ${pyPromptLine(member.name, member.name.length)}:'
+      '- ${pyPromptLine(member.name, member.name.length)}'
+          '${member.dead ? ' (dead)' : ''}:'
           '${described(member, castDescriptionLength)}'
-          '${lines(member)}',
+          '${member.dead ? '' : lines(member)}',
     primaryNpc
         ? 'Bring them in when the story calls for them, and voice each in '
               'character. Proposals of type "npc_state" change only the primary '
               'NPC.'
         : 'Bring them in when the story calls for them, and voice each in '
               'character.',
+    if (cast.take(maxCampaignNpcs).any((member) => member.dead))
+      deadCastInstruction,
     castActivityContract,
   ].join('\n');
 }
