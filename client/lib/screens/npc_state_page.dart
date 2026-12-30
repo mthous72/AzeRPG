@@ -8,6 +8,7 @@ import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/director_mode.dart';
+import 'widgets/guarded_topics_section.dart' show guardedOpensLabel;
 import 'widgets/hub_tab_body.dart';
 import 'widgets/loader.dart';
 import 'widgets/messages.dart';
@@ -225,14 +226,20 @@ class _NpcStatePageState extends State<NpcStatePage>
           value: view.director,
           onChanged: _setDirector,
           reveals:
-              "${view.name}'s private notes, and the memories, "
-              'relationships and world facts hidden from you',
+              "${view.name}'s private notes and guarded topics, and the "
+              'memories, relationships and world facts hidden from you',
         ),
         ..._directorTexts(
           'Private notes',
           'npc-private-notes',
           view.privateNotes,
         ),
+        ..._directorTexts('Guarded topics', 'npc-guarded-topics', [
+          for (final (:topic, :guarded) in view.guardedTopics)
+            '${topic.topic}: ${guarded ? 'guarded' : 'may come up now'}. '
+                '${guardedOpensLabel(topic.opens)}.'
+                '${topic.instead.isEmpty ? '' : ' Instead: ${topic.instead}'}',
+        ]),
         ..._directorEntries(
           'Hidden relationships',
           'npc-director-relationships',

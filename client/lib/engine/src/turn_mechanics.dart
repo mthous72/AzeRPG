@@ -47,6 +47,7 @@ import 'restores.dart';
 import 'rests.dart';
 import 'schema.dart';
 import 'srd_rules.dart';
+import 'scene_danger.dart' show BrokenRest;
 import 'sheet_derivation.dart'
     show hitDiceResourcePrefix, pactSlotResourcePrefix, spellSlotResourcePrefix;
 import 'world_clock.dart' show longRestMinutes;
@@ -887,6 +888,9 @@ MechanicalResult applyMechanicalProposals(
   // in the story in minutes: without it long rests are not limited (#1125).
   bool inFight = false,
   int? clock,
+  // The rest an encounter broke off this turn (#1326): no rest the reply
+  // proposes is applied, and the engine gives what is still due.
+  BrokenRest? brokenRest,
   // What stabilising and revival are judged by (#1126): without it "stable"
   // is taken as given and the dead stay dead.
   Aid? aid,
@@ -928,6 +932,43 @@ MechanicalResult applyMechanicalProposals(
       ? _trade(turn, current, words, priced, paid: paid, received: received)
       : _Trade.none;
   flags.addAll(trade.flags);
+  if (brokenRest != null) {
+    final resting = [
+      for (final MapEntry(:key, :value) in current.entries)
+        if (!value.creature && brokenRest.party.contains(value.name)) key,
+    ];
+    final first = resting.firstOrNull ?? current.keys.firstOrNull;
+    if (first != null) {
+      outcomes.add(MechanicalOutcome(first, brokenRest.notice));
+    }
+    for (final target in brokenRest.givesShortRest ? resting : <String>[]) {
+      final before = current[target]!;
+      try {
+        final result = _applyRest(
+          before,
+          (
+            target: target,
+            change: shortRestChange,
+            resource: null,
+            amount: 0,
+            dieSize: null,
+            source: engineMechanicalSource,
+            reason: 'broken long rest',
+          ),
+          seed: checkSeed('${turn.id}:broken-rest:$target'),
+          env: env,
+          rules: rules,
+        );
+        if (result == null) continue;
+        current[target] = before.withState(result.state);
+        changed.add(target);
+        outcomes.add(MechanicalOutcome(target, result.summary));
+      } on RestRejection {
+        // Dead or at 0 hit points: no rest for them.
+      }
+    }
+  }
+
   // Ends the dice [targets] hold that last an hour; whether any did.
   bool endBonuses(List<String> targets) {
     var ended = false;
@@ -1336,6 +1377,10 @@ MechanicalResult applyMechanicalProposals(
       if (restChangeTypes.contains(proposal.payload['change'])) {
         final rest = _readRest(proposal, current);
         final before = current[rest.target]!;
+        if (brokenRest != null &&
+            (rest.change == shortRestChange || rest.change == longRestChange)) {
+          throw const RestRejection('the rest was broken off');
+        }
         if (inFight &&
             (rest.change == shortRestChange || rest.change == longRestChange)) {
           throw const RestRejection('nobody can rest during a fight');
@@ -1354,6 +1399,7 @@ MechanicalResult applyMechanicalProposals(
             action: turn.playerInput,
             shortRest:
                 !inFight &&
+                brokenRest == null &&
                 turn.proposedUpdates.any(
                   (one) => one.payload['change'] == shortRestChange,
                 ),

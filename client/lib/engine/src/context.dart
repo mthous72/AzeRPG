@@ -405,7 +405,9 @@ ModelOverrides effectiveModelSettings(
 /// #474, #522, #658), follows [hiddenPinnedFacts] the same way. [npcPrivateNotes], the primary NPC's
 /// private notes (see `npcPrivateNotesText`, #522), follows [hiddenFacts]
 /// in the protected instructions, only when the campaign has a primary NPC,
-/// so it never reaches the player's context either.
+/// so it never reaches the player's context either. [guardedTopics], what the
+/// primary NPC does not talk about (see `guardedTopicsText`, #1401), follows
+/// them the same way.
 /// With [continuity], the model
 /// is also asked to report contradictions (see `continuityWarnings`).
 /// [cast], the campaign's other NPCs (see `castText`), goes in the scene
@@ -515,6 +517,7 @@ LoadedCampaignContext loadCampaignContext({
   String hiddenPinnedFacts = '',
   String hiddenFacts = '',
   String npcPrivateNotes = '',
+  String guardedTopics = '',
   bool locations = false,
   String currentPlace = '',
   String knownPlaces = '',
@@ -725,6 +728,7 @@ LoadedCampaignContext loadCampaignContext({
       if (campaignFacts && hiddenPinnedFacts.isNotEmpty) hiddenPinnedFacts,
       if (campaignFacts && hiddenFacts.isNotEmpty) hiddenFacts,
       if (primary != null && npcPrivateNotes.isNotEmpty) npcPrivateNotes,
+      if (primary != null && guardedTopics.isNotEmpty) guardedTopics,
       if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,
       if (hazards != null && hazards.isNotEmpty) hazards,
       if (features != null && features.isNotEmpty) features,

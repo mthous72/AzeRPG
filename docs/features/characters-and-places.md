@@ -458,6 +458,24 @@ opens a trait, and its menu moves or deletes it.
   NPC's are sent every turn, and another NPC's while they are described in full (see
   [Other NPCs on the device](#other-npcs-on-the-device)). The model is told to let one
   show where the moment calls for it, not in every reply.
+
+**Guarded topics** (#1401) are up to five things an NPC does not talk about until the relationship is
+close enough. Each has the topic, what they do instead ("changes the subject to the hens"), and the
+[band](play-and-story.md#how-the-relationship-is-going) from which they may open up: wary, uncertain, warming, close, or never. The
+character editor lists them under the core traits. Those already on a card are hidden there behind a
+**Show** button, as the editor can be opened during play.
+
+- They are kept at `extensions.story.guarded_topics`, a list of `{"topic", "instead", "opens"}`, and
+  travel with the card as the core traits do. A topic holds 80 characters and what they do instead 160.
+  An imported one with no topic is left out; one whose band cannot be read counts as never
+  (`client/lib/engine/src/guarded_topics.dart`).
+- Only the main NPC's are used. Each turn the engine compares the band with each topic and lists it as
+  `Guarded` or `May come up now`, in the protected instructions after the private notes, so a topic is
+  guarded again if the relationship falls. With no score the NPC counts as uncertain, as everywhere
+  else; most adventures keep none. In a game master story it is how the NPC feels about the partner.
+- Opening up is allowed, not asked for: the model is told not to raise a topic only because it may.
+- The player sees them, and which are still guarded, on the NPC state screen in
+  [director mode](play-and-story.md#director-mode).
 - They have the example messages' content and age checks: a character's are left out whole.
 - The player character's are never sent, so that form has no such section. **Suggest fixes** and
   **Randomize** do not fill them in.
