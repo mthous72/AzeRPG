@@ -461,7 +461,7 @@ opens a trait, and its menu moves or deletes it.
 
 **Guarded topics** (#1401) are up to five things an NPC does not talk about until the relationship is
 close enough. Each has the topic, what they do instead ("changes the subject to the hens"), and the
-[band](play-and-story.md) from which they may open up: wary, uncertain, warming, close, or never. The
+[band](play-and-story.md#how-the-relationship-is-going) from which they may open up: wary, uncertain, warming, close, or never. The
 character editor lists them under the core traits. Those already on a card are hidden there behind a
 **Show** button, as the editor can be opened during play.
 
