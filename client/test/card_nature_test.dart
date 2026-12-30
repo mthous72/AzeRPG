@@ -252,20 +252,25 @@ void main() {
       expect(sent.user, contains('${_wants}Edrin must beat Ari at dice\n'));
     });
 
-    test('leaves out a sexual field when an age is not known', () async {
-      final sent = await _play(
-        await _campaign(
-          npc: {
-            'personality': ['Gruff', 'Loves blowjobs'],
-            'goals': ['Mend the nets'],
-            'extensions': <String, dynamic>{},
-          },
-        ),
-      );
-      expect(sent.user, isNot(contains(_traits)));
-      expect(sent.user, isNot(contains('blowjobs')));
-      expect(sent.user, contains('${_wants}Mend the nets\n'));
-    });
+    // A build without Explicit mode refuses to play such a card at all.
+    test(
+      tags: 'explicit-mode',
+      'leaves out a sexual field when an age is not known',
+      () async {
+        final sent = await _play(
+          await _campaign(
+            npc: {
+              'personality': ['Gruff', 'Loves blowjobs'],
+              'goals': ['Mend the nets'],
+              'extensions': <String, dynamic>{},
+            },
+          ),
+        );
+        expect(sent.user, isNot(contains(_traits)));
+        expect(sent.user, isNot(contains('blowjobs')));
+        expect(sent.user, contains('${_wants}Mend the nets\n'));
+      },
+    );
 
     test('adds only the section, and nothing for blank fields', () async {
       final without = await _play(await _campaign());
