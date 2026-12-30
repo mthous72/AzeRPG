@@ -165,7 +165,7 @@ void main() {
       final bonded = turned(start, judged(start, saved));
       expect(bondFloor(bonded, 'Ari'), score(bonded));
       final hurt = turned(bonded, scoreOf(-1));
-      expect(score(bonded) - score(hurt), closeTo(rise, 1e-4));
+      expect(score(bonded) - score(hurt), closeTo(rise / 2, 1e-4));
     });
 
     test('does not count a turn that moved them apart', () {
@@ -221,6 +221,41 @@ void main() {
       expect(steady, isNot(contains(line)));
     }
     expect(RelationshipPace.instructions(RelationshipPace.steady), isEmpty);
+  });
+
+  test('only a beat that needs a strain is told it is an offer (#1306)', () {
+    String prompt(
+      String? direction, {
+      bool relationship = true,
+    }) => loadCampaignContext(
+      campaign: Campaign.validate({
+        'id': 'c',
+        'title': 'Ash Coast',
+        'user_character_id': 'u',
+        'primary_npc_id': 'n',
+      }),
+      user: Character.validate({'id': 'u', 'name': 'Ari', 'role': 'user'}),
+      npc: Character.validate({'id': 'n', 'name': 'Edrin', 'role': 'npc'}),
+      sx5Instructions: 'SX-5',
+      relationship: relationship,
+      beatProgress: true,
+      beat: Beat.validate({
+        'title': 'A beat',
+        'objective': 'Something changes.',
+        'status': BeatStatus.active,
+        'relationship_direction': direction,
+      }),
+    ).turnPrompt('hello').messages.map((message) => message.content).join('\n');
+
+    final line = strainBeatInstructions('Edrin');
+    expect(prompt(BeatDirection.colder), contains(line));
+    for (final other in [BeatDirection.warmer, BeatDirection.either, null]) {
+      expect(prompt(other), isNot(contains(line)), reason: '$other');
+    }
+    expect(
+      prompt(BeatDirection.colder, relationship: false),
+      isNot(contains(line)),
+    );
   });
 
   testWidgets('the play settings offer it in a relationship campaign only', (

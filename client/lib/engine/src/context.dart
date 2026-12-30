@@ -679,6 +679,12 @@ LoadedCampaignContext loadCampaignContext({
       if (speakers != null) speakerListText(speakers),
       if (activeBeat) beatProgressContract,
       if (relationship && activeBeat) relationshipBeatContract,
+      if (relationship &&
+          activeBeat &&
+          user != null &&
+          primary != null &&
+          beat?.relationshipDirection == BeatDirection.colder)
+        strainBeatInstructions(primary.name),
       // How the relationship stands now (#1045), per turn so the fixed text
       // does not change with it. Until a turn moves it on, a status the
       // player set during play (#648) is stated as theirs.
