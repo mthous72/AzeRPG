@@ -540,6 +540,33 @@ class DeviceTurnEngine {
       for (final member in [...full.present, ...full.named])
         traitsOf(member.name, context.card(member.characterId)),
     ]);
+    // What the primary NPC does not talk about yet (#1401), refused whole as
+    // the traits are. Most campaigns that are not relationship roleplay hold
+    // no score, which reads as uncertain.
+    final topics = guardedTopicsOf(npcCard);
+    final topicText = [
+      for (final topic in topics) '${topic.topic}: ${topic.instead}',
+    ].join('\n');
+    final guardedTopics =
+        npc == null || _allowedCardText(context, topicText) == null
+        ? ''
+        : guardedTopicsText(
+            npc.name,
+            [
+              for (final topic in topics)
+                (
+                  topic: filled(topic.topic, npc.name),
+                  instead: filled(topic.instead, npc.name),
+                  opens: topic.opens,
+                ),
+            ],
+            RelationshipBand.of(
+              playerScore(
+                npcState?.relationships,
+                user?.name ?? context.partner?.name ?? '',
+              ),
+            ),
+          );
     final overused = variety && !opening
         ? overusedWording(
             [for (final turn in history) turn.narration],
@@ -751,6 +778,7 @@ class DeviceTurnEngine {
             : npcPrivateNotesText(
                 campaign.primaryNpcState?.privateNotes ?? const [],
               ),
+        guardedTopics: guardedTopics,
         knownFacts: knownFacts,
         searchedMemory: opening
             ? ''

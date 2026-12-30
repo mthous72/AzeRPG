@@ -754,7 +754,8 @@ relationship records and world facts hidden from the player. Director mode shows
   [Last prompt](#last-prompt) view each have a **Director mode** switch, which says what it
   reveals and that these are spoilers. The switch on any of them sets the same setting.
 - With it on, the outline screen also shows the director notes of each scene and beat and of
-  their possible outcomes, and the NPC state screen also shows the private notes and the hidden
+  their possible outcomes, and the NPC state screen also shows the private notes, the card's
+  [guarded topics](characters-and-places.md#characters-without-game-statistics) and the hidden
   relationships, memories and world facts, and the journal also shows the director notes of
   each entry's scene and beat. Every such text is marked `Director only:`. The Last prompt view
   shows the prompt the latest story turn sent, under one `Director only:` note.

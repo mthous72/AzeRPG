@@ -6,6 +6,7 @@ import '../../engine/engine.dart'
     show
         CharacterSheet,
         CoreTrait,
+        GuardedTopic,
         SheetStats,
         SrdRules,
         characterSheetKey,
@@ -16,9 +17,14 @@ import '../../engine/engine.dart'
         cutText,
         deriveSheet,
         formatTimestamp,
+        guardedTopicsKey,
+        guardedTopicsOf,
         maxCoreTraitName,
         maxCoreTraitShows,
         maxCoreTraits,
+        maxGuardedInstead,
+        maxGuardedTopic,
+        maxGuardedTopics,
         maxPronounsLength,
         sheetMechanical,
         withOverride;
@@ -338,6 +344,38 @@ class CharacterCardEditor extends ChangeNotifier {
     for (final trait in coreTraitsOf(card.character)) _cutTrait(trait),
   ];
 
+  /// The guarded topics in the draft (#1401), in order, at most
+  /// [maxGuardedTopics], each cut to its limits.
+  List<GuardedTopic> get guardedTopics => List.unmodifiable(_guardedTopics);
+  List<GuardedTopic> _guardedTopics = const [];
+
+  void addGuardedTopic(GuardedTopic topic) {
+    if (_guardedTopics.length < maxGuardedTopics) {
+      _setGuardedTopics([..._guardedTopics, _cutTopic(topic)]);
+    }
+  }
+
+  void setGuardedTopic(int index, GuardedTopic topic) =>
+      _setGuardedTopics([..._guardedTopics]..[index] = _cutTopic(topic));
+
+  void removeGuardedTopic(int index) =>
+      _setGuardedTopics([..._guardedTopics]..removeAt(index));
+
+  void _setGuardedTopics(List<GuardedTopic> topics) {
+    _guardedTopics = topics;
+    notifyListeners();
+  }
+
+  static GuardedTopic _cutTopic(GuardedTopic topic) => (
+    topic: cutText(topic.topic.trim(), maxGuardedTopic),
+    instead: cutText(topic.instead.trim(), maxGuardedInstead),
+    opens: topic.opens,
+  );
+
+  static List<GuardedTopic> _topicsIn(CharacterCard card) => [
+    for (final topic in guardedTopicsOf(card.character)) _cutTopic(topic),
+  ];
+
   StoredLorebookReview? _reviewDraft;
 
   late CardTextDraft _text;
@@ -628,6 +666,7 @@ class CharacterCardEditor extends ChangeNotifier {
         _sheetChangedFrom(_saved) ||
         _kind != chosenKind(_saved.character) ||
         !listEquals(_coreTraits, _traitsIn(_saved)) ||
+        !listEquals(_guardedTopics, _topicsIn(_saved)) ||
         _reviewChangedFrom(_saved) ||
         _textChangedFrom(_saved);
   }
@@ -642,6 +681,7 @@ class CharacterCardEditor extends ChangeNotifier {
         _sheetChangedFrom(_original) ||
         _kind != chosenKind(_original.character) ||
         !listEquals(_coreTraits, _traitsIn(_original)) ||
+        !listEquals(_guardedTopics, _topicsIn(_original)) ||
         _reviewChangedFrom(_original) ||
         _textChangedFrom(_original);
   }
@@ -810,6 +850,7 @@ class CharacterCardEditor extends ChangeNotifier {
     _sheetDraft = narrative ? null : characterSheetOf(card.character);
     _kind = chosenKind(card.character);
     _coreTraits = _traitsIn(card);
+    _guardedTopics = _topicsIn(card);
     _reviewDraft = StoredLorebookReview.of(card.character);
     _text = CardTextDraft(card.character);
     _revision++;
@@ -870,6 +911,7 @@ class CharacterCardEditor extends ChangeNotifier {
     _writeReview(character);
     _writeKind(character);
     _writeCoreTraits(character);
+    _writeGuardedTopics(character);
     _text.applyTo(character);
     // A rules campaign writes only the extra story fields the player
     // changed, so what the card holds in the others stays as it is.
@@ -996,6 +1038,21 @@ class CharacterCardEditor extends ChangeNotifier {
           : [
               for (final trait in _coreTraits)
                 {'name': trait.name, 'shows': trait.shows},
+            ],
+    );
+  }
+
+  /// Puts the guarded topics there, as [_writeCoreTraits] does.
+  void _writeGuardedTopics(Map<String, dynamic> character) {
+    if (listEquals(_guardedTopics, _topicsIn(_original))) return;
+    _putStory(
+      character,
+      guardedTopicsKey,
+      _guardedTopics.isEmpty
+          ? null
+          : [
+              for (final (:topic, :instead, :opens) in _guardedTopics)
+                {'topic': topic, 'instead': instead, 'opens': opens},
             ],
     );
   }

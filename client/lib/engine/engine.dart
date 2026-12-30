@@ -58,6 +58,7 @@ export 'src/engine_rules.dart';
 export 'src/experience.dart';
 export 'src/errors.dart';
 export 'src/example_dialogue.dart';
+export 'src/guarded_topics.dart';
 export 'src/house_rules.dart';
 export 'src/journal.dart';
 export 'src/level_up.dart';
