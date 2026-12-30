@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show RelationshipBand, maxPinnedFacts;
+import '../engine/engine.dart'
+    show RelationshipBand, RelationshipKind, maxPinnedFacts;
 import '../services/npc_state/npc_state_service.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
@@ -185,7 +186,7 @@ class _NpcStatePageState extends State<NpcStatePage>
           style: theme.textTheme.bodySmall,
         ),
         if (view.relationshipBand case final band?)
-          ..._relationship(view.name, band),
+          ..._relationship(view.name, band, view.relationshipKind),
         if (view.pinnedCount > 0) ...[
           const SizedBox(height: 4),
           Text(
@@ -266,11 +267,11 @@ class _NpcStatePageState extends State<NpcStatePage>
   }
 
   /// How [name] feels about the player character, in [band], and the
-  /// choice that sets it (#648).
-  List<Widget> _relationship(String name, String band) => [
+  /// choice that sets it (#648), in words that fit the [kind] (#1147).
+  List<Widget> _relationship(String name, String band, String kind) => [
     const SizedBox(height: StorybookSpacing.medium),
     Text(
-      '$name ${RelationshipBand.phrase(band)}',
+      '$name ${RelationshipBand.phrase(band, kind: kind)}',
       key: const Key('npc-relationship-status'),
       style: Theme.of(context).textTheme.titleMedium,
     ),
@@ -285,7 +286,12 @@ class _NpcStatePageState extends State<NpcStatePage>
     RelationshipStartChoice(
       value: band,
       title: 'How $name feels about you',
-      help: RelationshipStartChoice.playHelp,
+      help: kind == RelationshipKind.open
+          ? RelationshipStartChoice.playHelp
+          : {
+              for (final one in RelationshipBand.values)
+                one: '$name ${RelationshipBand.phrase(one, kind: kind)}.',
+            },
       enabled: !_setting && !_loading,
       onChanged: (chosen) {
         if (chosen != null) unawaited(_setRelationship(chosen));

@@ -86,6 +86,7 @@ class NpcStateView {
     this.pinnedCount = 0,
     this.sentPinnedCount = 0,
     this.relationshipBand,
+    this.relationshipKind = RelationshipKind.open,
   });
 
   /// What the player may know of [state], the state of the NPC [name],
@@ -97,12 +98,14 @@ class NpcStateView {
   ///
   /// [relationshipBand] is how the NPC feels about the player character in
   /// a relationship campaign (#648), and null in an adventure.
+  /// [relationshipKind] is the kind of that relationship (#1146).
   factory NpcStateView.of(
     String name,
     NpcState? state, {
     bool director = false,
     Map<String, FactPin> pins = const {},
     String? relationshipBand,
+    String relationshipKind = RelationshipKind.open,
     List<NpcGuardedTopic> guardedTopics = const [],
   }) {
     if (state == null) {
@@ -111,6 +114,7 @@ class NpcStateView {
         director: director,
         guardedTopics: director ? guardedTopics : const [],
         relationshipBand: relationshipBand,
+        relationshipKind: relationshipKind,
       );
     }
     FactPin? pinOf(EngineModel item) => pins[item.json['id']];
@@ -188,6 +192,7 @@ class NpcStateView {
       pinnedCount: listed.where((pin) => pin?.pinned ?? false).length,
       sentPinnedCount: listed.where((pin) => pin?.sent ?? false).length,
       relationshipBand: relationshipBand,
+      relationshipKind: relationshipKind,
     );
   }
 
@@ -249,6 +254,10 @@ class NpcStateView {
   /// and the NPC is its primary NPC (#648): the player may set it on the
   /// page. Null in an adventure, which has no relationship to set.
   final String? relationshipBand;
+
+  /// The kind of relationship it is played as (one of
+  /// [RelationshipKind.values]), which picks the words for it (#1147).
+  final String relationshipKind;
 
   /// Whether there is nothing to show.
   bool get isEmpty =>
@@ -381,6 +390,11 @@ class NpcStateService {
       ],
       pins: pins,
       relationshipBand: band,
+      relationshipKind: playedRelationshipKind(campaign, [
+        character,
+        await CampaignCards(_database)
+            .cardIn(campaign, campaign['user_character_id']),
+      ]),
     );
   }
 

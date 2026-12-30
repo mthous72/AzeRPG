@@ -4620,12 +4620,14 @@ class DeviceTurnEngine {
           user.name,
           lastIds,
         ),
+        kind: context.relationshipKind,
       );
     });
   }
 
   /// A line for each followed character (#1158): how they feel about the
-  /// player character, and how the last turn moved it.
+  /// player character, and how the last turn moved it. The campaign's kind is
+  /// about the primary NPC, so theirs has the words of an open one.
   Future<List<String>> _followedStatus(TurnContext context) async {
     final followed = _followed(context);
     if (followed.isEmpty) return const [];
@@ -4761,6 +4763,7 @@ class DeviceTurnEngine {
               lastIds,
             ),
             about: partner.name,
+            kind: context.relationshipKind,
           );
           final kept = await _partnerState(context, facts);
           final reverse = relationshipStatusLine(
@@ -4769,6 +4772,7 @@ class DeviceTurnEngine {
                 ? RelationshipMove(back, back)
                 : lastRelationshipMove(kept, npc.name, lastIds),
             about: npc.name,
+            kind: context.relationshipKind,
           );
           return [forward, reverse];
         }) ??

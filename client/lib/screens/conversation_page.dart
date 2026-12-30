@@ -1038,6 +1038,9 @@ class _ConversationPageState extends State<ConversationPage>
         onPlayStyleSaved: () async {
           if (mounted && !_controller.busy) await _controller.reload();
         },
+        onRelationshipKindSaved: () async {
+          if (mounted && !_controller.busy) await _controller.reload();
+        },
         editCharacter: widget.cast == null ? null : _addAge,
         onModelSaved: () async {
           if (!mounted) return;
