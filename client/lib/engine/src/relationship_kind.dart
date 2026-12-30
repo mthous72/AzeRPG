@@ -133,7 +133,9 @@ String relationshipStatusContract(
       'When what happens in this turn changes it, add a proposal: '
       '{"type": "$relationshipStatusProposal", "updates": {"status": "<one of these>"}, "reason": "<why>"}. '
       'Most turns do not change it: one kind word or one quarrel is not enough. '
-      'Growing closer takes both of them, shown in the story; either one can end it. '
+      'Growing closer takes both of them, shown in the story: on the turn where '
+      'the second of them shows or says it too, propose the closer status. '
+      'Either one can end it. '
       '${playerIsOne ? 'Never decide it for $otherName. ' : ''}'
       'A change that how $npcName feels does not support is refused.';
 }
