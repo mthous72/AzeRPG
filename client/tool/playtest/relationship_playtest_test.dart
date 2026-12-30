@@ -31,7 +31,8 @@
 // AZERPG_PLAYTEST_WAIT (seconds between turns, for a free model's limit) and
 // AZERPG_PLAYTEST_JUDGE (yes to judge each turn, #1185), and
 // AZERPG_PLAYTEST_WARM (so many warm lines in place of the script, to count
-// the turns to "close" at a pace, #1142).
+// the turns to "close" at a pace, #1142), and AZERPG_PLAYTEST_TAG (added to
+// the report's name, for runs of one setting played side by side).
 import 'dart:convert';
 import 'dart:io';
 
@@ -403,6 +404,9 @@ class _Turn {
   /// Whether the turn counted as a danger faced together.
   bool bonded = false;
   bool advanced = false;
+
+  /// Whether the engine passed over [beat] (#1306).
+  bool passedOver = false;
   int requests = 0;
   int npcRejected = 0;
   String? replyProblem;
@@ -524,6 +528,19 @@ String _cell(String text) =>
 
 String _of(int part, int whole) => '$part of $whole';
 
+/// The beat of [run] that was played for the most turns, with how many.
+String _longestStay(List<_Turn> run) {
+  final turns = <String, int>{};
+  for (final turn in run) {
+    if (turn.failed == null && turn.beat != '(none left)') {
+      turns[turn.beat] = (turns[turn.beat] ?? 0) + 1;
+    }
+  }
+  if (turns.isEmpty) return 'none';
+  final longest = turns.entries.reduce((a, b) => b.value > a.value ? b : a);
+  return '${longest.value} ("${longest.key}")';
+}
+
 String _report(List<List<_Turn>> all, String model, String pace, double cost) {
   final turns = [
     for (final run in all)
@@ -606,7 +623,9 @@ String _report(List<List<_Turn>> all, String model, String pace, double cost) {
         'First turn at warming or above: ${first(RelationshipBand.warming)}; '
         'at close: ${first(RelationshipBand.close)} (-1: never). Turns that '
         'counted as a danger faced together: '
-        '${run.where((t) => t.bonded).length}.',
+        '${run.where((t) => t.bonded).length}. Longest stay on a beat: '
+        '${_longestStay(run)}. Beats passed over: '
+        '${run.where((t) => t.passedOver).length}.',
       )
       ..writeln()
       ..writeln(
@@ -690,7 +709,8 @@ void main() {
         '$out/$day-1141-relationship-'
         '${model.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-')}'
         '${pace == RelationshipPace.steady && warm == 0 ? '' : '-$pace'}'
-        '${warm > 0 ? '-warm' : ''}';
+        '${warm > 0 ? '-warm' : ''}'
+        '${env['AZERPG_PLAYTEST_TAG'] ?? ''}';
     Directory(out).createSync(recursive: true);
     var cost = 0.0;
     final all = <List<_Turn>>[];
@@ -848,6 +868,7 @@ void main() {
             turn
               ..narration = text.toString()
               ..advanced = trace.beatAdvanced
+              ..passedOver = trace.beatPassedOver
               ..npcRejected = trace.npcProposalsRejected
               ..replyProblem = trace.replyProblem
               ..after = await score();

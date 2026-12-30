@@ -157,8 +157,8 @@ void main() {
       expect(score(after), closeTo(rise * bondSteps, 1e-4));
       expect(bondedRecently(after, 'Ari'), isTrue);
       final next = turned(after, judged(after, saved, bondable: false));
-      // The judge said the move was small, so half a turn.
-      expect(score(next) - score(after), closeTo(rise / 2, 1e-4));
+      // A warm turn above neutral counts whole, however small (#1142).
+      expect(score(next) - score(after), closeTo(rise, 1e-4));
     });
 
     test('is hard to lose afterwards', () {
@@ -221,6 +221,41 @@ void main() {
       expect(steady, isNot(contains(line)));
     }
     expect(RelationshipPace.instructions(RelationshipPace.steady), isEmpty);
+  });
+
+  test('only a beat that needs a strain is told it is an offer (#1306)', () {
+    String prompt(
+      String? direction, {
+      bool relationship = true,
+    }) => loadCampaignContext(
+      campaign: Campaign.validate({
+        'id': 'c',
+        'title': 'Ash Coast',
+        'user_character_id': 'u',
+        'primary_npc_id': 'n',
+      }),
+      user: Character.validate({'id': 'u', 'name': 'Ari', 'role': 'user'}),
+      npc: Character.validate({'id': 'n', 'name': 'Edrin', 'role': 'npc'}),
+      sx5Instructions: 'SX-5',
+      relationship: relationship,
+      beatProgress: true,
+      beat: Beat.validate({
+        'title': 'A beat',
+        'objective': 'Something changes.',
+        'status': BeatStatus.active,
+        'relationship_direction': direction,
+      }),
+    ).turnPrompt('hello').messages.map((message) => message.content).join('\n');
+
+    final line = strainBeatInstructions('Edrin');
+    expect(prompt(BeatDirection.colder), contains(line));
+    for (final other in [BeatDirection.warmer, BeatDirection.either, null]) {
+      expect(prompt(other), isNot(contains(line)), reason: '$other');
+    }
+    expect(
+      prompt(BeatDirection.colder, relationship: false),
+      isNot(contains(line)),
+    );
   });
 
   testWidgets('the play settings offer it in a relationship campaign only', (

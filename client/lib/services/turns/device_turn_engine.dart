@@ -2640,6 +2640,18 @@ class DeviceTurnEngine {
         rise: RelationshipPace.rise(context.relationshipPace),
       );
     }
+    if (await _passesOver(context, existing, proposals, beatId, judge)) {
+      trace.beatPassedOver = true;
+      proposals = [
+        ...proposals,
+        {
+          'type': beatTransitionProposal,
+          'updates': {'status': BeatStatus.skipped},
+          'source': outlineEngineSource,
+          'reason': passedOverReason,
+        },
+      ];
+    }
     final AppliedTurn applied;
     var envelopesRejected = 0;
     final npcRejections = <String>[];
@@ -4911,6 +4923,43 @@ class DeviceTurnEngine {
         direction: beat?.relationshipDirection,
         status: status,
         activity: activity,
+      ),
+    );
+  }
+
+  /// Whether the beat [beatId] of a relationship between the player and an
+  /// NPC has had its turns and [proposals] do not move it on (#1306). The
+  /// turns are counted from [existing], so an undone turn does not count.
+  Future<bool> _passesOver(
+    TurnContext context,
+    List<Map<String, dynamic>> existing,
+    List<Map<String, dynamic>> proposals,
+    String? beatId,
+    JudgeReply? judge,
+  ) async {
+    final campaign = context.campaign;
+    final user = context.user;
+    if (beatId == null ||
+        !context.relationship ||
+        campaign.isGameMaster ||
+        context.npc == null ||
+        user == null ||
+        proposals.any((one) => one['type'] == beatTransitionProposal)) {
+      return false;
+    }
+    final outline = await orNull(
+      () => _store.engineState.approvedOutline(campaign.id),
+    );
+    final beat = outline?.beats.where((beat) => beat.id == beatId).firstOrNull;
+    if (beat == null) return false;
+    return passesOver(
+      direction: beat.relationshipDirection,
+      turns: 1 + turnsOnBeat(beat, existing.map((turn) => turn['created_at'])),
+      movedColder: movedApart(
+        proposals,
+        playerName: user.name,
+        relationships: campaign.primaryNpcState?.relationships ?? const {},
+        judge: judge,
       ),
     );
   }

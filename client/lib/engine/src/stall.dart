@@ -14,6 +14,30 @@ import 'schema.dart';
 /// A beat is stalled once this many turns were played on it.
 const stalledTurnCount = 4;
 
+/// A beat that needs the two to move apart is passed over after this many
+/// turns (#1306): a disagreement is offered, not required.
+const strainTurnLimit = 4;
+
+/// Any beat of a relationship is passed over after this many turns (#1306).
+const beatTurnLimit = 8;
+
+/// The reason recorded on a beat the engine passed over.
+const passedOverReason = 'The story moved on without it.';
+
+/// Whether the engine passes over a relationship's beat on its [turns]th
+/// turn, this one included. [direction] is the beat's (see [BeatDirection]).
+/// A strain that this turn made worse ([movedColder]) is being played, so
+/// only [beatTurnLimit] ends it.
+bool passesOver({
+  required String? direction,
+  required int turns,
+  required bool movedColder,
+}) =>
+    turns >= beatTurnLimit ||
+    (direction == BeatDirection.colder &&
+        turns >= strainTurnLimit &&
+        !movedColder);
+
 /// When [beat] last became active, or null when it is not active or its
 /// history does not say.
 DateTime? beatActiveSince(Beat beat) {

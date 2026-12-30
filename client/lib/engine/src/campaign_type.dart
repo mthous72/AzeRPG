@@ -61,6 +61,15 @@ const relationshipBeatContract =
     'In this campaign a beat is an emotional milestone, such as a first confidence, an argument or a reconciliation. '
     'It is "completed" when the relationship changes the way its objective describes, not when a task is done.';
 
+/// Follows [relationshipBeatContract] while the active beat needs the two to
+/// move apart (#1306): the story offers [npcName] and the player a strain,
+/// and the player may decline it.
+String strainBeatInstructions(String npcName) =>
+    'This beat is a strain between them, and it is an offer, not a requirement. '
+    'Bring in a reason for it from the story, such as a duty, a differing wish or news from outside, '
+    'and let the player\'s action decide what comes of it. '
+    'Never make $npcName colder in answer to a kindness.';
+
 /// Added to the outline system message of a relationship campaign.
 const relationshipOutlineInstructions =
     'This campaign is relationship roleplay. Plan the arc of the relationship between the player character and '
