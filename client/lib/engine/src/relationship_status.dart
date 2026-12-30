@@ -12,6 +12,7 @@ import 'journal.dart' show JournalEventType;
 import 'models.dart';
 import 'npc_state.dart';
 import 'py_text.dart';
+import 'relationship_kind.dart' show RelationshipKind;
 import 'schema.dart';
 
 /// How the NPC feels about the player character, from least to most warm.
@@ -52,16 +53,36 @@ abstract final class RelationshipBand {
   static int rank(String band) => values.indexOf(band);
 
   /// How [npc] feels about the player in [band], as a phrase that follows
-  /// the NPC's name, such as "is warming to you".
-  static String phrase(String band) => phraseAbout(band, 'you');
+  /// the NPC's name, such as "is warming to you", in words that fit the
+  /// [kind] of relationship (#1147).
+  static String phrase(String band, {String kind = RelationshipKind.open}) =>
+      phraseAbout(band, 'you', kind: kind);
 
   /// Like [phrase], about [name] instead of the player: how one NPC feels
   /// about another (#783), such as "is wary of Teo".
-  static String phraseAbout(String band, String name) => switch (band) {
-    hostile => 'is hostile toward $name',
-    wary => 'is wary of $name',
-    warming => 'is warming to $name',
-    close => 'is close to $name',
+  static String phraseAbout(
+    String band,
+    String name, {
+    String kind = RelationshipKind.open,
+  }) => switch ((kind, band)) {
+    (RelationshipKind.friendship, warming) => 'likes $name',
+    (RelationshipKind.friendship, close) => 'cares deeply about $name',
+    (RelationshipKind.romance, hostile) => 'is bitter toward $name',
+    (RelationshipKind.romance, wary) => 'is guarded with $name',
+    (RelationshipKind.romance, warming) => 'is falling for $name',
+    (RelationshipKind.romance, close) => 'is in love with $name',
+    (RelationshipKind.rivalry, hostile) => 'despises $name',
+    (RelationshipKind.rivalry, wary) => 'distrusts $name',
+    (RelationshipKind.rivalry, warming) => 'is coming to respect $name',
+    (RelationshipKind.rivalry, close) => 'respects $name',
+    (RelationshipKind.family, hostile) => 'is bitter toward $name',
+    (RelationshipKind.family, wary) => 'is guarded with $name',
+    (RelationshipKind.family, warming) => 'is opening up to $name',
+    (RelationshipKind.family, close) => 'is devoted to $name',
+    (_, hostile) => 'is hostile toward $name',
+    (_, wary) => 'is wary of $name',
+    (_, warming) => 'is warming to $name',
+    (_, close) => 'is close to $name',
     _ => 'is unsure about $name',
   };
 
@@ -732,17 +753,20 @@ class RelationshipStanding {
 /// the player now, and how the last turn moved it. It has no numbers.
 ///
 /// A game master story's line is about another NPC, [about] (#783), and so
-/// is worded for them instead of for "you".
+/// is worded for them instead of for "you". [kind] picks the words (#1147).
 String relationshipStatusLine(
   String npcName,
   RelationshipMove move, {
   String? about,
+  String kind = RelationshipKind.open,
 }) {
   final line =
-      '$npcName ${about == null ? RelationshipBand.phrase(move.band) : RelationshipBand.phraseAbout(move.band, about)}';
+      '$npcName ${RelationshipBand.phraseAbout(move.band, about ?? 'you', kind: kind)}';
+  // Rivals come to respect each other, not closer.
+  final rivals = kind == RelationshipKind.rivalry;
   return switch (move.direction) {
-    1 => '$line (closer this turn)',
-    -1 => '$line (more distant this turn)',
+    1 => '$line (${rivals ? 'on better terms' : 'closer'} this turn)',
+    -1 => '$line (${rivals ? 'on worse terms' : 'more distant'} this turn)',
     _ => line,
   };
 }
