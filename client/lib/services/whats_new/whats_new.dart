@@ -22,7 +22,8 @@ class WhatsNewRelease {
   /// A dotted number such as `0.3.0`.
   final String version;
 
-  /// Three to five short lines for a player.
+  /// Short lines for a player: at least three, and as many as the release
+  /// needs.
   final List<String> lines;
 
   /// The ids of menu items this release moved or added; each gets a New dot

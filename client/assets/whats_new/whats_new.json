@@ -1,13 +1,23 @@
 {
   "releases": [
     {
-      "version": "0.5.5",
+      "version": "0.9.0",
       "lines": [
         "Characters can have a portrait: from a card, your own picture, or made by an image model with your OpenRouter key. Fifteen ready-made characters to use.",
-        "D&D 5e fights: foes act on their own turns, companions with a sheet act and level up too, and spells such as Bless, Sleep and Hold Person work.",
-        "D&D 5e: a Shop, rewards for finished quests, traps and locks the app rolls for, and a button to use a potion, spell or feature.",
+        "Add and edit character cards under Tools › Characters. The app can fill in a card and its whole D&D sheet, and characters can have pronouns.",
+        "An NPC's card can hold core traits, and topics they guard until you are close enough. The main NPC is now played by the personality and goals on their card.",
+        "A relationship can be a friendship, romance, rivalry or family tie, with a status such as friends or partners that the story can change.",
+        "Promises and plans are kept until they are met or broken. The journal marks setbacks, recoveries and each change in what the two are to each other.",
         "Relationships grow more slowly (about 66 warm turns to close at the steady pace). When a story arc ends, choose a new chapter or an ending.",
-        "New OpenRouter campaigns use Qwen4 35B, a low-cost paid model; existing ones keep theirs. You can report a reply. Tools has a Get started page."
+        "D&D 5e fights: foes act on their own turns, flee or surrender, and companions with a sheet act and level up too. A panel shows how each side is doing.",
+        "D&D 5e rules: conditions, healing, death and rests follow the rules more closely. Spells such as Bless, Mage Armor, Hold Person and Sleep now work.",
+        "D&D 5e characters: Fighting Styles, Weapon Mastery, feats and class features that count their uses. Only prepared spells can be cast.",
+        "D&D 5e adventures: a Shop, rewards for finished quests, traps, locks and secrets the app rolls for, and a button to use a potion, spell or feature.",
+        "If your character dies, carry on as someone already in the story or bring in a new character. With Encounters on, a rest can be interrupted.",
+        "The story keeps the day and time of day, openings and phrasing vary more, and the outline follows what happened in play.",
+        "New OpenRouter campaigns use Qwen4 35B, a low-cost paid model; existing ones keep theirs. A key is tested when you save it.",
+        "Tools has a Get started page, and you can report a reply from the play screen.",
+        "NPC actions are removed, as they did not make stories better."
       ],
       "newDots": ["sheet-narration-variety", "sheet-outline-judge", "sheet-narration-check"]
     },

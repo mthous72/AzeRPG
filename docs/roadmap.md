@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-12-30 (main 5a3e7618). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
+Last updated 2026-12-30 (main 1580f91f). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
 AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Work towards Google Play distribution has started (#251, #656); nothing is published there yet.
 
@@ -86,8 +86,7 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 
 ### Now
 
-1. **Release 0.5.5 (`main-pre.19`):** the latest release is 0.5.4 (2026-12-24). The What's New lines and the [release notes draft](operations/release-notes-0.5.5.md) cover `main` up to 2026-12-29.
-   - Add what merged on 2026-12-30 to the release notes, and decide whether any of it earns one of the five What's New lines: a relationship's kind and status, promises and plans, core traits and guarded topics, carrying on after the player character dies, and a rest that an encounter breaks off.
+1. **Release 0.9.0 (`main-pre.19`):** the latest release is 0.5.4 (2026-12-24). The version moved from 0.5.5, which was never published, to 0.9.0 on 2026-12-30 (owner). The What's New lines and the [release notes draft](operations/release-notes-0.9.0.md) cover `main` up to 2026-12-30; check both again if more is merged first. What's New is no longer held to five lines: this release has fifteen, and the card scrolls.
    - Count taps, screens and minutes to a first reply on 0.5.4, which has no Get started page. This is the "before" figure for #1169.
    - Build the signed Android and Windows builds on the release computer.
    - Check by hand: the database upgrade on a phone with real campaigns, saved keys after the `flutter_secure_storage` upgrade (#1171, [plan](plans/issue-590-secure-storage-upgrade.md)), and the Memory enhancement download (#1228). The owner reports that the download worked, on a platform not recorded.
