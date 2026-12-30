@@ -78,8 +78,10 @@ has failed with "Permission denied" copying a plugin DLL into `runner/Debug`. As
 the security software to check its quarantine and allow the build folder; do not work around it.
 GitHub Actions runs only the format, analysis and unit tests: builds and the Windows integration tests
 run on the release computer.
-While the run is blocked, the Windows integration tests are not run at all, so say so in the release
-notes.
+While the run is blocked, the Windows integration tests are not run at all. Build the release with
+`pwsh tools/check.ps1 -Release -SkipIntegrationTests`, which leaves them out, lists them as skipped
+in its summary and goes on to the Android and Linux builds. The release notes must list the Windows
+integration tests under **Not tested**. Leave the switch out once #1019 is closed.
 
 ## Release checks
 

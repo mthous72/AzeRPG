@@ -21,6 +21,13 @@ void main() {
     );
   });
 
+  test('a release can leave out the blocked integration tests (#1438)', () {
+    final script = read('../tools/check.ps1');
+    expect(script, contains(r'[switch]$SkipIntegrationTests'));
+    expect(script, contains("Add-Result 'Windows integration tests' 'skip'"));
+    expect(script, isNot(contains("'Windows integration tests' 'pass'")));
+  });
+
   test('older compilers build just_audio_windows as C++17 (#813)', () {
     final script = read('tool/configure_windows_runner.ps1');
     expect(script, contains('if(TARGET just_audio_windows_plugin'));

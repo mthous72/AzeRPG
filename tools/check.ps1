@@ -40,6 +40,11 @@ not built:
   - Linux: flutter build linux --release, inside WSL. Skipped when WSL cannot start, unless
     -RequireLinux is set.
 
+-SkipIntegrationTests, with -Release, leaves the Windows integration tests out and goes on to
+Android and Linux. It is for a computer whose security software blocks their build (#1019). The
+summary lists them as skipped, not passed, and the release notes must list them under
+"Not tested" (see docs/operations/release-and-rollback.md).
+
 -Play builds the app bundle for Google Play instead, and nothing else (#251). It leaves out
 Explicit mode, the update check, the releases link and the models sold as unfiltered, runs the
 tests that apply to such a build, and searches the finished bundle: one that holds any of it
@@ -69,6 +74,10 @@ pwsh tools/check.ps1 -Release
 Runs the quality gate, then builds Windows, Android and Linux from HEAD.
 
 .EXAMPLE
+pwsh tools/check.ps1 -Release -SkipIntegrationTests
+Builds the release apps while the Windows integration tests are blocked (#1019).
+
+.EXAMPLE
 pwsh tools/check.ps1 -Release -SkipQuality -Ref v0.3.0
 Builds the release apps from a tag without running the quality gate.
 
@@ -86,6 +95,8 @@ param(
     # Builds the Google Play bundle, instead of the -Release apps (#251).
     [switch]$Play,
     [switch]$SkipQuality,
+    # With -Release: leaves the Windows integration tests out, for while they are blocked (#1019).
+    [switch]$SkipIntegrationTests,
     [string]$Ref = 'HEAD',
     [string]$BuildRoot = 'C:\azerpg-build',
     [string]$WslDistro = '',
@@ -119,6 +130,7 @@ foreach ($name in 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX') {
     Remove-Item "Env:$name" -ErrorAction SilentlyContinue
 }
 if ($Play -and $Release) { throw 'Pass -Play or -Release, not both: they build different apps.' }
+if ($SkipIntegrationTests -and -not $Release) { throw '-SkipIntegrationTests goes with -Release, the only build that runs them.' }
 if ($Play -and $ProviderMode -ne 'direct') { throw '-Play builds the app players get, so it needs -ProviderMode direct.' }
 $repo = (git -C $PSScriptRoot rev-parse --show-toplevel).Trim()
 $results = [System.Collections.Generic.List[object]]::new()
@@ -475,7 +487,17 @@ try {
                         Add-Result 'Windows installer' 'skip' 0 $why
                     }
                 }
-                Invoke-Step 'Windows integration tests' { Invoke-Native flutter test integration_test -d windows --dart-define=AZERPG_PROVIDER_MODE=offline }
+                if (-not $SkipIntegrationTests) {
+                    Invoke-Step 'Windows integration tests' { Invoke-Native flutter test integration_test -d windows --dart-define=AZERPG_PROVIDER_MODE=offline }
+                }
+                elseif ($script:failed) {
+                    Add-Result 'Windows integration tests' 'not run' 0 'an earlier step failed'
+                }
+                else {
+                    $why = '-SkipIntegrationTests: not run (#1019); list them under "Not tested" in the release notes'
+                    Write-Host "`n==> Windows integration tests: skipped. $why." -ForegroundColor Yellow
+                    Add-Result 'Windows integration tests' 'skip' 0 $why
+                }
             }
             $buildNumberArg = "--build-number=$BuildNumber"
             # After building a bundle, Flutter runs the SDK's apkanalyzer.bat, which fails when the
