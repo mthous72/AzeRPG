@@ -409,8 +409,10 @@ ModelOverrides effectiveModelSettings(
 /// is also asked to report contradictions (see `continuityWarnings`).
 /// [cast], the campaign's other NPCs (see `castText`), goes in the scene
 /// context before the known facts; it is the device's own too.
-/// [storyDetails], the characters' backgrounds, speech styles and pronouns
-/// (see `storyDetailsText` and `pronounsText`), goes after the cast, the same way.
+/// [storyDetails], the characters' backgrounds and speech styles, the
+/// primary NPC's card personality and goals, and everyone's pronouns (see
+/// `storyDetailsText`, `cardNatureText` and `pronounsText`), goes after the
+/// cast, the same way.
 /// [exampleDialogue], the primary NPC's example lines (see
 /// `exampleDialogueText`, #1031), goes after [storyDetails].
 ///

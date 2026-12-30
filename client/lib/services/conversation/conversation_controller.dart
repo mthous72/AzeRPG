@@ -398,6 +398,16 @@ class ConversationController extends ChangeNotifier {
   UseMenu? get uses => _uses;
   UseMenu? _uses;
 
+  /// The saved player characters who could take over (#1330); none when
+  /// they cannot be read.
+  Future<List<({String id, String name})>> newcomers() async {
+    try {
+      return await _client.newcomers(campaignId);
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// Carries on as [characterId] after the player's character died
   /// (#1330). Returns why it was not done, or null when it was.
   Future<String?> playAs(String characterId) async {

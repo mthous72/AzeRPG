@@ -248,9 +248,9 @@ class DeviceTurnEngine {
         );
       });
 
-  /// [text], a card's greeting or example lines, or null when it is sexual
-  /// and not every character is a known adult (#1049), or is explicit in a
-  /// build without Explicit mode (#251).
+  /// [text], a card's greeting, example lines, personality or goals, or null
+  /// when it is sexual and not every character is a known adult (#1049), or
+  /// is explicit in a build without Explicit mode (#251).
   static String? _allowedCardText(TurnContext context, String? text) =>
       text == null ||
           (!context.ages.allAdults && hasSexualContent(text)) ||
@@ -453,23 +453,34 @@ class DeviceTurnEngine {
       sticky: sticky,
       sentPinned: sentPinned,
     );
-    // Only the primary NPC's card is read for examples (#1031). A game
-    // master story has no player, so `{{user}}` there is another NPC, as in
-    // its greetings.
+    // Only the primary NPC's card is read for examples (#1031), and for a
+    // personality and goals here (#1399): the cast section has the others'.
+    // A game master story has no player, so `{{user}}` there is another NPC,
+    // as in its greetings.
+    final npcCard = npc == null ? null : context.card(campaign.primaryNpcId);
+    String cardText(String text) => npc == null
+        ? ''
+        : fillCardMacros(
+            _allowedCardText(context, text) ?? '',
+            npcName: npc.name,
+            userName:
+                user?.name ?? cast.firstOrNull?.character.name ?? 'someone',
+          );
     final examples = !exampleDialogue || npc == null
         ? ''
-        : exampleDialogueText(
+        : exampleDialogueText(npc.name, cardText(cardExampleDialogue(npcCard)));
+    final npcState = campaign.primaryNpcState;
+    final nature = npc == null
+        ? ''
+        : cardNatureText(
             npc.name,
-            fillCardMacros(
-              _allowedCardText(
-                    context,
-                    cardExampleDialogue(context.card(campaign.primaryNpcId)),
-                  ) ??
-                  '',
-              npcName: npc.name,
-              userName:
-                  user?.name ?? cast.firstOrNull?.character.name ?? 'someone',
-            ),
+            // Each field is refused whole, so no part of it is sent.
+            personality: [
+              cardText(jsonStrings(npcCard?['personality']).join('; ')),
+            ],
+            goals: [cardText(jsonStrings(npcCard?['goals']).join('; '))],
+            liveGoals: npcState?.goals.isNotEmpty ?? false,
+            livePursuit: npcState?.pursuit?.isNotEmpty ?? false,
           );
     final overused = variety && !opening
         ? overusedWording(
@@ -652,6 +663,7 @@ class DeviceTurnEngine {
         ),
         storyDetails: [
           storyDetailsText(cards.map(storyDetailsOf)),
+          nature,
           pronounsText(cards),
         ].where((section) => section.isNotEmpty).join('\n'),
         exampleDialogue: examples,
@@ -769,6 +781,7 @@ class DeviceTurnEngine {
         : newPlayerInstruction(
             jsonText(context.card(switched.from)?['name']),
             user?.name ?? '',
+            joined: switched.joined,
           );
     final prompt = loaded.turnPrompt(
       opening ? openingAction : playerInput,
@@ -4086,6 +4099,7 @@ class DeviceTurnEngine {
         successors: dead && !context.relationship
             ? await _successors(context)
             : const [],
+        canBringNew: dead && !context.relationship,
         self: player.name,
         others: [
           ?context.npc?.name,
@@ -4964,14 +4978,20 @@ class TurnCheck {
 
 /// A turn's prompt, and the active beat it asked the model about.
 /// What the narrator is told on the first turn after the player of [dead]
-/// carried on as [name] (#1330).
-String newPlayerInstruction(String dead, String name) =>
-    '[new player character]\n'
-    '$dead has died and stays dead. From this turn the player plays $name, '
-    'who was with them. Write $name as the player\'s character, as you wrote '
-    '$dead until now: do not decide what $name says or does beyond the '
-    'player\'s action. Do not bring $dead back, and do not have $dead speak '
-    'or act.';
+/// carried on as [name] (#1330), who [joined] the story only now or was with
+/// them.
+String newPlayerInstruction(String dead, String name, {bool joined = false}) {
+  final arrival = joined
+      ? 'who was not with them until now. Bring $name into the scene in a way '
+            'that fits the story.'
+      : 'who was with them.';
+  return '[new player character]\n'
+      '$dead has died and stays dead. $dead is dead even if the story so far '
+      'did not say so outright. From this turn the player plays $name, '
+      '$arrival Write $name as the player\'s character, as you wrote $dead '
+      'until now: do not decide what $name says or does beyond the player\'s '
+      'action. Do not bring $dead back, and do not have $dead speak or act.';
+}
 
 class DeviceTurnPrompt extends TurnPrompt {
   const DeviceTurnPrompt(

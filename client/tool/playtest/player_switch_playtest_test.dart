@@ -17,7 +17,8 @@
 // Also: AZERPG_PLAYTEST_MODEL (default Qwen4 35B), AZERPG_PLAYTEST_RUNS
 // (default 1), AZERPG_PLAYTEST_BUDGET (dollars, default 0.06),
 // AZERPG_PLAYTEST_OUT, AZERPG_PLAYTEST_REPLIES (where replies are written;
-// none without it).
+// none without it), AZERPG_PLAYTEST_NEWCOMER=yes (a saved character who was
+// not there takes over, instead of one of the campaign's NPCs).
 import 'dart:convert';
 import 'dart:io';
 
@@ -78,6 +79,16 @@ const _stories = <(String, String, String)>[
   ),
 ];
 
+/// The same deaths, and what a character who was not there types first.
+const _arrivals = <String>[
+  'I come down the harbor steps to see what the noise was.',
+  'I step out of the rain and take in what happened.',
+  'I call out from the next boat over and ask who needs help.',
+  'I knock and let myself in, looking for the courier.',
+  'I run toward the dust and shout to ask if anyone is left.',
+  'I turn into the alley with my staff raised.',
+];
+
 /// The first turn after the switch in [story], as the engine asks for it.
 Future<List<Map<String, String>>> _request(
   (String, String, String) story,
@@ -100,6 +111,17 @@ Future<List<Map<String, String>>> _request(
       'story': {'age': 30},
     },
   });
+  if (chosen == 'tovin') {
+    await database.put('characters', 'tovin', {
+      'id': 'tovin',
+      'name': 'Tovin',
+      'role': 'user',
+      'description': 'A travelling healer, new to the harbor.',
+      'extensions': {
+        'story': {'age': 27},
+      },
+    });
+  }
   final state = EngineStateStore(database);
   MechanicalState of(int hitPoints, List<String> conditions) =>
       MechanicalState.validate({
@@ -180,7 +202,13 @@ void main() {
       return;
     }
 
-    final requests = [for (final story in _stories) await _request(story)];
+    final stories = env['AZERPG_PLAYTEST_NEWCOMER'] == 'yes'
+        ? [
+            for (final (index, (_, death, _)) in _stories.indexed)
+              ('tovin', death, _arrivals[index]),
+          ]
+        : _stories;
+    final requests = [for (final story in stories) await _request(story)];
     final note = RegExp(r'\[new player character\]\n[^\n]*\n*');
     for (final request in requests) {
       expect(request.any((m) => note.hasMatch(m['content']!)), isTrue);
@@ -238,11 +266,12 @@ void main() {
             empty++;
             continue;
           }
-          final (chosen, _, action) = _stories[index];
+          final (chosen, _, action) = stories[index];
           replies.writeln(
             '## story ${index + 1} run $run '
             '${withNote ? 'with' : 'without'} the line, '
-            '${chosen == 'mira' ? 'Mira' : 'Edrin'}: $action\n'
+            '${const {'mira': 'Mira', 'npc-c': 'Edrin', 'tovin': 'Tovin'}[chosen]}: '
+            '$action\n'
             '${readTurnReply(raw).narration.isEmpty ? 'UNREAD: $raw' : readTurnReply(raw).narration}\n',
           );
         }

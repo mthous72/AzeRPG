@@ -1,17 +1,26 @@
 /// Carrying on as one of the campaign's other characters after the player's
 /// character dies (#1330).
 ///
-/// The chosen NPC becomes the player's character and the dead one stays in
-/// the campaign as one of its other NPCs. Each switch is kept on the campaign
+/// The chosen character, one of the campaign's NPCs or a saved player
+/// character who joins it, becomes the player's character, and the dead one
+/// stays in the campaign as one of its other NPCs. Each switch is kept on the campaign
 /// row with the turn it was made after, so restoring to an earlier turn takes
 /// it back.
 library;
 
 import '../../engine/engine.dart';
+import '../characters/character_copies.dart';
+import '../characters/character_card.dart';
+import '../characters/character_sheet_builder.dart';
+import '../characters/hidden_characters.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../local_database_api.dart';
+import '../places/card_places_copier.dart';
+import '../json_coerce.dart';
+import '../srd_rules_loader.dart';
 import 'campaign_cards.dart';
+import 'level_up_service.dart';
 
 /// The campaign row's switches, oldest first.
 const playerSwitchesKey = 'player_switches';
@@ -25,6 +34,7 @@ class PlayerSwitch {
     required this.wasPrimary,
     required this.wasFollowed,
     required this.experience,
+    this.joined = false,
   });
 
   /// The latest turn when the switch was made.
@@ -40,6 +50,9 @@ class PlayerSwitch {
 
   /// The XP [from] had, which [to] starts with.
   final int experience;
+
+  /// Whether [to] was not in the campaign before (#1330).
+  final bool joined;
 
   static PlayerSwitch? tryParse(Object? json) => switch (json) {
     {
@@ -57,6 +70,7 @@ class PlayerSwitch {
         wasPrimary: wasPrimary,
         wasFollowed: wasFollowed,
         experience: experience,
+        joined: (json as Map)['joined'] == true,
       ),
     _ => null,
   };
@@ -68,6 +82,7 @@ class PlayerSwitch {
     'was_primary': wasPrimary,
     'was_followed': wasFollowed,
     'experience': experience,
+    if (joined) 'joined': true,
   };
 }
 
@@ -126,7 +141,8 @@ Map<String, dynamic> _takenBack(
   final others = [
     for (final id in additionalNpcIds(campaign))
       if (id != made.from) id,
-    if (!toPrimary) made.to,
+    // One who joined with the switch leaves with it.
+    if (!toPrimary && !made.joined) made.to,
   ];
   final followed = [...followedNpcIds(campaign), if (made.wasFollowed) made.to];
   return _withCast(
@@ -137,8 +153,10 @@ Map<String, dynamic> _takenBack(
     followed: followed,
     cards: {
       made.from: ?_withRole(campaignCardCopy(campaign, made.from), 'user'),
-      made.to: ?_withRole(campaignCardCopy(campaign, made.to), 'npc'),
+      if (!made.joined)
+        made.to: ?_withRole(campaignCardCopy(campaign, made.to), 'npc'),
     },
+    without: made.joined ? made.to : null,
   );
 }
 
@@ -152,11 +170,12 @@ Map<String, dynamic> _withCast(
   required List<String> others,
   required List<String> followed,
   required Map<String, Map<String, dynamic>> cards,
+  String? without,
 }) {
   final copies = {
     if (campaign[characterCopiesKey] case final Map saved) ...saved,
     ...cards,
-  };
+  }..remove(without);
   final changed = {...campaign, 'user_character_id': player}
     ..remove('primary_npc_id')
     ..remove(additionalNpcIdsKey)
@@ -230,14 +249,95 @@ class PlayerSwitchException implements Exception {
   String toString() => message;
 }
 
+/// [card] raised to [level], with the app's choices for what each level
+/// leaves open, as a companion's are (#1136). One with no sheet, or already
+/// there, stays as it is.
+Map<String, dynamic> _raisedTo(
+  Map<String, dynamic> card,
+  int level,
+  SrdRules? rules,
+) {
+  var sheet = characterSheetOf(card);
+  if (sheet == null || rules == null || sheet.level >= level) return card;
+  try {
+    while (sheet!.level < level) {
+      final builder = CharacterSheetBuilder(rules: rules, initial: sheet)
+        ..startLevelUp()
+        ..fillNewChoices();
+      if (builder.level <= sheet.level) break;
+      sheet = builder.sheet;
+    }
+    final raised = cardWithSheet(card, sheet, rules);
+    final mechanical = raised['mechanical'] as Map<String, dynamic>;
+    // They arrive unhurt, with what their card carries: a level adds no gear.
+    mechanical['hit_points_current'] = mechanical['hit_points_maximum'];
+    if (card['mechanical'] case {'inventory': final List carried}) {
+      mechanical['inventory'] = carried;
+    }
+    return raised;
+  } catch (_) {
+    // A sheet that cannot be raised joins as it is, to edit by hand.
+    return card;
+  }
+}
+
 /// Makes switches in the device's campaigns.
 class PlayerSwitches {
   const PlayerSwitches(this._database);
 
   final LocalDatabaseApi _database;
 
+  /// The saved player characters who could join [campaignId] as the player's
+  /// character, by name. None whose name one of its characters has: the
+  /// story could not tell them apart.
+  Future<List<({String id, String name})>> newcomers(String campaignId) async {
+    final campaign = await _database.get('campaigns', campaignId);
+    if (campaign == null) return const [];
+    final members = await _members(campaign);
+    final taken = {for (final card in members.values) _nameOf(card)};
+    final hidden = await HiddenCharacters(_database).ids();
+    final found = distinctCharacters(
+      [
+        for (final row in await _database.list('characters'))
+          if (row['id'] case final String id)
+            if (row['role'] == 'user' &&
+                !members.containsKey(id) &&
+                !hidden.contains(id) &&
+                !isUnnamedCharacter(jsonText(row['name'])) &&
+                !taken.contains(_nameOf(row)))
+              row,
+      ],
+      (card) => card,
+      taken: [...members.values],
+    )..sort((a, b) => _nameOf(a).compareTo(_nameOf(b)));
+    return [
+      for (final row in found)
+        (id: row['id'] as String, name: jsonText(row['name']).trim()),
+    ];
+  }
+
+  static String _nameOf(Map<String, dynamic> card) =>
+      jsonText(card['name']).trim().toLowerCase();
+
+  /// The cards of [campaign]'s characters, by ID.
+  Future<Map<String, Map<String, dynamic>>> _members(
+    Map<String, dynamic> campaign,
+  ) async {
+    final cards = CampaignCards(_database);
+    return {
+      for (final id in [
+        campaign['user_character_id'],
+        campaign['primary_npc_id'],
+        ...additionalNpcIds(campaign),
+      ])
+        if (id is String && id.isNotEmpty)
+          id: ?await cards.cardIn(campaign, id),
+    };
+  }
+
   /// Has the player of [campaignId], whose character is dead, carry on as
-  /// its NPC [characterId]. Throws a [PlayerSwitchException] when that
+  /// [characterId]: one of its NPCs, or a saved player character who joins
+  /// it at the dead one's level. Throws a [PlayerSwitchException] when that
   /// cannot be done.
   Future<void> playAs(String campaignId, String characterId) async {
     final campaign = await _database.get('campaigns', campaignId);
@@ -253,17 +353,20 @@ class PlayerSwitches {
         'This campaign keeps its player character.',
       );
     }
+    if (characterId == from) {
+      throw const PlayerSwitchException('That character has died.');
+    }
     final wasPrimary = campaign['primary_npc_id'] == characterId;
     final others = additionalNpcIds(campaign);
-    if (characterId == from || (!wasPrimary && !others.contains(characterId))) {
-      throw const PlayerSwitchException(
-        'Only one of this campaign\'s characters can take over.',
-      );
-    }
+    final joined = !wasPrimary && !others.contains(characterId);
     final cards = CampaignCards(_database);
     final dead = await cards.cardIn(campaign, from);
-    final chosen = await cards.cardIn(campaign, characterId);
-    if (dead == null || chosen == null || chosen['role'] != 'npc') {
+    var chosen = joined
+        ? await _database.get('characters', characterId)
+        : await cards.cardIn(campaign, characterId);
+    if (dead == null ||
+        chosen == null ||
+        chosen['role'] != (joined ? 'user' : 'npc')) {
       throw const PlayerSwitchException('That character cannot be read.');
     }
     Future<Map<String, dynamic>?> stateRow(String id) =>
@@ -275,6 +378,27 @@ class PlayerSwitches {
     final chosenRow = await stateRow(characterId);
     if (isDead(_stateOf(chosen, chosenRow))) {
       throw PlayerSwitchException('${chosen['name']} has died.');
+    }
+    if (joined) {
+      final name = _nameOf(chosen);
+      final members = await _members(campaign);
+      if (members.values.any((card) => _nameOf(card) == name)) {
+        throw PlayerSwitchException(
+          'Another character in this campaign is already called '
+          '${chosen['name']}.',
+        );
+      }
+      SrdRules? rules;
+      try {
+        rules = await SrdRulesLoader.shared.load();
+      } on Object {
+        rules = null;
+      }
+      chosen = _raisedTo(
+        chosen,
+        characterSheetOf(dead)?.level ?? deadState.level ?? 1,
+        rules,
+      );
     }
     var latest = 0;
     for (final turn in await _database.listCampaignFields(
@@ -292,6 +416,7 @@ class PlayerSwitches {
       wasPrimary: wasPrimary,
       wasFollowed: followed.contains(characterId),
       experience: _experienceOn(dead, deadState),
+      joined: joined,
     );
     final switched = {
       ..._withCast(
@@ -320,6 +445,12 @@ class PlayerSwitches {
     final states = _withExperience(switched, characterId, made.experience, [
       ?chosenRow,
     ]);
+    // The places and lore kept with a newcomer's card come with them.
+    final places = joined
+        ? await CardPlacesCopier(_database).rowsFor(campaignId, [
+            characterId,
+          ], userName: jsonText(chosen['name']))
+        : const <LocalRow>[];
     await _database.applyChanges(
       LocalChanges(
         rows: [
@@ -330,6 +461,7 @@ class PlayerSwitches {
               id: row['id'] as String,
               payload: row,
             ),
+          ...places,
         ],
       ),
     );

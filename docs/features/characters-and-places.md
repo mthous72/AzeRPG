@@ -132,6 +132,11 @@ and direct mode, and reads the local database each time it opens
   [Turns on the device](play-and-story.md#turns-on-the-device)): its memories, its relationships, named after the
   other character, and the campaign's world facts, with the same rules for what only director
   mode shows.
+- The goals here are those play has set. The personality and goals on the NPC's card go to the story
+  model too, in the scene context (`client/lib/engine/src/card_nature.dart`, #1399): the
+  goals as what the NPC wanted when the story began, and only until play has set some. With just a
+  live pursuit they stay, with a line saying the pursuit wins. They are read from the campaign's copy, so an edit counts from the next
+  turn. The player character's are never sent.
 - It shows the NPC's private notes, an entry whose visibility is `director`, or a world fact
   whose status is `private` only in [director mode](play-and-story.md#director-mode).
 - Each campaign fact it lists has a **Pin** / **Unpin** button (#487); a hidden one only in

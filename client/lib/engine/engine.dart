@@ -13,6 +13,7 @@ library;
 export 'src/ability_generation.dart';
 export 'src/beat_transitions.dart';
 export 'src/campaign_cast.dart';
+export 'src/card_nature.dart';
 export 'src/campaign_facts.dart';
 export 'src/campaign_type.dart';
 export 'src/character_sheet.dart';

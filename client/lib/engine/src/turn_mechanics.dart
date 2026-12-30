@@ -775,7 +775,11 @@ class UseMenu {
     this.dead = false,
     this.revivals = const [],
     this.successors = const [],
+    this.canBringNew = false,
   });
+
+  /// Whether a saved or new player character can take over (#1330).
+  final bool canBringNew;
 
   /// The characters the player of a dead character can carry on as (#1330).
   final List<({String id, String name})> successors;

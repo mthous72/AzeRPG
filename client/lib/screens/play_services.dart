@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/campaigns/campaign_store.dart';
 import '../services/campaigns/arc_service.dart';
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_characters_service.dart';
@@ -54,6 +55,7 @@ class PlayServices {
     this.characters,
     this.playStyle,
     this.levelUps,
+    this.campaignStore,
     this.arcs,
     this.contentLimits,
     this.houseRules,
@@ -91,6 +93,9 @@ class PlayServices {
   final CampaignCharactersService? characters;
   final PlayStyleService? playStyle;
   final LevelUpService? levelUps;
+
+  /// Saves a character made to take over after a death (#1330).
+  final CampaignStore? campaignStore;
   final ArcService? arcs;
   final ContentLimitsService? contentLimits;
   final HouseRulesService? houseRules;
@@ -151,6 +156,7 @@ class PlayServices {
     characters: characters,
     playStyle: playStyle,
     levelUps: levelUps,
+    campaignStore: campaignStore,
     arcs: arcs,
     contentLimits: contentLimits,
     relationshipPace: relationshipPace,

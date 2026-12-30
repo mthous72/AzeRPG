@@ -339,16 +339,23 @@ direct turn needs both of its characters (`context_character_missing`).
 
 The note that says they died offers to undo the last turn, to have someone
 who can revive them do it (#1126), to carry on without them, or to **play as
-someone else** (#1330): any living main or other NPC of the campaign.
+someone else** (#1330): any living main or other NPC of the campaign, or a
+new character: a saved player character who is not in the campaign, or one
+made then.
 
 - The chosen NPC becomes the player character. The dead one stays in the
   campaign as one of its other NPCs. Choosing the main NPC leaves the
   campaign without one.
 - The new character has the dead one's XP. Gear and coin stay with the body.
+- One who joins the campaign is raised to the dead one's level, with the
+  app's choices for what each level leaves open. They bring what their own
+  card carries. Their name must differ from everyone's in the campaign. The
+  places and lore kept with their card are added.
 - The next turn tells the narrator who died and who the player now plays.
 - The age limits read whoever is the player, so they apply to the new one.
 - Each switch is kept on the campaign with the turn it was made after.
-  Undoing, or restoring, to before that turn takes it back.
+  Undoing, or restoring, to before that turn takes it back, and one who
+  joined with it leaves the campaign. Their saved card stays.
 
 Relationship campaigns and game master stories do not offer it, and Story (no
 dice) has no dice deaths.
