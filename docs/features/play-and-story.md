@@ -482,7 +482,21 @@ In a relationship campaign the player can follow the relationship while playing
   how the last turn moved it, with no numbers: for example "Mara is warming to you (closer this
   turn)". The bands are *hostile* (-1.0 to -0.5), *wary* (to -0.15), *unsure* (between -0.15 and
   0.15, and before any score), *warming* (from 0.15) and *close* (from 0.5). The move is worked out
-  from the NPC's update history, so it follows a restore.
+  from the NPC's update history, so it follows a restore. In a campaign with a kind the bands and
+  scores are the same, and the words fit the kind (#1147), here and on the NPC state page:
+
+  | Kind | Hostile | Wary | Warming | Close |
+  | --- | --- | --- | --- | --- |
+  | Open | is hostile toward you | is wary of you | is warming to you | is close to you |
+  | Friendship | is hostile toward you | is wary of you | likes you | cares deeply about you |
+  | Romance | is bitter toward you | is guarded with you | is falling for you | is in love with you |
+  | Rivalry | despises you | distrusts you | is coming to respect you | respects you |
+  | Family | is bitter toward you | is guarded with you | is opening up to you | is devoted to you |
+
+  Between wary and warming every kind says "is unsure about you". A rivalry's move is "on better
+  terms" or "on worse terms" instead of "closer" or "more distant". A followed character's line has
+  the words of an open campaign, as the kind is about the primary NPC, and what the story model is
+  told does not change with the kind.
 - **After a turn.** Nothing is listed below the story about the NPC, not even
   `Applied state updates: N` ([#479](https://github.com/mthous72/AzeRPG/issues/479)): the story
   shows how the NPC feels, and the status line above tracks the relationship. Before #479 each

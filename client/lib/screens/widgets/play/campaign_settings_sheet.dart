@@ -78,6 +78,7 @@ class CampaignSettingsServices {
     this.onMakeDefaults,
     this.firstUse,
     this.onPlayStyleSaved,
+    this.onRelationshipKindSaved,
     this.onModelSaved,
     this.editCharacter,
   });
@@ -106,6 +107,10 @@ class CampaignSettingsServices {
 
   /// The play style changed: the status lines and checks depend on it.
   final Future<void> Function()? onPlayStyleSaved;
+
+  /// Called once the kind of relationship is saved: the status line's words
+  /// depend on it (#1147).
+  final Future<void> Function()? onRelationshipKindSaved;
 
   /// The model was saved: the provider may have changed.
   final Future<void> Function()? onModelSaved;
@@ -201,6 +206,7 @@ class CampaignSettingsSheet extends StatelessWidget {
                   body: _RelationshipKindPanel(
                     campaignId: s.campaignId,
                     service: s.relationshipKind!,
+                    onKindSaved: s.onRelationshipKindSaved,
                     current: current,
                   ),
                 ),
@@ -757,10 +763,12 @@ class _RelationshipKindPanel extends StatefulWidget {
     required this.campaignId,
     required this.service,
     required this.current,
+    this.onKindSaved,
   });
 
   final String campaignId;
   final RelationshipKindService service;
+  final Future<void> Function()? onKindSaved;
   final RelationshipKindView current;
 
   @override
@@ -815,10 +823,10 @@ class _RelationshipKindPanelState extends State<_RelationshipKindPanel> {
       RelationshipKindChoice(
         value: _view.kind,
         romanceProblem: _view.romanceProblem,
-        onChanged: (kind) => _save(
-          () => widget.service.setKind(widget.campaignId, kind),
-          'Kind of relationship saved.',
-        ),
+        onChanged: (kind) => _save(() async {
+          await widget.service.setKind(widget.campaignId, kind);
+          await widget.onKindSaved?.call();
+        }, 'Kind of relationship saved.'),
       ),
       RelationshipStatusChoice(
         kind: _view.kind,
