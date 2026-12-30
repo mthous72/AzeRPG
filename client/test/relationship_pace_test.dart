@@ -157,15 +157,15 @@ void main() {
       expect(score(after), closeTo(rise * bondSteps, 1e-4));
       expect(bondedRecently(after, 'Ari'), isTrue);
       final next = turned(after, judged(after, saved, bondable: false));
-      // The judge said the move was small, so half a turn.
-      expect(score(next) - score(after), closeTo(rise / 2, 1e-4));
+      // A warm turn above neutral counts whole, however small (#1142).
+      expect(score(next) - score(after), closeTo(rise, 1e-4));
     });
 
     test('is hard to lose afterwards', () {
       final bonded = turned(start, judged(start, saved));
       expect(bondFloor(bonded, 'Ari'), score(bonded));
       final hurt = turned(bonded, scoreOf(-1));
-      expect(score(bonded) - score(hurt), closeTo(rise / 2, 1e-4));
+      expect(score(bonded) - score(hurt), closeTo(rise, 1e-4));
     });
 
     test('does not count a turn that moved them apart', () {

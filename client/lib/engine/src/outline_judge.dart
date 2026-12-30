@@ -264,7 +264,11 @@ applyJudge(
       if (move == warmer && before >= 0) furthest = rise;
       if (move == colder && before > 0) furthest = rise * fallPerRise;
     }
-    final by = judge.large ? furthest : furthest / 2;
+    // A climb above neutral is small already: halved, a turn whose reply left
+    // the score out would count for less than one that gave it.
+    final whole =
+        judge.large || (rise != null && move == warmer && before >= 0);
+    final by = whole ? furthest : furthest / 2;
     final score = (before + (move == warmer ? by : -by)).clamp(-1.0, 1.0);
     fill = {
       'type': npcStateProposal,

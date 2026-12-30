@@ -237,6 +237,28 @@ void main() {
       );
     });
 
+    test('with a pace, a small climb above neutral is a whole one (#1142)', () {
+      double filled(double from, String move) =>
+          scores(
+                applyJudge(
+                  const [],
+                  JudgeReply(move: move),
+                  offeredBeatId: null,
+                  playerName: 'Ari',
+                  npcName: 'Edrin',
+                  relationships: {'Ari': from},
+                  rise: 0.01,
+                ).proposals,
+              )['Ari']!
+              as double;
+
+      expect(filled(0.0, 'warmer'), 0.01);
+      expect(filled(0.2, 'warmer'), 0.21);
+      // A fall, and the way back to neutral, are as they were.
+      expect(filled(0.2, 'colder'), 0.18);
+      expect(filled(-0.2, 'warmer'), -0.125);
+    });
+
     test('knows whether a turn moved the two apart (#1306)', () {
       bool apart(List<Map<String, dynamic>> proposals, [JudgeReply? judge]) =>
           movedApart(
