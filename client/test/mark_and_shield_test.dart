@@ -165,6 +165,21 @@ void main() {
     });
   }
 
+  test('a shot given as made with the mark is still made', () {
+    final reply = jsonEncode({
+      'check': null,
+      'attacks': [
+        {'attacker': 'Ari', 'target': 'Ogre', 'with': "Hunter's Mark"},
+      ],
+    });
+    final shot = FightPlan.read(reply)!.heard('I mark it and shoot.');
+    expect(shot.attacks.single.using, isNull);
+    expect(shot.casts.single.on, ['Ogre']);
+    final quiet = FightPlan.read(reply)!.heard('I mark the ogre.');
+    expect(quiet.attacks, isEmpty);
+    expect(quiet.casts.single.spell, "Hunter's Mark");
+  });
+
   test('a higher slot holds the two of them longer', () {
     int? until(String spell, int slot) =>
         cast(spell, {

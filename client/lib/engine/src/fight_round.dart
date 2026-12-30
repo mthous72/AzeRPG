@@ -17,7 +17,7 @@ import 'ability_generation.dart' show finalScores;
 import 'character_sheet.dart';
 import 'check_advantage.dart' show CheckPenalty;
 import 'class_resources.dart';
-import 'check_decision.dart' show checkAbilities, checkSeed;
+import 'check_decision.dart' show checkAbilities, checkSeed, namesAttack;
 import 'check_stats.dart';
 import 'class_powers.dart';
 import 'concentration.dart';
@@ -138,25 +138,36 @@ class FightPlan {
 
   /// This plan without the attunements [action] does not say (see
   /// [saysAttuning]). Ending one needs no such word.
-  FightPlan heard(String action) => saysAttuning(action)
-      ? this
-      : FightPlan(
-          attacks: attacks,
-          foes: foes,
-          holding: holding,
-          inspire: inspire,
-          attacksNeedCheck: attacksNeedCheck,
-          cover: cover,
-          longRange: longRange,
-          gear: gear,
-          casts: casts,
-          orders: orders,
-          powers: powers,
-          attune: [
-            for (final one in attune)
-              if (!one.on) one,
-          ],
-        );
+  ///
+  /// An attack given as made with Hex or Hunter's Mark is one with a weapon,
+  /// when [action] says they attack, and else only the cast (#1134).
+  FightPlan heard(String action) {
+    final struck = namesAttack(action);
+    final attuning = saysAttuning(action);
+    return FightPlan(
+      attacks: [
+        for (final attack in attacks)
+          if (!isMarkSpell(attack.using))
+            attack
+          else if (struck)
+            (attacker: attack.attacker, target: attack.target, using: null),
+      ],
+      foes: foes,
+      holding: holding,
+      inspire: inspire,
+      attacksNeedCheck: attacksNeedCheck,
+      cover: cover,
+      longRange: longRange,
+      gear: gear,
+      casts: casts,
+      orders: orders,
+      powers: powers,
+      attune: [
+        for (final one in attune)
+          if (attuning || !one.on) one,
+      ],
+    );
+  }
 
   /// This plan with its attacks waiting on the check (#1112).
   FightPlan needingCheck() => FightPlan(
@@ -336,8 +347,10 @@ class FightPlan {
       },
       attacksNeedCheck: needs is bool ? needs : null,
       attacks: [
+        // A mark's is settled by the action's words, in [heard].
         for (final attack in attacks)
-          if (!isHoldingSpell(attack.using)) attack,
+          if (!isHoldingSpell(attack.using) || isMarkSpell(attack.using))
+            attack,
       ],
       holding: {
         if (reply['holding'] case final List listed)

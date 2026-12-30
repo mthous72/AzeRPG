@@ -150,8 +150,11 @@ final _obstacle = RegExp(
 final _attackWord = RegExp(
   r'\b(attack|attacks|stab|stabs|strike|strikes|swing (at|my)|slash|slashes'
   r'|shoot|shoots|fire|cut|cuts|charge|charges|punch|punches|lunge|lunges'
-  r'|drive|slit|thrust|hit|hits|throw|throws|hurl|smash|bash|kick|kicks|knock|knocks|shove|shoves|push|pushes|tackle|tackles|club|hack)\b',
+  r'|loose|looses|drive|slit|thrust|hit|hits|throw|throws|hurl|smash|bash|kick|kicks|knock|knocks|shove|shoves|push|pushes|tackle|tackles|club|hack)\b',
 );
+
+/// Whether [action] says someone attacks.
+bool namesAttack(String action) => _attackWord.hasMatch(action.toLowerCase());
 
 /// Whether [action] names something to get past before it names an attack,
 /// such as leaping a chasm and then stabbing (#1112). Cheap models often ask

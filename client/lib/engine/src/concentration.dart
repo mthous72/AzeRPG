@@ -446,6 +446,10 @@ const holdingSpells = <String, HoldingSpell>{
   'web': HoldingSpell('dexterity', ['restrained'], area: true, stays: true),
 };
 
+/// Whether [spell] is Hex or Hunter's Mark.
+bool isMarkSpell(String? spell) =>
+    spell != null && (_holding(spell)?.marks ?? false);
+
 /// Whether [spell] is one of [holdingSpells].
 bool isHoldingSpell(String? spell) => spell != null && _holding(spell) != null;
 
