@@ -198,7 +198,7 @@ Played the same day, same stories and model:
 
 2026-12-30, `client/tool/playtest/stock_names_playtest_test.dart`. Models give new people the same
 few names. `stock_names.dart` lists 34 of them. Drafts are asked for without them, and any that
-comes back is swapped in code. Narration gets a note after the player's action, about 200 tokens.
+comes back is swapped in code. Narration gets a note after the player's action, about 155 tokens.
 Results that hold a listed name their request did not:
 
 | | Qwen4 35B before | after | DeepSeek V4.1 Flash before | after |
