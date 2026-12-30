@@ -526,6 +526,35 @@ class Encounter {
   final Hazard? hazard;
 }
 
+/// How long a rest the player starts is meant to be (#1326).
+abstract final class RestLength {
+  static const short = 'short';
+  static const long = 'long';
+}
+
+/// A rest an encounter broke off (#1326): [hours] whole hours in, with the
+/// [party] who were resting, by name. A short rest so broken gives nothing;
+/// a long one gives what a short rest does once an hour has passed (SRD
+/// 5.2.1, Interrupting the Rest).
+class BrokenRest {
+  const BrokenRest(this.length, {this.hours = 0, this.party = const []});
+
+  final String length;
+  final int hours;
+  final List<String> party;
+
+  bool get givesShortRest => length == RestLength.long && hours >= 1;
+
+  /// The time that passed: half an hour when not one was finished, which is
+  /// AzeRPG's own.
+  int get minutes => hours < 1 ? 30 : hours * 60;
+
+  /// What the player is told.
+  String get notice =>
+      'The $length rest is broken off '
+      '${hours < 1 ? 'within the hour and gives nothing' : 'after $hours ${hours == 1 ? 'hour' : 'hours'}'}.';
+}
+
 /// A turn's roll: the scene it was made for, or null when the story has not
 /// scored it yet, and what came of it.
 class EncounterRoll {
@@ -535,6 +564,7 @@ class EncounterRoll {
     this.encounter,
     this.requested = false,
     this.score,
+    this.broken,
   });
 
   /// This roll, with the answer [score] its [scene] was read from.
@@ -544,7 +574,11 @@ class EncounterRoll {
     encounter: encounter,
     requested: requested,
     score: score,
+    broken: broken,
   );
+
+  /// The rest this roll's [encounter] breaks off, or null.
+  final BrokenRest? broken;
 
   /// The answer to this turn's score request, or null when there was none.
   final SceneScore? score;
@@ -566,11 +600,25 @@ EncounterRoll rollEncounter(
   int? level,
   List<int> companions = const [],
   bool requested = false,
+  // The rest the player starts this turn (#1326), and who rests.
+  String? rest,
+  List<String> party = const [],
 }) {
   if (requested) {
     return _requestedEncounter(scene, turnId, monsters, level, companions);
   }
   if (scene == null) return const EncounterRoll();
+  if (rest != null) {
+    return _restEncounter(
+      scene,
+      turnId,
+      rest,
+      party,
+      monsters,
+      level,
+      companions,
+    );
+  }
   final chance = encounterChance(scene);
   final random = PyRandom(checkSeed('$turnId:encounter'));
   // Out of a million, so the roll is exact on every platform.
@@ -587,6 +635,61 @@ EncounterRoll rollEncounter(
   return EncounterRoll(
     scene: scene,
     chance: chance,
+    encounter: kind == EncounterKind.creature
+        ? _drawCreature(scene, random, monsters, level, companions)
+        : Encounter(
+            kind,
+            hazard: kind == EncounterKind.hazard
+                ? drawHazard(scene.terrain, scene.danger, random)
+                : null,
+          ),
+  );
+}
+
+/// What breaks a rest (SRD 5.2.1: rolling Initiative or taking damage), so
+/// never a mere sign of danger.
+const _restBreakers = [
+  EncounterKind.creature,
+  EncounterKind.foes,
+  EncounterKind.hazard,
+];
+
+/// The roll for a turn that starts a [rest] (#1326), in place of the turn's
+/// own. The odds are AzeRPG's own: a short rest is interrupted as often as a
+/// turn meets an encounter, and a long one twice as often.
+EncounterRoll _restEncounter(
+  SceneDanger scene,
+  String turnId,
+  String rest,
+  List<String> party,
+  List<SrdMonster> monsters,
+  int? level,
+  List<int> companions,
+) {
+  final long = rest == RestLength.long;
+  final chance = math.min(
+    encounterChance(scene) * (long ? 2 : 1),
+    maxEncounterChance,
+  );
+  final random = PyRandom(checkSeed('$turnId:rest'));
+  if (random.randint(0, 999999) >= chance * 1000000) {
+    return EncounterRoll(scene: scene, chance: chance);
+  }
+  var point = random.randint(
+    1,
+    _restBreakers.fold(0, (sum, k) => sum + k.weightAt(scene.danger)),
+  );
+  final kind = _restBreakers.firstWhere(
+    (kind) => (point -= kind.weightAt(scene.danger)) <= 0,
+  );
+  return EncounterRoll(
+    scene: scene,
+    chance: chance,
+    broken: BrokenRest(
+      rest,
+      hours: long ? random.randint(0, 7) : 0,
+      party: party,
+    ),
     encounter: kind == EncounterKind.creature
         ? _drawCreature(scene, random, monsters, level, companions)
         : Encounter(
@@ -704,19 +807,26 @@ String _cast(Encounter encounter) {
 String sceneDangerText(EncounterRoll roll, {HazardRoll? struck}) {
   final encounter = roll.encounter;
   if (encounter == null) return '';
+  final broken = roll.broken;
+  // Said first, so that the reply does not narrate the rest finished.
+  final rest = broken == null
+      ? ''
+      : 'The characters settle down for a ${broken.length} rest, and it is '
+            'broken off ${broken.hours < 1 ? 'before an hour has passed' : 'about ${broken.hours} ${broken.hours == 1 ? 'hour' : 'hours'} in'}. '
+            'Do not narrate the rest as finished, and propose no rest.\n';
   if (struck != null) {
-    return 'Something unexpected happens this turn, rolled by the engine: the place itself turns on the characters, and ${struck.hazard.trigger}. '
+    return '${rest}Something unexpected happens this turn, rolled by the engine: the place itself turns on the characters, and ${struck.hazard.trigger}. '
         '${struck.who} ${struck.saved! ? 'makes the saving throw and takes half the harm' : 'fails the saving throw and takes its full harm'}.\n'
         'Bring it into this reply as part of the story, fitting the place and what has happened. It strikes now and is then over. '
         'This is final and any damage is already applied: do not propose damage for it, never state a number, and never mention that the engine chose it.';
   }
   final monster = encounter.monster;
-  return 'Something unexpected happens this turn, ${roll.requested ? 'asked for by the player' : 'rolled by the engine'}: ${encounter.kind.instruction}'
+  return '${rest}Something unexpected happens this turn, ${roll.requested ? 'asked for by the player' : 'rolled by the engine'}: ${encounter.kind.instruction}'
       '${monster == null ? '' : _cast(encounter)}\n'
       'Bring it into this reply as part of the story, fitting the place and what has happened, '
       'and end while it is still unfolding so the characters can answer it. Do not resolve it, '
       'and never mention that the engine chose it. '
-      '${roll.requested ? 'It must happen in this reply, and not only as a sound or a hint.' : 'Only if this turn\'s action has just moved the characters to a safe or intimate moment, keep it to a distant hint.'}';
+      '${roll.requested || broken != null ? 'It must happen in this reply, and not only as a sound or a hint.' : 'Only if this turn\'s action has just moved the characters to a safe or intimate moment, keep it to a distant hint.'}';
 }
 
 /// The most of the last reply a score request carries: its end, where the
@@ -729,13 +839,18 @@ const sceneScorePassageLimit = 1500;
 List<ChatMessage> sceneScoreMessages({
   required String playerInput,
   required String narration,
+  // Ask whether the action starts a rest (#1326), in a campaign with rules.
+  bool rest = false,
 }) {
   var passage = narration.trim();
   if (passage.length > sceneScorePassageLimit) {
     passage = passage.substring(passage.length - sceneScorePassageLimit);
   }
   return [
-    ChatMessage('system', sceneScoreInstructions),
+    ChatMessage(
+      'system',
+      rest ? sceneScoreRestInstructions : sceneScoreInstructions,
+    ),
     ChatMessage('user', 'Passage: $passage\nAction: ${playerInput.trim()}'),
   ];
 }
@@ -762,12 +877,22 @@ final sceneScoreInstructions =
     'or is about to strike. Memories, worry and talk of danger do not count.\n'
     'terrain: one of ${sceneTerrains.join(', ')}, or leave it out.';
 
+/// [sceneScoreInstructions] with the question of a rest (#1326) added.
+final sceneScoreRestInstructions =
+    '${sceneScoreInstructions.replaceFirst('"terrain": "<terrain>"}', '"terrain": "<terrain>", "rest": "<rest>"}')}\n'
+    'rest: "long" when in the action they lie down to sleep for the night, or '
+    'set out to rest for many hours; "short" when they stop to rest for about '
+    'an hour; "none" otherwise. A pause, a drink, a talk, sitting down or '
+    'only speaking of rest is "none". Where they rest, answer place and '
+    'threat for that spot.';
+
 /// A scene's score, read from an answer to [sceneScoreMessages].
 typedef SceneScore = ({
   double danger,
   String place,
   String threat,
   String? terrain,
+  String? rest,
 });
 
 /// The score in [reply], or null.
@@ -790,6 +915,11 @@ SceneScore? readSceneScore(String reply) {
           place: place!,
           threat: threat!,
           terrain: _terrain(json['terrain']),
+          rest: switch (word(json['rest'])) {
+            RestLength.short => RestLength.short,
+            RestLength.long => RestLength.long,
+            _ => null,
+          },
         );
       }
     } on FormatException {
@@ -814,6 +944,8 @@ Map<String, dynamic>? sceneDangerAfter(EncounterRoll roll) {
     'threat': ?roll.score?.threat,
     'terrain': ?roll.scene?.terrain,
     'chance': double.parse(roll.chance.toStringAsFixed(4)),
+    if (roll.broken case final broken?)
+      'broken_rest': {'length': broken.length, 'hours': broken.hours},
     if (encounter != null)
       'encounter': {
         'kind': encounter.kind.word,
