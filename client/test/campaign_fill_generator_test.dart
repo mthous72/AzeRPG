@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart'
-    show explicitModeBuild, nonSexualRule, sexualContentCode;
+    show explicitModeBuild, nonSexualRule, sexualContentCode, stockNameRule;
 import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
@@ -658,6 +658,32 @@ void main() {
         'Favor NPC reactions',
       );
     });
+
+    test(
+      'an invented stock name is swapped, a given one kept (#1442)',
+      () async {
+        reply = jsonEncode({
+          ...answer,
+          'premise': 'Ari and Bram seek Maren Voss.',
+        });
+        final result = await generator().fillEmpty(
+          cards: const [
+            {'role': 'npc', 'name': 'Bram', 'description': 'A cook'},
+          ],
+          fields: const {CampaignField.title: 'The Voss Letters'},
+        );
+
+        expect(
+          result[CampaignField.premise],
+          matches(RegExp(r'^Ari and Bram seek (?!Maren)\w+ Voss\.$')),
+        );
+        expect(result[CampaignField.playStyle], 'narrative');
+        final system =
+            jsonDecode(requests.single.body)['messages'].first['content']
+                as String;
+        expect(system, contains(stockNameRule(inUse: {'bram', 'voss'})));
+      },
+    );
 
     test('the prompt describes custom instructions', () async {
       await generator().suggest(

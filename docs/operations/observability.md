@@ -86,6 +86,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `opening_idea_ms` | How long the call for openings took, in milliseconds. |
 | `opening_idea_failed` | `true` when that call failed or could not be read, so the opening went without one. |
 | `overused_wordings` | How many overused phrases, first words, gestures and endings the turn was told to leave out. A count: never the words. |
+| `stock_names_said` | How many of the names a model must not invent (#1442) the narration gave someone or something new. A count: never the names. |
 | `duration_ms` | Time from the start of the turn until it ended. |
 | `error_type` | Only for `client_unexpected`: the exception type, never its message. |
 | `opening` | Present only on a campaign's opening turn: `card` (a card's greeting as written: offline mode, and direct mode before #477), `rewritten` (a card's greeting rewritten by the model, direct mode, #477), `generated` (written by the model with no greeting, direct mode) or `template` (offline mode). Kept on replay. |

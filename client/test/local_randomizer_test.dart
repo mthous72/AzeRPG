@@ -66,11 +66,12 @@ void main() {
     expect(characterAge(draft), isNull);
   });
 
-  test('no roll has sexual words', () {
+  test('no roll has sexual words or a stock name (#1442)', () {
     final randomizer = LocalCharacterRandomizer();
     for (var seed = 0; seed < 500; seed++) {
       final draft = randomizer.generate(seed: seed, role: 'npc');
       expect(hasSexualContent('$draft'), isFalse, reason: 'seed $seed');
+      expect(stockNamesIn(draft), isEmpty, reason: 'seed $seed');
     }
   });
 }

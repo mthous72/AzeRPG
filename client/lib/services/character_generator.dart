@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import '../engine/engine.dart' show withFillRules;
+import '../engine/engine.dart'
+    show StockNameSwapper, withFillRules, withStockNameRule;
 import 'characters/character_import_service.dart';
 import 'inference_client.dart';
 import 'model_router.dart';
@@ -78,7 +79,10 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
         schema: _schema,
         model: task.modelOrDefault,
         systemPrompt: withFillRules(
-          'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
+          withStockNameRule(
+            'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
+            concept,
+          ),
         ),
         userMessage:
             'Create a $role character from this concept: ${concept.trim()}',
@@ -88,9 +92,10 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
       // A free limit's message names the provider's limits (#448).
       throw await task.explain(error);
     }
-    final generated = jsonDecode(
-      CharacterImportService.stripCodeFence(raw),
-    ) as Map<String, dynamic>;
+    final reply = jsonDecode(CharacterImportService.stripCodeFence(raw));
+    // A stock name the model gave anyone is swapped (#1442).
+    final generated =
+        StockNameSwapper(concept).clean(reply) as Map<String, dynamic>;
     generated['role'] = role;
     generated['provenance'] = {
       'source_format': 'generated',

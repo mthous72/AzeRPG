@@ -12,7 +12,7 @@
 //   AZERPG_PLAYTEST_MODEL     model ID (default: the app's default model)
 //   AZERPG_PLAYTEST_LABEL     before, after or another word for the report
 //   AZERPG_PLAYTEST_ONLY      comma-separated parts: character, fill,
-//                             outline, narration
+//                             outline, narration, opening
 //   AZERPG_PLAYTEST_PARALLEL  requests at once (default 16)
 //   AZERPG_PLAYTEST_OUT       the folder for the report (default
 //                             ../thoughts/shared/playtests)
@@ -45,17 +45,7 @@ import '../../test/support/fakes.dart';
 import '../../test/support/memory_database.dart';
 import '../../test/support/model_router.dart';
 
-/// The names of the issue, kept here so the baseline runs on code that has
-/// no list.
-const _listed = [
-  'Marta', 'Corvin', 'Corbin', 'Mara', 'Caelum', 'Corvus', 'Lysandra', //
-  'Nyx', 'Isolde', 'Kaela', 'Kael', 'Sylas', 'Silas', 'Bram', 'Borin',
-  'Lyra', 'Lysa', 'Hemlock', 'Vorlag', 'Elara', 'Heston', 'Thalric',
-  'Vaelen', 'Valerius', 'Alaric', 'Lissa', 'Voss', 'Theron', 'Nyxara',
-  'Kaelen', 'Caelen', 'Aldric', 'Vance', 'Maren',
-];
-
-final _listedName = RegExp('\\b(?:${_listed.join('|')})\\b');
+final _listedName = RegExp('\\b(?:${stockNames.join('|')})\\b');
 
 typedef _Story = ({
   String title,
@@ -138,7 +128,7 @@ void main() {
   final label = or('AZERPG_PLAYTEST_LABEL', 'run');
   final only = or(
     'AZERPG_PLAYTEST_ONLY',
-    'character,fill,outline,narration',
+    'character,fill,outline,narration,opening',
   ).split(',').map((part) => part.trim()).toSet();
   final parallel = int.parse(or('AZERPG_PLAYTEST_PARALLEL', '16'));
   final out = or('AZERPG_PLAYTEST_OUT', '../thoughts/shared/playtests');
@@ -233,7 +223,7 @@ void main() {
         return jsonEncode(draft.json);
       }
 
-      Future<String> narration(int n) async {
+      Future<String> turn(int n, {bool opening = false}) async {
         final story = _stories[n % _stories.length];
         final (database, id) = await campaign(story);
         final provider = DirectTurnProvider(
@@ -245,7 +235,8 @@ void main() {
         await for (final event in provider.stream(
           TurnTrace('names-$n'),
           campaignId: id,
-          playerInput: _actions[n % _actions.length],
+          playerInput: opening ? '' : _actions[n % _actions.length],
+          opening: opening,
           turnId: 'names-$n',
         )) {
           if (event case TurnNarration(text: final part)) text.write(part);
@@ -258,7 +249,8 @@ void main() {
         'outline': (10, outline),
         'fill': (20, fill),
         'character': (60, character),
-        'narration': (120, narration),
+        'narration': (120, turn),
+        'opening': (30, (n) => turn(n, opening: true)),
       };
       String sourceOf(String part, int n) => switch (part) {
         'character' => _concepts[n % _concepts.length],

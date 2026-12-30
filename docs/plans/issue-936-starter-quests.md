@@ -23,7 +23,7 @@ This plan was written from the code on `main` at `427a441`.
 1. **The quests are bundled data**, `client/assets/starter_quests/starter_quests.json`: for each
    quest the text the player sees, the campaign settings, one hero and one NPC. Both quests are
    original text, licensed with the app (`CREDITS.md` has a line).
-2. **The D&D adventure, *The Lantern Road*.** Hero: Rurik Vance, a level 1 human fighter
+2. **The D&D adventure, *The Lantern Road*.** Hero: Rurik Stroud, a level 1 human fighter
    (soldier background, standard array, chain mail), with a full SRD sheet built with the sheet
    builder. NPC: Sister Odalys Thorne, who hires him to carry a humming brass lantern-box across
    a marsh. Played as D&D 5e, standard engine rules, saved default settings apply.

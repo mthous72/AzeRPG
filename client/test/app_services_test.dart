@@ -2,6 +2,8 @@
 // get (#152).
 import 'dart:convert';
 
+import 'package:azerpg_client/engine/engine.dart'
+    show inventedStockNames, stockNameRule;
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
     show previousDefaultModel;
 import 'package:azerpg_client/main.dart';
@@ -230,5 +232,45 @@ void main() {
       'source_format': 'generated',
       'generator': 'openrouter_direct',
     });
+  });
+
+  test('a generated character has no invented stock name (#1442)', () async {
+    final keyStore = InMemorySecureKeyStore();
+    await keyStore.writeOpenRouterKey('sk-or-v1-test');
+    late String sent;
+    final generator = OpenRouterCharacterGenerator(
+      OpenRouterClient(
+        model: previousDefaultModel,
+        keyStore: keyStore,
+        httpClient: MockClient((request) async {
+          sent = request.body;
+          final character = jsonEncode({
+            'name': 'Captain Maren Voss',
+            'description': 'Maren sails with Silas.',
+            'role': 'npc',
+          });
+          return http.Response(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': character},
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      ),
+    );
+
+    final made = await generator.generate(
+      role: 'npc',
+      concept: 'a captain who sails with her brother silas',
+    );
+
+    expect(inventedStockNames(made), {'silas'});
+    final first = (made['name'] as String).split(' ')[1];
+    expect(made['description'], '$first sails with Silas.');
+    expect(sent, contains(stockNameRule(inUse: {'silas'})));
   });
 }

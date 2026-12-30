@@ -448,7 +448,7 @@ void main() {
     );
 
     String character(String description) =>
-        jsonEncode({'name': 'Mara', 'description': description});
+        jsonEncode({'name': 'Ilse', 'description': description});
 
     test('sends no sexual concept', () async {
       final asked = client(character('An innkeeper.'));
@@ -466,7 +466,7 @@ void main() {
             client(character('A seductive innkeeper.'), refuses: refuses),
           ).generate(role: 'npc', concept: 'An innkeeper');
       await expectLater(ask(refuses: true), refused);
-      expect((await ask(refuses: false))['name'], 'Mara');
+      expect((await ask(refuses: false))['name'], 'Ilse');
     });
 
     test('the instructions ask for none', () {

@@ -223,7 +223,7 @@ class SpeakerCast {
 /// of a campaign, so it can be cached).
 const speakerTagContract =
     'Speaker tags: write a hidden tag immediately before the opening quote mark of every line a character speaks aloud, '
-    'such as {{c1}}"Stay here," Mara said. The tag holds the speaker\'s handle from the speaker list, written exactly as listed, '
+    'such as {{c1}}"Stay here," she said. The tag holds the speaker\'s handle from the speaker list, written exactly as listed, '
     'and nothing else. Use {{?}} when the speaker is not on the list, cannot be told from the text, '
     'or the quote is not spoken aloud (a thought, a sign, a title). '
     'Every quoted line gets a tag, with no exception: a second line by the same speaker and a line in the middle of a paragraph included. '

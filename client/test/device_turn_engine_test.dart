@@ -527,8 +527,10 @@ void main() {
 
       expect(played.prompts, hasLength(1));
       expect(
-        played.prompts.single.messages.last.parts.last,
-        openingInstruction(userName: 'Ari', npcName: 'Edrin'),
+        played.prompts.single.messages.last.content,
+        endsWith(
+          '${openingInstruction(userName: 'Ari', npcName: 'Edrin')}\n\n${stockNameNote()}',
+        ),
       );
       expect(asJson(played.prompts.single), sent(requests.single['messages']));
     });
@@ -1487,7 +1489,12 @@ void main() {
             greeting: '$name greets you.',
             fromUser: true,
           );
-          expect(contents().last, endsWith('\n\n$instruction'));
+          expect(
+            contents().last,
+            endsWith(
+              '\n\n$instruction\n\n${stockNameNote(inUse: stockNamesIn(name))}',
+            ),
+          );
         },
       );
 
@@ -1516,7 +1523,12 @@ void main() {
             greeting: 'Hello you, I am $name.',
             fromUser: true,
           );
-          expect(contents().last, endsWith('\n\n$instruction'));
+          expect(
+            contents().last,
+            endsWith(
+              '\n\n$instruction\n\n${stockNameNote(inUse: stockNamesIn(name))}',
+            ),
+          );
         },
       );
 
@@ -1860,7 +1872,7 @@ void main() {
       expect(
         sent.last,
         endsWith(
-          '\n\n${rewriteGreetingInstruction(userName: 'Ari', npcName: 'Edrin', greeting: '*Edrin looks up.* "Hello, Ari."', fromUser: false)}',
+          '\n\n${rewriteGreetingInstruction(userName: 'Ari', npcName: 'Edrin', greeting: '*Edrin looks up.* "Hello, Ari."', fromUser: false)}\n\n${stockNameNote()}',
         ),
       );
       expect(sent.where((text) => text.contains('Player action:')), isEmpty);
@@ -1887,7 +1899,7 @@ void main() {
       expect(
         contents().last,
         endsWith(
-          '\n\n${rewriteGreetingInstruction(userName: 'Ari', npcName: 'Edrin', greeting: 'Ari smiles at Edrin.', fromUser: true)}',
+          '\n\n${rewriteGreetingInstruction(userName: 'Ari', npcName: 'Edrin', greeting: 'Ari smiles at Edrin.', fromUser: true)}\n\n${stockNameNote()}',
         ),
       );
     });
@@ -1902,7 +1914,7 @@ void main() {
       expect(
         sent.last,
         endsWith(
-          '\n\n${openingInstruction(userName: 'Ari', npcName: 'Edrin')}',
+          '\n\n${openingInstruction(userName: 'Ari', npcName: 'Edrin')}\n\n${stockNameNote()}',
         ),
       );
       expect(sent.where((text) => text.contains('Player action:')), isEmpty);
@@ -2043,7 +2055,9 @@ void main() {
       final sent = contents();
       expect(
         sent.last,
-        endsWith('\n\n${openingInstruction(userName: 'Ari', npcName: null)}'),
+        endsWith(
+          '\n\n${openingInstruction(userName: 'Ari', npcName: null)}\n\n${stockNameNote()}',
+        ),
       );
       expect(sent.join('\n'), isNot(contains('Primary NPC')));
       expect(sent.join('\n'), contains('User character: Ari'));

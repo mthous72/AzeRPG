@@ -18,6 +18,7 @@ import 'package:http/testing.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/message_text.dart';
 import 'support/outline_replies.dart';
 import 'support/sse.dart';
 
@@ -552,11 +553,38 @@ void main() {
           outlineSystemPrompt(
             campaign!,
             contentLimits: contentLimitsText(campaignContentLimits(null)),
+            naming: stockNameRule(),
           ),
         );
         expect((await stored()).single.json, draft.json);
       });
     });
+
+    test(
+      'stock names are swapped, the same way in every act (#1442)',
+      () async {
+        String act(int n) =>
+            actReply(n).replaceAll('Edrin', 'Maren').replaceAll('gate', 'Bram');
+        final draft = await direct([act(1), act(2), act(3)])
+            .generate(campaignId, {...threeActs, 'brief': 'Find Bram.'});
+
+        // Bram is the player's own.
+        expect(inventedStockNames(draft.json), {'bram'});
+        final spares = RegExp(r'whether to trust (\w+)\.')
+            .allMatches(jsonEncode(draft.json))
+            .map((match) => match[1]!)
+            .toSet();
+        expect(spares, hasLength(1));
+        expect(spareFirstNames, contains(spares.single));
+        String sent(int request) => [
+          for (final message in requests[request]['messages'] as List)
+            messageText(message),
+        ].join('\n');
+        expect(sent(0), contains(stockNameRule(inUse: {'bram'})));
+        // The next act is written from the swapped one.
+        expect(sent(1), contains(spares.single));
+      },
+    );
 
     group('act by act (#412)', () {
       String userText(int i) =>

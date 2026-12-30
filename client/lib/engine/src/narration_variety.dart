@@ -22,6 +22,7 @@ import 'context.dart' show ChatMessage;
 import 'py_random.dart';
 import 'py_text.dart' show cutText;
 import 'speaker_tags.dart' show stripSpeakerTags;
+import 'stock_names.dart' show withStockNameRule;
 
 /// How many openings are asked for, and the fewest a draw needs.
 const openingIdeaCount = 5;
@@ -83,7 +84,10 @@ List<ChatMessage> openingIdeaMessages({
     for (final line in cast) 'Character: $line',
   ].join('\n');
   return [
-    ChatMessage('system', withAdultsOnlyRule(system)),
+    ChatMessage(
+      'system',
+      withAdultsOnlyRule(withStockNameRule(system, [user, player])),
+    ),
     ChatMessage('user', user),
   ];
 }
