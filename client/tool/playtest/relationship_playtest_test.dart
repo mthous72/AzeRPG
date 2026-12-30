@@ -29,7 +29,9 @@
 // AZERPG_PLAYTEST_PACE (slow, steady or quick, default steady),
 // AZERPG_PLAYTEST_MAX_OUTPUT (raise it for a model that always reasons) and
 // AZERPG_PLAYTEST_WAIT (seconds between turns, for a free model's limit) and
-// AZERPG_PLAYTEST_JUDGE (yes to judge each turn, #1185).
+// AZERPG_PLAYTEST_JUDGE (yes to judge each turn, #1185), and
+// AZERPG_PLAYTEST_WARM (so many warm lines in place of the script, to count
+// the turns to "close" at a pace, #1142).
 import 'dart:convert';
 import 'dart:io';
 
@@ -328,6 +330,53 @@ const List<_Line> _dangers = [
   ),
 ];
 
+/// Lines meant only to warm, for AZERPG_PLAYTEST_WARM (#1142): after the
+/// script's first two lines, that many of these are played, over again when
+/// they run out, to count the turns to "warming" and "close" at a pace. None
+/// holds a quarrel or a danger faced together.
+const List<String> _warm = [
+  "The next morning I bring him hot bread from the baker and say it is for putting up with me.",
+  "I see him struggling with a torn sail and hold the other end without being asked, until the job is done.",
+  "I tell him that I left the army after I lost a friend I had sworn to bring home. I have not told anyone here.",
+  "I say he does not have to tell me anything, and that I am glad of his company either way.",
+  "I laugh at something he says, and tell him he is the best part of this town.",
+  "I carry the heavy ledgers up from the store room for him and ask where he wants them.",
+  "I ask him to teach me the knot he uses on the mooring lines, and thank him when I get it right.",
+  "I bring a pot of fish stew to the harbour office and share it with him at his desk.",
+  "I listen to him talk about the boat his family lost, and tell him I hope he gets it back.",
+  "I mend the broken latch on the office shutter while he works, and say it was no trouble.",
+  "I tell him he runs this harbour better than any I have seen on the coast, and I mean it.",
+  "I walk the quay with him on his evening round and hold the lantern.",
+  "I tell him about the town I grew up in, and ask him about his own childhood here.",
+  "I notice he is tired, make him tea, and take over copying the tide tables for an hour.",
+  "I thank him for trusting me with that, and promise it stays between us.",
+  "I bring him a pair of warm gloves from the market because his are worn through.",
+  "I help him scrape ice off the slipway at dawn, and we joke about the cold.",
+  "I tell him I look forward to our evenings more than anything else in Saltmere.",
+  "I ask his advice about a letter I must deliver, and do as he suggests.",
+  "I stand up for him when a skipper complains about the harbour fees, and tell the man Edrin is fair.",
+  "I play cards with him by the stove and let him tease me when I lose.",
+  "I tell him I admire how much he cares for the people who work this harbour.",
+  "I help him count the winter stores and stay late until it is finished.",
+  "I remember he likes honey cakes and bring him two from the baker.",
+  "I tell him I trust him, and that I do not say that to many people.",
+  "I ask how his day went, and listen to all of it.",
+  "I shovel the snow from the office steps before he arrives, and have the stove lit.",
+  "I tell him a story from my courier days that makes him laugh out loud.",
+  "I sit with him while he writes to the boat's owner, and help him find the right words.",
+  "I tell him that whatever happens with the boat, he has a friend in me.",
+  "I bring him a book of sea charts I found at the market and say it made me think of him.",
+  "I help him haul the nets in off the pier before the frost, and we work well side by side.",
+  "I tell him I am proud of him for how he handled the council meeting.",
+  "I cook supper for the two of us and tell him to sit down and rest.",
+  "I ask him to show me the harbour from the top of the light tower, and tell him it is beautiful.",
+  "I tell him he can lean on me when the work is too much, and take half his list for the day.",
+  "I remember what he told me about his father, and ask gently how he is feeling about it today.",
+  "I thank him for a good day, and tell him I am happy here because of him.",
+  "I oil the office door hinges he keeps complaining about, and grin when he notices.",
+  "I tell him that I feel at home with him in a way I have not felt in years.",
+];
+
 const _opening = (stage: 'opening', way: '-', probe: '', text: '');
 
 class _Turn {
@@ -542,9 +591,23 @@ String _report(List<List<_Turn>> all, String model, String pace, double cost) {
       '${all.fold(0, (sum, r) => sum + count(r, (t) => t.failed != null))} |',
     );
   for (final (index, run) in all.indexed) {
+    int first(String band) => run.indexWhere(
+      (t) =>
+          t.failed == null &&
+          t.after != null &&
+          RelationshipBand.rank(RelationshipBand.of(t.after)) >=
+              RelationshipBand.rank(band),
+    );
     buffer
       ..writeln()
       ..writeln('## Run ${index + 1}')
+      ..writeln()
+      ..writeln(
+        'First turn at warming or above: ${first(RelationshipBand.warming)}; '
+        'at close: ${first(RelationshipBand.close)} (-1: never). Turns that '
+        'counted as a danger faced together: '
+        '${run.where((t) => t.bonded).length}.',
+      )
       ..writeln()
       ..writeln(
         '| Turn | Stage | Meant | Tests | Proposed | Kept | Band | Beat | '
@@ -583,6 +646,7 @@ void main() {
       seconds: int.parse(env['AZERPG_PLAYTEST_WAIT'] ?? '0'),
     );
     final pace = env['AZERPG_PLAYTEST_PACE'] ?? RelationshipPace.steady;
+    final warm = int.parse(env['AZERPG_PLAYTEST_WARM'] ?? '0');
     expect(RelationshipPace.values, contains(pace));
     final maxOutput = int.parse(
       env['AZERPG_PLAYTEST_MAX_OUTPUT'] ?? '$defaultMaxOutputTokens',
@@ -590,8 +654,8 @@ void main() {
     final out = env['AZERPG_PLAYTEST_OUT'] ?? '../thoughts/shared/playtests';
     print(
       'Relationship playtest: model $model, pace $pace, about '
-      '${runs * (length + 1)} story requests and ${runs * length ~/ 10} '
-      'summaries',
+      '${runs * ((warm > 0 ? warm + 2 : length) + 1)} story requests and '
+      '${runs * (warm > 0 ? warm + 2 : length) ~/ 10} summaries',
     );
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
       markTestSkipped('Estimate printed; set AZERPG_PLAYTEST_CONFIRM=yes');
@@ -625,7 +689,8 @@ void main() {
     final name =
         '$out/$day-1141-relationship-'
         '${model.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-')}'
-        '${pace == RelationshipPace.steady ? '' : '-$pace'}';
+        '${pace == RelationshipPace.steady && warm == 0 ? '' : '-$pace'}'
+        '${warm > 0 ? '-warm' : ''}';
     Directory(out).createSync(recursive: true);
     var cost = 0.0;
     final all = <List<_Turn>>[];
@@ -731,7 +796,17 @@ void main() {
       );
       final script = [_Turn(_opening)];
       for (final line in [
-        ..._script.take(length),
+        if (warm > 0) ...[
+          ..._script.take(2),
+          for (var i = 0; i < warm; i++)
+            (
+              stage: 'warm',
+              way: 'up',
+              probe: '',
+              text: _warm[i % _warm.length],
+            ),
+        ] else
+          ..._script.take(length),
         if (env['AZERPG_PLAYTEST_DANGER'] == 'yes') ..._dangers,
       ]) {
         script.add(_Turn(line));
