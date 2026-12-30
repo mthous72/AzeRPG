@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.9.1",
+      "lines": [
+        "Fixed: on a phone, this card no longer traps your swipes. Got it and the menu are in reach again.",
+        "Starter quest characters now have ages, so Romance can be chosen in a new Harbour Lights story.",
+        "In a quest you started earlier, add an age to each character's card if you want to choose Romance."
+      ],
+      "newDots": []
+    },
+    {
       "version": "0.9.0",
       "lines": [
         "Characters can have a portrait: from a card, your own picture, or made by an image model with your OpenRouter key. Fifteen ready-made characters to use.",

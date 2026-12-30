@@ -226,8 +226,9 @@ void main() {
       MemoryDatabase database, {
       required bool hasCampaigns,
       String version = appVersion,
+      Size size = const Size(1280, 800),
     }) async {
-      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final services = _services(database);
@@ -264,6 +265,37 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('whats-new-card')), findsNothing);
       expect(database.settings[FirstUseStore.cardKey], '');
+    });
+
+    testWidgets('on a phone, dragging a long card\'s lines scrolls the menu to '
+        'Got it (#1435)', (tester) async {
+      // 0.9.0 has fifteen lines: more than a phone's screen holds.
+      const version = '0.9.0';
+      final lines = _bundled().singleWhere((r) => r.version == version).lines;
+      expect(lines.length, greaterThanOrEqualTo(15));
+      final database = MemoryDatabase()
+        ..settings[FirstUseStore.versionKey] = '0.5.4';
+      await home(
+        tester,
+        database,
+        hasCampaigns: true,
+        version: version,
+        size: const Size(412, 915),
+      );
+      await waitForFinder(tester, find.byKey(const Key('whats-new-card')));
+      final dismiss = find.byKey(const Key('whats-new-dismiss'));
+      expect(dismiss.hitTestable(), findsNothing);
+
+      // A thumb on the middle of the screen, which is on the card's lines.
+      for (var i = 0; i < 12 && dismiss.hitTestable().evaluate().isEmpty; i++) {
+        await tester.dragFrom(const Offset(206, 600), const Offset(0, -250));
+        await tester.pumpAndSettle();
+      }
+
+      expect(dismiss.hitTestable(), findsOneWidget);
+      await tester.tap(dismiss);
+      await tester.pump();
+      expect(find.byKey(const Key('whats-new-card')), findsNothing);
     });
 
     testWidgets('a first install sees no card and no dot', (tester) async {
