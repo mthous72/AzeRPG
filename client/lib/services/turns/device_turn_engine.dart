@@ -458,14 +458,14 @@ class DeviceTurnEngine {
     // A game master story has no player, so `{{user}}` there is another NPC,
     // as in its greetings.
     final npcCard = npc == null ? null : context.card(campaign.primaryNpcId);
+    String filled(String text, String npcName) => fillCardMacros(
+      text,
+      npcName: npcName,
+      userName: user?.name ?? cast.firstOrNull?.character.name ?? 'someone',
+    );
     String cardText(String text) => npc == null
         ? ''
-        : fillCardMacros(
-            _allowedCardText(context, text) ?? '',
-            npcName: npc.name,
-            userName:
-                user?.name ?? cast.firstOrNull?.character.name ?? 'someone',
-          );
+        : filled(_allowedCardText(context, text) ?? '', npc.name);
     final examples = !exampleDialogue || npc == null
         ? ''
         : exampleDialogueText(npc.name, cardText(cardExampleDialogue(npcCard)));
@@ -482,6 +482,39 @@ class DeviceTurnEngine {
             liveGoals: npcState?.goals.isNotEmpty ?? false,
             livePursuit: npcState?.pursuit?.isNotEmpty ?? false,
           );
+    // The core traits (#1400) of the primary NPC, and of the other NPCs the
+    // scene names; never the player character's. A character's are refused
+    // whole, as the fields above are.
+    ({String name, List<CoreTrait> traits}) traitsOf(
+      String name,
+      Map<String, dynamic>? card,
+    ) {
+      final traits = coreTraitsOf(card);
+      final text = [for (final trait in traits) '${trait.name}: ${trait.shows}']
+          .join('\n');
+      return (
+        name: name,
+        traits: [
+          if (_allowedCardText(context, text) != null)
+            for (final trait in traits)
+              (
+                name: filled(trait.name, name),
+                shows: filled(trait.shows, name),
+              ),
+        ],
+      );
+    }
+
+    final coreTraits = coreTraitsText([
+      if (npc != null) traitsOf(npc.name, npcCard),
+      for (final other in cast)
+        if (castMemberInScene(
+          other.member,
+          scene: position?.scene,
+          beat: position?.beat,
+        ))
+          traitsOf(other.character.name, context.card(other.character.id)),
+    ]);
     final overused = variety && !opening
         ? overusedWording(
             [for (final turn in history) turn.narration],
@@ -664,6 +697,7 @@ class DeviceTurnEngine {
         storyDetails: [
           storyDetailsText(cards.map(storyDetailsOf)),
           nature,
+          coreTraits,
           pronounsText(cards),
         ].where((section) => section.isNotEmpty).join('\n'),
         exampleDialogue: examples,

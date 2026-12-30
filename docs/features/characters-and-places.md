@@ -437,6 +437,22 @@ line for each of the campaign's characters that has either, each detail cut to 5
 character with none is named there with a rule: use the pronouns their own description uses, else
 their name or "they", and never guess. **Suggest fixes** does not fill the field in.
 
+**Core traits** (#1400) are up to five short names, each with one line on how the trait shows, such as
+"Laconic: answers a long question with one word". An NPC's form has them after **Speech style**; a row
+opens a trait, and its menu moves or deletes it.
+
+- They are kept at `extensions.story.core_traits`, a list of `{"name", "shows"}`, so an exported card, a
+  campaign's own copy and a campaign bundle carry them. A name holds 40 characters and a line 160.
+- An imported value that is not a trait with both texts is left out, a longer one is cut, and only the
+  first five are read (`client/lib/engine/src/core_traits.dart`). Saving without touching them leaves the
+  card's value as it was.
+- `Core traits, each with an example…` follows the main NPC's personality and goals in the prompt. The main
+  NPC's are sent every turn, and another NPC's while the scene names them. The model is told to let one
+  show where the moment calls for it, not in every reply.
+- They have the example messages' content and age checks: a character's are left out whole.
+- The player character's are never sent, so that form has no such section. **Suggest fixes** and
+  **Randomize** do not fill them in.
+
 When the form shows **Speech style**, the field is empty and the card has example messages,
 **Write speech style from examples** asks the provider and model chosen for character cards to
 describe how the character talks (`client/lib/services/characters/speech_style_writer.dart`,
@@ -452,7 +468,7 @@ has no form.
 A card's example messages (`mes_example`, kept in `extensions` or `extensions.unmapped_fields`)
 reach the model for the primary NPC only, in both play styles, after `Character details:`
 (`client/lib/engine/src/example_dialogue.dart`, #1031). The player character's are never sent,
-and the other NPCs keep background and speech style only.
+and the other NPCs keep background, speech style and core traits only.
 
 - The text is split at `<START>` (any case); text before the first one, or a card with none, is
   an exchange too. `{{char}}`, `{{user}}`, `<BOT>` and `<USER>` are filled (in a game master

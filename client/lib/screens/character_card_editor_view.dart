@@ -6,7 +6,12 @@ import '../engine/engine.dart' show CampaignType;
 
 import '../explicit_feature.dart';
 import '../engine/engine.dart'
-    show characterSheetKey, characterSheetOf, cutText;
+    show
+        characterSheetKey,
+        characterSheetOf,
+        coreTraitsKey,
+        coreTraitsOf,
+        cutText;
 import '../services/characters/card_repair.dart';
 import '../services/characters/card_text.dart';
 import '../services/characters/character_card.dart';
@@ -15,6 +20,7 @@ import '../services/characters/lorebook_review.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/card_text_sections.dart';
 import 'widgets/confirm_dialog.dart';
+import 'widgets/core_traits_section.dart';
 
 /// One part of the form for a [CharacterCardEditor]: the form itself, or
 /// the card's diagnostics, source and preserved data. Character setup puts
@@ -374,6 +380,9 @@ class _EditorForm extends StatelessWidget {
           helper: 'How they talk: tone, habits, favourite words.',
           maxLines: 3,
         ),
+        // The player character's are never sent, so their form has none.
+        if (editor.slot == CharacterRole.npc)
+          CoreTraitsSection(editor: editor, enabled: enabled),
         if (!editor.narrative) ...[
           ..._kindSection(context),
           ..._sheetSection(context),
@@ -546,6 +555,12 @@ class _CardDetails extends StatelessWidget {
       field.key,
   };
 
+  /// Whether the form shows the card's core traits. An unreadable value is
+  /// listed as preserved data.
+  bool get _showsTraits =>
+      card.role == CharacterRole.npc.wire &&
+      coreTraitsOf(card.character).isNotEmpty;
+
   static String _preview(Object? value) {
     final text = value is String ? value : jsonEncode(value);
     return text.length > 200 ? '${cutText(text, 200)}…' : text;
@@ -610,7 +625,9 @@ class _CardDetails extends StatelessWidget {
           else if (entry.value is Map && (entry.value as Map).isNotEmpty)
             for (final inner in (entry.value as Map).entries)
               // The form edits these.
-              if (!(entry.key == 'story' && _editedStory.contains(inner.key)) &&
+              if (!(entry.key == 'story' &&
+                      (_editedStory.contains(inner.key) ||
+                          (inner.key == coreTraitsKey && _showsTraits))) &&
                   !(entry.key == 'unmapped_fields' &&
                       cardTextKeys.contains(inner.key)))
                 ('${entry.key}.${inner.key}', inner.value)
