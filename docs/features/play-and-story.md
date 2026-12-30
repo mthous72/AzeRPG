@@ -450,8 +450,15 @@ In a relationship campaign the player can follow the relationship while playing
   `relationship_kind`, and the status on the primary NPC's `npc_states` row as
   `relationship_status`, so Undo and restore put the status back. `relationshipStatusProblem` says
   which status the story may move to: it has to fit the feeling (no *partners* while hostile) and
-  what they were (no *reconciled* without a rift). The player may set any. The story model is not
-  told either yet, and does not propose a status.
+  what they were (no *reconciled* without a rift). *Separated*, *estranged* and *distant* fit any
+  feeling: either of the two can break it off. The player may set any.
+
+  In a campaign with a kind, the story model is told the kind, its statuses and the one they have
+  now, and may propose another with a `relationship_status` proposal. The engine checks it against
+  the feeling the turn leaves. One it refuses changes nothing and gives a continuity warning, not
+  repeated while the next turn asks for the same. With no status set, the model is asked to name the one that
+  fits. A status the player sets while a reply is being written stays. An open campaign's prompt is
+  as it was.
 - **Pace.** A relationship campaign can be a *slow burn*, *steady* (the default) or *quick*,
   chosen when it is made and changed in Play settings (with Advanced features on). Above neutral the
   score climbs slowly, so strangers become close in no fewer than 85, 66 or 33 turns (#1142), and
@@ -489,7 +496,9 @@ In a relationship campaign the player can follow the relationship while playing
   to be 0.05 past the band's edge, so a relationship at an edge is not marked every few turns.
   Where the journal has each relationship is saved on the NPC state's row
   (`relationship_standing`, beside `state`), so it does not depend on the update history, which is
-  cut in a long campaign. The player setting the relationship marks nothing. A turn that finishes a beat of the arc stays
+  cut in a long campaign. A turn on which the story changes the status is
+  `relationship_status:<status>`, shown as "They are now partners" over anything else the turn did;
+  the first status named says what they already were, so it marks nothing (#1146). The player setting the relationship marks nothing. A turn that finishes a beat of the arc stays
   `beat_finished`.
 
 A player's relationship campaign can follow up to two more of its NPCs (#1158), chosen on the

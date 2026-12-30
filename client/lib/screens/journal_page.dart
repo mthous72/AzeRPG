@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show JournalEventType;
+import '../engine/engine.dart' show JournalEventType, RelationshipStatus;
 import '../services/journal/journal_service.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
@@ -42,7 +42,10 @@ class JournalPage extends StatefulWidget {
     JournalEventType.relationshipRecovery => 'The relationship is mending',
     JournalEventType.stateUpdate => 'The NPC changed',
     JournalEventType.ruleResolution => 'A check was rolled',
-    _ => null,
+    _ => switch (JournalEventType.statusOf(eventType)) {
+      final status? => 'They are now ${RelationshipStatus.words(status)}',
+      null => null,
+    },
   };
 
   @override

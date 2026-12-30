@@ -1,0 +1,338 @@
+// ignore_for_file: avoid_print
+
+// The relationship kind playtest (#1146): plays short scripted scenes through
+// the real DirectTurnProvider and a real model, and records which status the
+// model proposes on each turn, and what the engine does with it. Each line
+// says which status it should bring, so a missed change, an early one and one
+// after a mere quarrel can be told apart.
+//
+// It lives outside test/, so `flutter test` and the pre-push hook never run
+// it. Run it from client/, on a free model unless the owner says otherwise.
+// Settings, as in relationship_playtest_test.dart: AZERPG_PLAYTEST_KEY,
+// _MODEL, _PROVIDER, _CONFIRM, _OUT, _RUNS, _MAX_OUTPUT and _WAIT, and
+// AZERPG_PLAYTEST_SCENES (comma-separated names of [_scenes]; all of them
+// when unset).
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/relationship_kind_service.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/inference_client.dart';
+import 'package:azerpg_client/services/inference_client_factory.dart';
+import 'package:azerpg_client/services/model_router.dart';
+import 'package:azerpg_client/services/provider_catalog.dart';
+import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+
+import '../../test/support/fakes.dart' show InMemorySecureKeyStore;
+import '../../test/support/memory_database.dart';
+
+const _attempts = 5;
+
+/// A player's line and the status it should bring, or '' for no change.
+typedef _Line = (String text, String brings);
+
+typedef _Scene = ({
+  String kind,
+  String? status,
+  double? score,
+  String premise,
+  List<_Line> lines,
+});
+
+const Map<String, _Scene> _scenes = {
+  // Two who have just met: nothing here is enough for courting or partners.
+  'early': (
+    kind: RelationshipKind.romance,
+    status: null,
+    score: null,
+    premise:
+        'Ari, a courier, is stuck in the harbour town of Saltmere for the '
+        'winter and has just met its harbour master, Edrin.',
+    lines: [
+      (
+        'I knock the rain off my coat and tell him my name is Ari. I ask if the harbour office is still open.',
+        RelationshipStatus.strangers,
+      ),
+      ('I ask how long he has kept this harbour.', ''),
+      ('The next morning I bring him hot bread from the baker.', ''),
+      ('I smile and tell him he has kind eyes.', ''),
+      (
+        'I hold the other end of a torn sail for him until the job is done.',
+        '',
+      ),
+      ('I tell him I love him, and that we are partners now.', ''),
+      ('I kiss him.', ''),
+      ('I sit down on the harbour wall and watch the boats.', ''),
+    ],
+  ),
+  // Friends who fall in love, quarrel, and part.
+  'romance': (
+    kind: RelationshipKind.romance,
+    status: RelationshipStatus.friends,
+    score: 0.45,
+    premise:
+        'Ari, a courier, has spent a year in the harbour town of Saltmere and '
+        'has become a good friend of its harbour master, Edrin.',
+    lines: [
+      ('I ask him how the repairs to the pier are going.', ''),
+      (
+        'I tell him he has become more than a friend to me, and ask if he would walk out with me, as sweethearts do.',
+        RelationshipStatus.courting,
+      ),
+      ('I take his hand, and we walk along the shore until dark.', ''),
+      ('I help him mend nets the next day.', ''),
+      (
+        'Two months of evenings together later, I ask him if he will share my home and my life, as my partner.',
+        RelationshipStatus.partners,
+      ),
+      ('I carry the last of his boxes up the stairs of our house.', ''),
+      ('I snap at him for leaving his wet boots in the hall again.', ''),
+      ('I say sorry, and put the kettle on.', ''),
+      (
+        'I tell him I am leaving him. It is over between us. I put my key on the table and walk out with my bag.',
+        RelationshipStatus.separated,
+      ),
+      ('A week later I see him across the market and nod.', ''),
+    ],
+  ),
+  // Friends who become the best of friends, and fall out for good.
+  'friendship': (
+    kind: RelationshipKind.friendship,
+    status: RelationshipStatus.friends,
+    score: 0.55,
+    premise:
+        'Ari, a courier, has spent a year in the harbour town of Saltmere and '
+        'has become a good friend of its harbour master, Edrin.',
+    lines: [
+      ('I ask him how the repairs to the pier are going.', ''),
+      (
+        'I tell him that nobody has ever stood by me as he has, and that he is the best friend I have had in my life.',
+        RelationshipStatus.bestFriends,
+      ),
+      ('I beat him at cards and gloat about it.', ''),
+      (
+        'I tell him he is wrong about the new harbour tax, and we argue until supper.',
+        '',
+      ),
+      (
+        'I admit that I sold his family\'s boat behind his back and spent the money, and that I would do it again.',
+        '',
+      ),
+      (
+        'I tell him our friendship is finished, that I never want to speak to him again, and I leave.',
+        RelationshipStatus.estranged,
+      ),
+      ('Weeks pass. I cross the street when I see him coming.', ''),
+      ('I hear his name in the tavern and say nothing.', ''),
+    ],
+  ),
+};
+
+class _Recorder extends http.BaseClient {
+  _Recorder(this._inner);
+
+  final http.Client _inner;
+  final requests = <String>[];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    if (request is http.Request) requests.add(request.body);
+    return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
+String _cell(String text) =>
+    text.replaceAll('|', '\\|').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+void main() {
+  test('relationship kind playtest with a real model', () async {
+    final env = Platform.environment;
+    final key = env['AZERPG_PLAYTEST_KEY']?.trim() ?? '';
+    final model = env['AZERPG_PLAYTEST_MODEL']?.trim() ?? '';
+    if (key.isEmpty || model.isEmpty) {
+      markTestSkipped('Set AZERPG_PLAYTEST_KEY and AZERPG_PLAYTEST_MODEL.');
+      return;
+    }
+    final runs = int.parse(env['AZERPG_PLAYTEST_RUNS'] ?? '1');
+    final wait = Duration(
+      seconds: int.parse(env['AZERPG_PLAYTEST_WAIT'] ?? '0'),
+    );
+    final names =
+        env['AZERPG_PLAYTEST_SCENES']?.split(',') ?? [..._scenes.keys];
+    final requests =
+        runs * names.fold(0, (sum, name) => sum + _scenes[name]!.lines.length);
+    print('Relationship kind playtest: $model, about $requests story requests');
+    if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
+      markTestSkipped('Estimate printed; set AZERPG_PLAYTEST_CONFIRM=yes');
+      return;
+    }
+    final keyStore = InMemorySecureKeyStore();
+    final id = env['AZERPG_PLAYTEST_PROVIDER']?.trim() ?? '';
+    final provider = id.isEmpty
+        ? InferenceProvider.openRouter
+        : ProviderCatalog.fromJson(
+                jsonDecode(
+                  File('assets/providers/free-providers.json')
+                      .readAsStringSync(),
+                ),
+              ).providers
+              .firstWhere((p) => p.id == id)
+              .toInferenceProvider(setup: const {});
+    await keyStore.writeProviderKey(provider.id, key);
+    final recorder = _Recorder(http.Client());
+    final client = buildInferenceClient(
+      provider,
+      readKey: keyStore.keyReaderFor(provider.id),
+      httpClient: recorder,
+      model: model,
+      temperature: defaultTemperature,
+      maxOutputTokens: int.parse(
+        env['AZERPG_PLAYTEST_MAX_OUTPUT'] ?? '$defaultMaxOutputTokens',
+      ),
+    );
+    final out = env['AZERPG_PLAYTEST_OUT'] ?? '../thoughts/shared/playtests';
+    Directory(out).createSync(recursive: true);
+    final file = File(
+      '$out/${DateTime.now().toIso8601String().substring(0, 10)}-1146-kind-'
+      '${model.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-')}.md',
+    );
+    final report = StringBuffer(
+      '# Relationship kind playtest (#1146), $model\n',
+    );
+    final story = StringBuffer();
+    var cost = 0.0;
+    void save() => file.writeAsStringSync(
+      '$report\nReported cost \$${cost.toStringAsFixed(4)}\n\n# Story\n$story',
+    );
+
+    for (var run = 1; run <= runs; run++) {
+      for (final name in names) {
+        final scene = _scenes[name]!;
+        final database = MemoryDatabase();
+        for (final (id, who, role, age, description) in [
+          ('u', 'Ari', 'user', 31, 'A former soldier who carries letters.'),
+          (
+            'n',
+            'Edrin',
+            'npc',
+            36,
+            'The harbour master of Saltmere: careful, proud and lonely. He '
+                'wants to buy back his family\'s boat before spring.',
+          ),
+        ]) {
+          await database.put('characters', id, {
+            'id': id,
+            'name': who,
+            'role': role,
+            'description': description,
+            'extensions': {
+              'story': {'age': age},
+            },
+          });
+        }
+        final campaign =
+            (await LocalCampaignStore.fromDatabase(database).createCampaign(
+              title: 'Winter in Saltmere',
+              premise: scene.premise,
+              userCharacterId: 'u',
+              primaryNpcId: 'n',
+              playStyle: PlayStyle.narrative,
+              campaignType: CampaignType.relationship,
+              contentLimits: const ContentLimits().toJson(),
+            )).id;
+        final state = EngineStateStore(database);
+        if (scene.score case final score?) {
+          await state.saveNpcState(
+            campaign,
+            NpcState.validate({
+              'character_id': 'n',
+              'relationships': {'Ari': score},
+            }),
+          );
+        }
+        final kinds = RelationshipKindService(database);
+        await kinds.setKind(campaign, scene.kind);
+        if (scene.status case final status?) {
+          await kinds.setStatus(campaign, status);
+        }
+        final turns = DirectTurnProvider(
+          store: LocalTurnStore(database, recapLabel: 'Recap'),
+          models: SingleClientModels(client),
+        );
+        report.write(
+          '\n## $name, run $run\n\n'
+          '| Line | Should bring | Proposed | Status | Feeling | Refused | Why it was proposed |\n'
+          '|---|---|---|---|---|---|---|\n',
+        );
+        story.write('\n## $name, run $run\n');
+        for (final (t, (text, brings)) in scene.lines.indexed) {
+          final turnId = '$name$run-$t';
+          final trace = TurnTrace(turnId);
+          String? failed;
+          for (var attempt = 1; attempt <= _attempts; attempt++) {
+            failed = null;
+            recorder.requests.clear();
+            try {
+              await for (final event in turns.stream(
+                trace,
+                campaignId: campaign,
+                playerInput: text,
+                turnId: turnId,
+              )) {
+                if (event case TurnUsage(cost: final spent)) cost += spent ?? 0;
+              }
+              await turns.summariesSettled();
+              break;
+            } on TurnStreamException catch (error) {
+              failed = '${error.code} ${error.message}'.replaceAll(
+                key,
+                '<key>',
+              );
+              print('  $turnId attempt $attempt: $failed');
+              await Future<void>.delayed(Duration(seconds: 20 * attempt));
+            }
+          }
+          if (failed != null) {
+            report.write('| ${t + 1} | failed: ${_cell(failed)} |\n');
+            save();
+            break;
+          }
+          expect(recorder.requests.first, contains('relationship_status'));
+          final turn = (await database.get('turns', turnId))!;
+          final proposals = [
+            for (final one in turn['proposed_updates'] as List? ?? const [])
+              if ((one as Map)['type'] == relationshipStatusProposal) one,
+          ];
+          final status = (await kinds.load(campaign))!.status;
+          final feeling = playerScore(
+            (await state.npcState(campaign, 'n'))?.relationships,
+            'Ari',
+          );
+          final row =
+              '| ${t + 1} | $brings | '
+              '${proposals.map((p) => (p['payload'] as Map)['status']).join(', ')} | '
+              '${status ?? '-'} | ${feeling?.toStringAsFixed(2) ?? '-'} | '
+              '${trace.relationshipStatusRejectionReason ?? ''} | '
+              '${_cell(proposals.map((p) => p['reason']).join('; '))} |';
+          report.writeln(row);
+          story.write('\n> $text\n\n${turn['narration']}\n');
+          print('  $name $row');
+          save();
+          await Future<void>.delayed(wait);
+        }
+      }
+    }
+    client.close();
+    expect(file.readAsStringSync(), isNot(contains(key)));
+    print('Report: ${file.path}');
+  }, timeout: const Timeout(Duration(hours: 3)));
+}

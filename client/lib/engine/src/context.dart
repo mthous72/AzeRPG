@@ -16,6 +16,7 @@ import 'outline_progress.dart';
 import 'campaign_type.dart';
 import 'npc_activity.dart';
 import 'play_style.dart';
+import 'relationship_kind.dart';
 import 'relationship_pace.dart';
 import 'relationship_status.dart';
 import 'fight.dart' show fightContract;
@@ -469,6 +470,10 @@ ModelOverrides effectiveModelSettings(
 /// both feelings; [partnerScore] is how [partner] feels about [npc], from
 /// their relationship fact, or null when there is none.
 ///
+/// [relationshipKind] and [relationshipStatus] are what the two are to each
+/// other (#1146): with a kind, the model is told both and may propose a change
+/// ([relationshipStatusContract]).
+///
 /// With [narrationStyle], the model is told how to write the narration
 /// ([narrationStyleContract]): third person, answering the action, with no
 /// closing question or list of choices, and how to read the player's
@@ -529,6 +534,8 @@ LoadedCampaignContext loadCampaignContext({
   NpcState? partnerState,
   List<FollowedFeeling> followed = const [],
   String relationshipPace = RelationshipPace.steady,
+  String relationshipKind = RelationshipKind.open,
+  String? relationshipStatus,
   bool arcEnding = false,
   bool raisePursuit = false,
   bool narrationStyle = false,
@@ -583,6 +590,12 @@ LoadedCampaignContext loadCampaignContext({
       ? null
       : speakerCast;
   final pair = gameMaster && relationship && primary != null && partner != null;
+  final other = user ?? partner;
+  final hasKind =
+      relationship &&
+      primary != null &&
+      other != null &&
+      relationshipKind != RelationshipKind.open;
   final protected = ProtectedInstructions(
     // The same on every turn of the campaign (#532).
     engine: [
@@ -615,6 +628,13 @@ LoadedCampaignContext loadCampaignContext({
           primary != null &&
           RelationshipPace.instructions(relationshipPace).isNotEmpty)
         RelationshipPace.instructions(relationshipPace),
+      if (hasKind)
+        relationshipStatusContract(
+          primary.name,
+          other.name,
+          relationshipKind,
+          playerIsOne: user != null,
+        ),
       // More characters the player follows (#1158).
       if (relationship &&
           primary != null &&
@@ -694,6 +714,12 @@ LoadedCampaignContext loadCampaignContext({
             case final recent when recent.isNotEmpty)
           recent,
       ],
+      if (hasKind)
+        relationshipStatusNowInstructions(
+          primary.name,
+          other.name,
+          RelationshipStatus.read(relationshipStatus, relationshipKind),
+        ),
       if (mechanics.isNotEmpty) mechanics,
       if (deadPlayer.isNotEmpty) deadPlayer,
       if (worldClock.isNotEmpty) worldClock,

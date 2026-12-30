@@ -52,6 +52,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `location_rejection_reasons` | Why location proposals were refused: the engine's fixed words, joined with `; `, such as `it names no place`. Never the model's text. |
 | `location_drop_reasons` | Why parts of applied location proposals were left out, the same way, such as `kind is not one the engine knows`. |
 | `location_repairs` | What the location proposals needed to be read, comma-joined: see [Repair words](#repair-words). |
+| `relationship_status_rejection_reason` | Why a change of what the two of a relationship campaign are to each other was refused (#1146), such as `the feeling is too cold for it`; null when none was. |
 | `move_rejection_reasons` | Why move proposals were refused, the same way, such as `no known place has that name`. |
 | `move_repairs` | What the move proposals needed to be read, comma-joined: see [Repair words](#repair-words). |
 | `check_rolled` | `true` when a narrative check was rolled for the turn. Always `false` in offline mode. |

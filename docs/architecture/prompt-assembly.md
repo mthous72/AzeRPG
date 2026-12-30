@@ -51,12 +51,12 @@ master instead.
 
 The fixed part holds, each only when it applies: the base instructions and the structured reply
 contract; how to write the narration and read the player's input; the hidden speaker tags
-(ADR-022); relationship instructions, score contract, starting band and pace; NPC activity; the
+(ADR-022); relationship instructions, score contract, starting band and pace, and with a kind (#1146) its statuses; NPC activity; the
 contracts for campaign facts, places, moves, fights and continuity warnings; and, on a turn whose
 check decision could not say it, the contract for reporting how things stand.
 
 The per-turn part holds, each only when it applies: the speaker list; the active beat's contract;
-how the relationship stands and why it stands there; hit points and conditions; who is in the
+how the relationship stands and why it stands there, and with a kind what the two are to each other; hit points and conditions; who is in the
 scene when a child could be; hidden pinned facts, hidden facts this turn names and about the
 primary NPC, the primary NPC's private notes and guarded topics (#1401); hidden places and the scene's planned place; what the
 NPC draw chose; a random encounter; the fight and its attacks already rolled; and the starting prompts

@@ -36,6 +36,16 @@ abstract final class JournalEventType {
   /// than it ever had (see `isRelationshipMilestone`).
   static const relationshipMilestone = 'relationship_milestone';
 
+  /// In a relationship campaign with a kind, the story changed what the two
+  /// are to each other to [status] (#1146).
+  static String relationshipStatus(String status) => '$_status$status';
+  static const _status = 'relationship_status:';
+
+  /// The status an entry of [eventType] says they changed to, or null.
+  static String? statusOf(String eventType) => eventType.startsWith(_status)
+      ? eventType.substring(_status.length)
+      : null;
+
   /// The turn finished a beat of the outline.
   static const beatFinished = 'beat_finished';
 }
@@ -49,7 +59,9 @@ const journalNoNarration = 'The player took an action.';
 /// turn was played, or null when it had no outline or the outline was
 /// finished: the entry names that act, scene and beat. [relationshipEvent]
 /// is the turning point the turn was in a relationship campaign, one of
-/// [JournalEventType]'s, or null. [beatFinished] says the turn finished that beat. A caller that knows only the active beat
+/// [JournalEventType]'s, or null. [relationshipStatus] is what the turn
+/// changed the two to, or null: it is marked over anything else, as nothing
+/// else on the page says it. [beatFinished] says the turn finished that beat. A caller that knows only the active beat
 /// gives [beatId] instead of a [position].
 ///
 /// The entry holds only what the player wrote and was shown, cut to the
@@ -59,6 +71,7 @@ JournalEntry turnJournalEntry(
   OutlinePosition? position,
   bool beatFinished = false,
   String? relationshipEvent,
+  String? relationshipStatus,
   String? beatId,
   EngineEnv env = const EngineEnv(),
 }) {
@@ -73,6 +86,9 @@ JournalEntry turnJournalEntry(
   }
   if (relationshipEvent != null) eventType = relationshipEvent;
   if (beatFinished) eventType = JournalEventType.beatFinished;
+  if (relationshipStatus != null) {
+    eventType = JournalEventType.relationshipStatus(relationshipStatus);
+  }
   return JournalEntry.validate({
     'campaign_id': turn.campaignId,
     'turn_id': turn.id,

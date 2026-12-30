@@ -112,11 +112,6 @@ void main() {
       expect(bands(RelationshipKind.friendship, 'friends', 'best_friends'), [
         'close',
       ]);
-      expect(bands(RelationshipKind.friendship, 'friends', 'estranged'), [
-        'hostile',
-        'wary',
-        'uncertain',
-      ]);
       expect(bands(RelationshipKind.rivalry, 'rivals', 'enemies'), [
         'hostile',
         'wary',
@@ -130,6 +125,17 @@ void main() {
         ),
         'the feeling is too cold for it',
       );
+    });
+
+    test('that breaks it off fits any feeling', () {
+      for (final (kind, from, to) in [
+        (RelationshipKind.friendship, 'friends', 'estranged'),
+        (RelationshipKind.family, 'close', 'estranged'),
+        (RelationshipKind.family, 'close', 'distant'),
+        (RelationshipKind.romance, 'partners', 'separated'),
+      ]) {
+        expect(bands(kind, from, to), RelationshipBand.values);
+      }
     });
 
     test('has to follow from what they were', () {
