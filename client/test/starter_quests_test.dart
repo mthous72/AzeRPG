@@ -105,10 +105,15 @@ void main() {
       },
     );
 
-    test('both main characters of the relationship story are adults', () {
-      final story = _bundled().last;
-      expect(story.hero['description'], contains('thirty-three'));
-      expect(story.npc['description'], contains('thirty-one'));
+    test('every quest character has an adult age on their card', () {
+      for (final quest in _bundled()) {
+        for (final card in [quest.hero, quest.npc]) {
+          final name = '${card['name']}';
+          expect(characterAge(card), isNotNull, reason: name);
+          expect(characterAge(card), greaterThanOrEqualTo(18), reason: name);
+          expect(isMinor(card), isFalse, reason: name);
+        }
+      }
     });
 
     test('the D&D hero has a full, valid level 1 sheet', () {
@@ -217,6 +222,20 @@ void main() {
       expect(limits.explicitMode, isFalse);
       expect(
         database.tables['characters']![quest.hero['id']]!['mechanical'],
+        isNull,
+      );
+    });
+
+    test('a new Harbour Lights campaign allows Romance', () async {
+      final campaign = await starter.start(_bundled().last);
+
+      final row = campaignRow(campaign.id);
+      final copies = row[characterCopiesKey] as Map;
+      expect(
+        romanceProblem([
+          for (final id in [row['user_character_id'], row['primary_npc_id']])
+            Map<String, dynamic>.from(copies[id] as Map),
+        ]),
         isNull,
       );
     });
