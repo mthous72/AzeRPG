@@ -45,11 +45,8 @@ class RelationshipKindService {
   Future<RelationshipKindView?> load(String campaignId) async {
     final row = await _rows.get(campaignId);
     if (campaignTypeOf(row) != CampaignType.relationship) return null;
-    final problem = await _romanceProblem(row!);
-    final stored = campaignRelationshipKind(row);
-    final kind = stored == RelationshipKind.romance && problem != null
-        ? RelationshipKind.open
-        : stored;
+    final cards = await _cards(row!);
+    final kind = playedRelationshipKind(row, cards);
     return (
       kind: kind,
       status: RelationshipStatus.read(
@@ -59,7 +56,7 @@ class RelationshipKindService {
         ),
         kind,
       ),
-      romanceProblem: problem,
+      romanceProblem: campaignRomanceProblem(row, cards),
     );
   }
 
@@ -72,7 +69,8 @@ class RelationshipKindService {
         throw _notRelationship;
       }
       if (kind == RelationshipKind.romance) {
-        if (await _romanceProblem(campaign) case final problem?) {
+        if (campaignRomanceProblem(campaign, await _cards(campaign))
+            case final problem?) {
           throw RelationshipKindException(problem);
         }
       }
@@ -104,15 +102,16 @@ class RelationshipKindService {
     );
   }
 
-  Future<String?> _romanceProblem(Map<String, dynamic> row) async {
+  /// The cards of the two characters [row]'s relationship is between.
+  Future<List<Map<String, dynamic>?>> _cards(Map<String, dynamic> row) async {
     final cards = CampaignCards(_database);
-    return romanceProblem([
+    return [
       await cards.cardIn(row, row['primary_npc_id']),
       await cards.cardIn(
         row,
         campaignRelationshipPartner(row) ?? row['user_character_id'],
       ),
-    ], allowed: campaignContentLimits(row)?.romance ?? true);
+    ];
   }
 
   static const _notRelationship = RelationshipKindException(

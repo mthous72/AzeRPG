@@ -5,6 +5,8 @@
 library;
 
 import 'character_age.dart';
+import 'models.dart' show Turn;
+import 'py_text.dart';
 import 'relationship_status.dart' show RelationshipBand;
 
 /// The kind of relationship a campaign is about.
@@ -72,7 +74,134 @@ abstract final class RelationshipStatus {
   /// [stored] when it is a status of [kind], else null.
   static String? read(Object? stored, String kind) =>
       stored is String && of(kind).contains(stored) ? stored : null;
+
+  /// [status] as words that follow "they are", such as "best friends".
+  static String words(String status) => switch (status) {
+    close || distant => '$status family',
+    _ => status.replaceAll('_', ' '),
+  };
 }
+
+/// The type of the story reply's proposal that changes the status.
+const relationshipStatusProposal = 'relationship_status';
+
+/// Added to the engine's instructions of a campaign with a [kind]: what the
+/// relationship is, its statuses, and how the model proposes a change. Empty
+/// for [RelationshipKind.open]. [playerIsOne] is false for a game master
+/// story, where the two are both NPCs.
+String relationshipStatusContract(
+  String npcName,
+  String otherName,
+  String kind, {
+  bool playerIsOne = true,
+}) {
+  final noun = switch (kind) {
+    RelationshipKind.friendship => 'a friendship',
+    RelationshipKind.romance => 'a romance',
+    RelationshipKind.rivalry => 'a rivalry',
+    RelationshipKind.family => 'a family relationship',
+    _ => '',
+  };
+  if (noun.isEmpty) return '';
+  final statuses = RelationshipStatus.of(kind).map((one) => '"$one"');
+  return 'The relationship between $npcName and $otherName is $noun. '
+      'Apart from how they feel, what the two are to each other has a status, one of: '
+      '${statuses.join(', ')}. '
+      'When what happens in this turn changes it, add a proposal: '
+      '{"type": "$relationshipStatusProposal", "updates": {"status": "<one of these>"}, "reason": "<why>"}. '
+      'Most turns do not change it: one kind word or one quarrel is not enough. '
+      'Growing closer takes both of them, shown in the story; either one can end it. '
+      '${playerIsOne ? 'Never decide it for $otherName. ' : ''}'
+      'A change that how $npcName feels does not support is refused.';
+}
+
+/// Added to the turn's instructions beside [relationshipStatusContract]: what
+/// the two are to each other now, [status] being null when none is set.
+String relationshipStatusNowInstructions(
+  String npcName,
+  String otherName,
+  String? status,
+) => status == null
+    ? 'What $npcName and $otherName are to each other has no status yet: propose the one that '
+          'fits what the story has already shown.'
+    : 'What $npcName and $otherName are to each other now: ${RelationshipStatus.words(status)}. '
+          'Narrate them as that, whatever $npcName feels at the moment.';
+
+/// What a turn's status proposal does.
+typedef RelationshipStatusChange = ({
+  /// The new status, or null when it does not change.
+  String? status,
+
+  /// The ID of the proposal applied.
+  String? appliedId,
+
+  /// The status refused, when it is one of the kind's, and why: fixed words.
+  String? refused,
+  String? problem,
+});
+
+/// The status the last [relationshipStatusProposal] of a saved turn's
+/// [proposals] asked for, as the lists have it, or null when it has none.
+String? proposedRelationshipStatus(Object? proposals) {
+  if (proposals is! List) return null;
+  for (final proposal in proposals.reversed) {
+    if (proposal case {
+      'type': relationshipStatusProposal,
+      'payload': final Map<Object?, Object?> payload,
+    }) {
+      return _statusOf(payload['status']);
+    }
+  }
+  return null;
+}
+
+String _statusOf(Object? said) => said is String
+    ? pyStrip(said).toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_')
+    : '';
+
+/// What the last [relationshipStatusProposal] of [turn] does to a relationship
+/// of [kind] whose status is [from], while the NPC feels as [band] has it
+/// after the turn (see [relationshipStatusProblem]).
+RelationshipStatusChange relationshipStatusAfter(
+  Turn turn, {
+  required String kind,
+  required String? from,
+  required String band,
+}) {
+  const none = (status: null, appliedId: null, refused: null, problem: null);
+  if (kind == RelationshipKind.open) return none;
+  final proposal = turn.proposedUpdates
+      .where((one) => one.type == relationshipStatusProposal)
+      .lastOrNull;
+  if (proposal == null) return none;
+  final to = _statusOf(proposal.payload['status']);
+  if (to == RelationshipStatus.read(from, kind)) return none;
+  final problem = relationshipStatusProblem(
+    kind,
+    from: from,
+    to: to,
+    band: band,
+  );
+  if (problem == null) {
+    return (status: to, appliedId: proposal.id, refused: null, problem: null);
+  }
+  return (
+    status: null,
+    appliedId: null,
+    refused: RelationshipStatus.read(to, kind),
+    problem: problem,
+  );
+}
+
+/// The continuity warning for a [refused] status, as the player reads it.
+String relationshipStatusWarning(
+  String npcName,
+  String otherName,
+  String refused,
+  String problem,
+) =>
+    'The story made what $npcName and $otherName are to each other '
+    '"${RelationshipStatus.words(refused)}", but $problem. It was not changed.';
 
 /// Why the story may not move a relationship of [kind] from [from] (null when
 /// none is set) to [to] while the NPC feels as [band] has it, or null when it
