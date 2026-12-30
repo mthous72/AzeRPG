@@ -1,14 +1,15 @@
-# Release notes for 0.9.0 (draft)
+# Release notes for 0.9.0
 
-For the GitHub release `main-pre.19`. Before publishing: replace `<commit>`, bring **Not tested** up to
-date, and add what was merged after 2026-12-30. Copy what is under the line. See
+Published on 2026-12-30 as the GitHub release
+[`main-pre.19`](https://github.com/mthous72/AzeRPG/releases/tag/main-pre.19), from `main` at 3aaee81.
+The text under the line is what was published. See
 [Publishing a release](release-and-rollback.md#publishing-a-release-the-update-check-can-read).
 
 This release was drafted as 0.5.5 and renumbered to 0.9.0 on 2026-12-30. No 0.5.5 was published.
 
 ---
 
-AzeRPG 0.9.0, a pre-release build of `main` at `<commit>`.
+AzeRPG 0.9.0, a pre-release build of `main` at `3aaee81`.
 
 Database upgrade: back up before installing. The database goes from version 15 to 16, and 0.5.4 cannot open it afterwards.
 
@@ -37,8 +38,8 @@ Database upgrade: back up before installing. The database goes from version 15 t
 
 **Which file**
 
-- Android phone: `azerpg-android-<commit>.apk` (arm64, which nearly every phone needs). It installs over 0.5.4.
-- Windows: `azerpg-windows-setup-<commit>.exe`, or the `.zip`. Linux: the `.tar.gz`.
+- Android phone: `azerpg-android-3aaee81.apk` (arm64, which nearly every phone needs). It installs over 0.5.4.
+- Windows: `azerpg-windows-setup-3aaee81.exe`, or the `.zip`. Linux: the `.tar.gz`.
 
 Export your campaigns before updating (Settings › Advanced features, then Resume campaign › Export all campaigns).
 
@@ -49,4 +50,4 @@ Database schema 16 (was 15). Export format 14 (was 13): only a file with portrai
 - The database upgrade on a phone with real campaigns, and saved keys after the secure storage upgrade (#1171).
 - Most of the new D&D 5e rules in the running app. They are covered by unit tests.
 - The relationship kind and status, promises, core traits, guarded topics and carrying on after a death in the running app. They are covered by unit tests and model playtests.
-- The Windows integration tests, if they are still blocked on the release computer (#1019).
+- The Windows integration tests: they are still blocked by the security software on the release computer (#1019), so they did not run.

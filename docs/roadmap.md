@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-12-30 (main 1580f91f). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
+Last updated 2026-12-30 (main 3aaee81e). The latest release is 0.9.0 (`main-pre.19`, 2026-12-30), built from that commit. Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
 AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Work towards Google Play distribution has started (#251, #656); nothing is published there yet.
 
@@ -86,11 +86,12 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 
 ### Now
 
-1. **Release 0.9.0 (`main-pre.19`):** the latest release is 0.5.4 (2026-12-24). The version moved from 0.5.5, which was never published, to 0.9.0 on 2026-12-30 (owner). The What's New lines and the [release notes draft](operations/release-notes-0.9.0.md) cover `main` up to 2026-12-30; check both again if more is merged first. What's New is no longer held to five lines: this release has fifteen, and the card scrolls.
-   - Count taps, screens and minutes to a first reply on 0.5.4, which has no Get started page. This is the "before" figure for #1169.
-   - Build the signed Android and Windows builds on the release computer.
+1. **After release 0.9.0 (`main-pre.19`):** published on 2026-12-30 from `main` at 3aaee81, as a pre-release on GitHub: three Android APKs, the Windows installer and zip, and the Linux bundle ([release notes](operations/release-notes-0.9.0.md)). The release before it is 0.5.4 (2026-12-24); no 0.5.5 was published. Nothing is on Google Play. What's New is no longer held to five lines: this release has fifteen, and the card scrolls.
+   - The built apps were not installed or started before publishing. Install 0.9.0 over 0.5.4 on a phone and on Windows, and look at the What's New card with its fifteen lines.
    - Check by hand: the database upgrade on a phone with real campaigns, saved keys after the `flutter_secure_storage` upgrade (#1171, [plan](plans/issue-590-secure-storage-upgrade.md)), and the Memory enhancement download (#1228). The owner reports that the download worked, on a platform not recorded.
+   - The Windows integration tests did not run for this release: the security software on the release computer still blocks them (#1019). The build script stops there, so the Android and Linux steps were run by hand with the script's settings.
    - Much of the D&D 5e work since 0.5.4 is tested in code and has not been tried in the running app. The same holds for the relationship and character work merged on 2026-12-29 and 2026-12-30.
+   - Count taps, screens and minutes to a first reply on 0.5.4, which has no Get started page, and then on 0.9.0. These are the "before" and "after" figures for #1169. The 0.5.4 files are still on its release page.
 
 ### Next: finish what has merged
 
