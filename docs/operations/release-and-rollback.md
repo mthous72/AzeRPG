@@ -91,7 +91,7 @@ notes.
 Every release needs its lines in `client/assets/whats_new/whats_new.json` before the build is made (#937). Players see them as a card on the home screen after they update, and under **Settings › What's new**.
 
 1. Bump the version in `client/pubspec.yaml` and `client/lib/services/app_build.dart` (a test keeps them equal).
-2. Add a release at the top of `whats_new.json`: `version` (the same number), and **three or more `lines`** in plain words for a player, each under 160 characters. Three to five suit most releases; a large release takes as many as it needs, and the card scrolls. Say what changed for them, not what the code did. Leave out fixes nobody would notice.
+2. Add a release at the top of `whats_new.json`: `version` (the same number), and **three or more `lines`** in plain words for a player, each under 160 characters. Three to five suit most releases; a large release takes as many as it needs, and the menu scrolls past the card. Say what changed for them, not what the code did. Leave out fixes nobody would notice.
 3. If the release moved or added a menu item, list its id in `newDots` (see `NewDotIds` in `client/lib/screens/widgets/new_dot.dart`; add the id there and show a `NewDot` on the item). The item then carries a New dot until it is opened once. Menu merges (#938) should do this for every entry they move.
 4. Run `pwsh tools/check.ps1`. `test/whats_new_test.dart` fails when the current version has no lines, or fewer than three of them.
 
