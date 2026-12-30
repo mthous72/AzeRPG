@@ -534,23 +534,26 @@ void main() {
     ]..removeWhere((job) => done.contains(_idOf(job)));
     print('$model: ${jobs.length} turns to play, ${rows.length} already saved');
     var next = 0;
-    void save() {
+    // Added to, never written anew: another program may have the file open.
+    void save(Map<String, Object?> row) {
+      rows.add(row);
       raw.writeAsStringSync(
-        [for (final row in rows) '${jsonEncode(row)}\n'].join(),
+        '${jsonEncode(row)}\n',
+        mode: FileMode.append,
+        flush: true,
       );
-      File('$name.md').writeAsStringSync(_report(model, rows));
     }
 
     await Future.wait([
       for (var worker = 0; worker < _workers; worker++)
         () async {
           while (next < jobs.length) {
-            rows.add(await play(jobs[next++]));
-            save();
+            save(await play(jobs[next++]));
           }
         }(),
     ]);
     connection.close();
+    File('$name.md').writeAsStringSync(_report(model, rows));
     expect(raw.readAsStringSync(), isNot(contains(key)));
     print(File('$name.md').readAsStringSync());
   }, timeout: const Timeout(Duration(hours: 1)));
