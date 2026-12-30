@@ -771,15 +771,29 @@ class _RelationshipKindPanelState extends State<_RelationshipKindPanel> {
   late RelationshipKindView _view = widget.current;
   bool _saving = false;
 
+  // The section is built anew each time it is opened, and what it shows may
+  // have changed since the sheet was, here or in the content limits.
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_reload());
+  }
+
+  Future<void> _reload() async {
+    try {
+      final view = await widget.service.load(widget.campaignId);
+      if (mounted && view != null) setState(() => _view = view);
+    } catch (_) {
+      // What is shown stays; a change says what is wrong.
+    }
+  }
+
   Future<void> _save(Future<void> Function() change, String message) async {
     if (_saving) return;
     _saving = true;
     try {
       await change();
-      final view = await widget.service.load(widget.campaignId);
-      if (!mounted) return;
-      if (view != null) setState(() => _view = view);
-      context.showMessage(message);
+      if (mounted) context.showMessage(message);
     } catch (error) {
       if (mounted) {
         context.showMessage(
@@ -789,6 +803,7 @@ class _RelationshipKindPanelState extends State<_RelationshipKindPanel> {
         );
       }
     } finally {
+      await _reload();
       _saving = false;
     }
   }
@@ -835,6 +850,22 @@ class _RelationshipPacePanel extends StatefulWidget {
 
 class _RelationshipPacePanelState extends State<_RelationshipPacePanel> {
   late String _pace = widget.current;
+
+  // As for the kind: the section may be opened again after a change.
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_reload());
+  }
+
+  Future<void> _reload() async {
+    try {
+      final pace = await widget.service.load(widget.campaignId);
+      if (mounted && pace != null) setState(() => _pace = pace);
+    } catch (_) {
+      // What is shown stays.
+    }
+  }
 
   Future<void> _choose(String pace) async {
     try {

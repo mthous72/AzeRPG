@@ -274,6 +274,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('relationship-pace-slow')));
     await tester.pumpAndSettle();
+    // Closed and opened again, it shows what was saved.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text('Relationship pace').first);
+      await tester.pumpAndSettle();
+    }
+    expect(
+      tester
+          .widget<ListTile>(find.byKey(const Key('relationship-pace-slow')))
+          .selected,
+      isTrue,
+    );
 
     expect(
       await RelationshipPaceService(database)

@@ -397,6 +397,35 @@ void main() {
       expect(view.status, RelationshipStatus.partners);
     });
 
+    testWidgets('show what was saved when opened again, and the limits as they '
+        'are now', (tester) async {
+      final id = await create();
+      await open(tester, id);
+      final section = find.text('Relationship kind and status');
+      await tap(tester, section);
+      await tap(tester, find.byKey(const Key('relationship-kind-romance')));
+      await tap(tester, find.byKey(const Key('relationship-status-partners')));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+      await tap(tester, section);
+      expect(find.byKey(const Key('relationship-kind')), findsNothing);
+      await tap(tester, section);
+
+      bool selected(String key) =>
+          tester.widget<ListTile>(find.byKey(Key(key))).selected;
+      expect(selected('relationship-kind-romance'), isTrue);
+      expect(selected('relationship-status-partners'), isTrue);
+
+      // Romance is turned off elsewhere while the section is open.
+      await database.put('campaigns', id, {
+        ...(await database.get('campaigns', id))!,
+        contentLimitsKey: const ContentLimits(romance: false).toJson(),
+      });
+      await tap(tester, find.byKey(const Key('relationship-status-courting')));
+      expect(selected('relationship-kind-open'), isTrue);
+      expect(find.text('The content limits have romance off.'), findsOneWidget);
+      expect(find.byKey(const Key('relationship-status')), findsNothing);
+    });
+
     testWidgets('say why a romance cannot be chosen', (tester) async {
       final id = await create(npcAge: null);
       await open(tester, id);
