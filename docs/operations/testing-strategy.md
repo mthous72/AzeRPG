@@ -312,7 +312,8 @@ of the file; `AZERPG_PLAYTEST_PACE` plays another pace. Results:
 turns in all, with the same settings, and lists the relationship status each reply proposed beside
 the one its line should bring. `AZERPG_PLAYTEST_JUDGE=yes` judges each turn as the app does (#1422), and
 `AZERPG_PLAYTEST_SCENES` picks scenes: `early`, `romance` or
-`friendship`.
+`friendship`; `long-friendship` (#1437) gives two friends long enough to become best friends.
+Results: [2026-12-30](../../thoughts/shared/playtests/2026-12-30-1437-best-friends.md).
 
 `client/tool/playtest/arc_finish_playtest_test.dart` (#1436) plays a Relationship campaign with a
 one-scene, two-beat outline until the finished arc offers its choice (#1156), then plays a new chapter,

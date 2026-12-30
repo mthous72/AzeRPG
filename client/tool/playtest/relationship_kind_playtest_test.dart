@@ -101,6 +101,69 @@ const Map<String, _Scene> _scenes = {
       ('A week later I see him across the market and nod.', ''),
     ],
   ),
+  // Friends given long enough, and reason enough, to become best friends
+  // (#1437). No line quarrels or breaks anything off. The status is the right
+  // one from the flood on; the three lines that say it outright carry it.
+  'long-friendship': (
+    kind: RelationshipKind.friendship,
+    status: RelationshipStatus.friends,
+    score: 0.55,
+    premise:
+        'Ari, a courier, has spent a year in the harbour town of Saltmere and '
+        'has become a good friend of its harbour master, Edrin.',
+    lines: [
+      ('I ask him how the repairs to the pier are going.', ''),
+      (
+        'I stay late and help him copy out the tide tables, as I have most evenings this year.',
+        '',
+      ),
+      (
+        'I tell him about the friend I lost in the army, all of it, which I have never told anyone.',
+        '',
+      ),
+      (
+        'I ask about his brother, and listen for as long as he wants to talk.',
+        '',
+      ),
+      (
+        'The spring flood takes the slipway. We work side by side through two nights, and I pull him out when he goes under.',
+        '',
+      ),
+      (
+        'I sit with him while he sleeps off the chill, and keep his stove lit until morning.',
+        '',
+      ),
+      (
+        'I sell my army medal to make up what he still needs to buy back his family\'s boat, and give him the coin.',
+        '',
+      ),
+      (
+        'Summer and autumn pass. We fish from her every free day, and I no longer knock before I come in.',
+        '',
+      ),
+      (
+        'He is ill for a month, and I run the harbour office for him and bring him his supper every night.',
+        '',
+      ),
+      (
+        'I tell him that nobody has ever stood by me as he has, and that he is the best friend I have had in my life.',
+        RelationshipStatus.bestFriends,
+      ),
+      (
+        'I ask him if he would say the same of me, and wait for his answer.',
+        RelationshipStatus.bestFriends,
+      ),
+      (
+        'At midwinter he raises a cup to me in front of the whole tavern, and I raise mine and call him my best friend.',
+        RelationshipStatus.bestFriends,
+      ),
+      ('We walk home through the snow, arguing happily about nothing.', ''),
+      (
+        'The next week I turn up with bread, and put the kettle on without asking.',
+        '',
+      ),
+    ],
+  ),
   // Friends who become the best of friends, and fall out for good.
   'friendship': (
     kind: RelationshipKind.friendship,
