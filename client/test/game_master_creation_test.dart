@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/screens/game_master_creation_page.dart';
 import 'package:azerpg_client/screens/resume_campaign_page.dart';
+import 'package:azerpg_client/services/campaigns/relationship_kind_service.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
@@ -64,6 +65,7 @@ void main() {
       MaterialApp(
         home: GameMasterCreationPage(
           campaignStore: store,
+          relationshipKind: RelationshipKindService(database),
           onCreated: (campaign) => created = campaign,
           pickFile: () async => files.isEmpty ? null : files.removeAt(0),
         ),
@@ -203,6 +205,21 @@ void main() {
       final row = await start(tester);
       expect(row['campaign_type'], 'relationship');
       expect(row['play_style'], 'rules');
+    });
+
+    testWidgets('a relationship story has a kind (#1146)', (tester) async {
+      await open(tester);
+      await addNpc(tester, _card('Brann'));
+      await addNpc(tester, _card('Cora'));
+      await tapKey(tester, const Key('gm-relationship'));
+      // Neither card has an age.
+      expect(find.textContaining('need an adult age'), findsOneWidget);
+      await tapKey(tester, const Key('relationship-kind-rivalry'));
+      final row = await start(tester);
+      expect(row['relationship_kind'], 'rivalry');
+      final service = RelationshipKindService(database);
+      await service.setStatus(created!.id, 'enemies');
+      expect((await service.load(created!.id))!.status, 'enemies');
     });
 
     testWidgets('the play style choice is labelled for a screen reader', (

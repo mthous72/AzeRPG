@@ -13,6 +13,7 @@ import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaigns/campaign_fill_generator.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/relationship_kind_service.dart';
 import 'package:azerpg_client/services/campaigns/relationship_pace_service.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -87,6 +88,7 @@ class _RecordingStore extends LocalCampaignStore {
 void main() {
   late InMemorySecureKeyStore keys;
   late _RecordingStore store;
+  late MemoryDatabase database;
   late CampaignFillGenerator generator;
   final requests = <http.Request>[];
   late Map<String, Object?> answer;
@@ -114,7 +116,8 @@ void main() {
     };
     keys = InMemorySecureKeyStore();
     await keys.writeProviderKey('groq', 'groq-key');
-    store = _RecordingStore(MemoryDatabase());
+    database = MemoryDatabase();
+    store = _RecordingStore(database);
     generator = CampaignFillGenerator(
       testRouter(
         keys,
@@ -168,6 +171,7 @@ void main() {
           onCreated: (campaign) => created.add(campaign.title),
           playStyles: true,
           fillGenerator: offline ? null : generator,
+          relationshipKind: RelationshipKindService(database),
           relationshipPace: RelationshipPaceService(MemoryDatabase()),
         ),
       ),
@@ -188,9 +192,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> attach(WidgetTester tester, String name) async {
+  Future<void> attach(WidgetTester tester, String name, {String? age}) async {
     await tap(tester, find.text('Set up').first);
     await tester.enterText(find.widgetWithText(TextField, 'Name'), name);
+    if (age != null) {
+      await enter(tester, find.widgetWithText(TextField, 'Age'), age);
+    }
     await tap(tester, find.text('Attach character'));
   }
 
@@ -289,6 +296,45 @@ void main() {
       await fill(tester);
 
       expect(fieldsToWrite(0), isNot(contains('campaign_type')));
+    });
+  });
+
+  group('the kind of relationship (#1146)', () {
+    Finder kind(String kind) => find.byKey(Key('relationship-kind-$kind'));
+
+    Future<Object?> create(WidgetTester tester) async {
+      await enter(tester, field('title'), 'Ash Coast');
+      await tap(tester, find.text('Create and play'));
+      return (await database.list('campaigns')).single['relationship_kind'];
+    }
+
+    testWidgets('is offered once there are two, and saved', (tester) async {
+      await open(tester);
+      await attach(tester, 'Ari');
+      expect(kind('friendship'), findsNothing);
+      await attach(tester, 'Edrin');
+      await tap(tester, kind('friendship'));
+
+      expect(await create(tester), 'friendship');
+    });
+
+    testWidgets('is not a romance without two adult ages', (tester) async {
+      await open(tester);
+      await attach(tester, 'Ari', age: '25');
+      await attach(tester, 'Edrin');
+      expect(find.textContaining('need an adult age'), findsOneWidget);
+      await tap(tester, kind('romance'));
+
+      expect(await create(tester), isNull);
+    });
+
+    testWidgets('can be a romance between two adults', (tester) async {
+      await open(tester);
+      await attach(tester, 'Ari', age: '25');
+      await attach(tester, 'Edrin', age: '40');
+      await tap(tester, kind('romance'));
+
+      expect(await create(tester), 'romance');
     });
   });
 

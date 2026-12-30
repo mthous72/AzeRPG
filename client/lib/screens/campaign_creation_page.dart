@@ -15,7 +15,8 @@ import '../services/campaigns/campaign_fill_failure.dart';
 import '../services/campaigns/campaign_fill_generator.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/campaigns/campaign_title.dart';
-import '../engine/engine.dart' show characterAge, isMinor;
+import '../engine/engine.dart'
+    show RelationshipKind, characterAge, isMinor, romanceProblem;
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/character_generator.dart';
@@ -48,8 +49,10 @@ import 'widgets/favorite_star.dart';
 import 'widgets/house_rules_field.dart';
 import 'widgets/picker_dialog.dart';
 import 'widgets/play_style_choice.dart';
+import '../services/campaigns/relationship_kind_service.dart';
 import '../services/campaigns/relationship_pace_service.dart';
 import '../services/starter_characters/starter_character_ids.dart';
+import 'widgets/relationship_kind_choice.dart';
 import 'widgets/relationship_pace_choice.dart';
 import 'widgets/relationship_start_choice.dart';
 import 'widgets/messages.dart';
@@ -106,9 +109,13 @@ class CampaignCreationPage extends StatefulWidget {
     this.defaultNewPlaces,
     this.fillGenerator,
     this.library,
+    this.relationshipKind,
     this.relationshipPace,
     super.key,
   });
+
+  /// What kind of relationship it is (#1146); null leaves it out.
+  final RelationshipKindService? relationshipKind;
 
   /// Saves the pace chosen for a relationship (#1050); null offers none.
   final RelationshipPaceService? relationshipPace;
@@ -367,6 +374,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// Advanced features on: Strangers unless the player chose otherwise.
   String _relationshipStart = RelationshipBand.uncertain;
   String _pace = RelationshipPace.steady;
+  String _kind = RelationshipKind.open;
 
   /// With Advanced features off: how the main NPC feels about the player
   /// character (#648), or null for Off, an adventure. Strangers by default
@@ -440,6 +448,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       _relationshipStart != RelationshipBand.uncertain ||
       _feelingChosen ||
       _pace != RelationshipPace.steady ||
+      _kind != RelationshipKind.open ||
       _limits != null ||
       _greeting != null ||
       (_model?.isChanged ?? false);
@@ -1090,6 +1099,13 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       // Before the campaign opens, so its opening uses the model.
       await NewCampaignModelChoice.applyOrTell(context, _model, campaign.id);
       if (mounted && _campaignType == CampaignType.relationship) {
+        await saveKindOrTell(
+          context,
+          widget.relationshipKind,
+          campaign.id,
+          _playableKind,
+        );
+        if (!mounted) return;
         await savePaceOrTell(
           context,
           widget.relationshipPace,
@@ -1540,6 +1556,13 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       // Before the campaign opens, so its opening uses the model.
       await NewCampaignModelChoice.applyOrTell(context, _model, campaign.id);
       if (mounted && feeling != null) {
+        await saveKindOrTell(
+          context,
+          widget.relationshipKind,
+          campaign.id,
+          _playableKind,
+        );
+        if (!mounted) return;
         await savePaceOrTell(
           context,
           widget.relationshipPace,
@@ -1562,6 +1585,36 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
 
   /// Back and Esc ask first while anything is chosen (#537). Creating
   /// replaces the page, which the PopScope does not stop.
+  /// Why the relationship cannot be a romance, or null when it can.
+  String? get _romanceProblem => romanceProblem([
+    _characters[CharacterRole.user]?.json,
+    (_characters[CharacterRole.npc] ?? _npcs.firstOrNull)?.json,
+  ], allowed: _limits?.romance ?? true);
+
+  /// The kind chosen; open while a romance is chosen that may not be one.
+  String get _playableKind =>
+      _kind == RelationshipKind.romance && _romanceProblem != null
+      ? RelationshipKind.open
+      : _kind;
+
+  /// What kind of relationship it is (#1146), where it can be saved.
+  Widget? _kindChoice() => widget.relationshipKind == null
+      ? null
+      : Padding(
+          padding: const EdgeInsets.only(top: StorybookSpacing.medium),
+          child: RelationshipKindChoice(
+            value: _playableKind,
+            romanceProblem: _romanceProblem,
+            enabled: !_saving,
+            onChanged: (kind) => setState(() {
+              // Choosing a kind chooses a relationship too.
+              _typeChosen = true;
+              _pickedType = CampaignType.relationship;
+              _kind = kind;
+            }),
+          ),
+        );
+
   /// How fast the relationship moves (#1050), where it can be saved.
   Widget? _paceChoice() => widget.relationshipPace == null
       ? null
@@ -1687,7 +1740,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               }),
             ),
           ),
-        if (_npcs.isNotEmpty && _feeling != null) ?_paceChoice(),
+        if (_npcs.isNotEmpty && _feeling != null) ...[
+          ?_kindChoice(),
+          ?_paceChoice(),
+        ],
         ?_greetingChoice(),
         ?_cardsNote(),
         if (_model case final model?)
@@ -1792,8 +1848,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         ),
       if (widget.playStyles &&
           _campaignType == CampaignType.relationship &&
-          _characters.length == 2)
+          _characters.length == 2) ...[
+        ?_kindChoice(),
         ?_paceChoice(),
+      ],
       if (widget.fillGenerator != null) _fillButton(),
       if (_fillMessage case final message?)
         Padding(

@@ -433,6 +433,25 @@ In a relationship campaign the player can follow the relationship while playing
 - **How fast it moves.** A turn's move from where the score began is limited (#1046). A larger
   change the model proposes is cut to the limit, and the rest of the turn's updates stand. A game
   master pair is limited the same way. The starting score and a status the player sets are not.
+- **Kind and status (#1146).** A relationship campaign can be about a *friendship*, *romance*,
+  *rivalry* or *family*, or be *open* (the default, and every campaign made before). It is chosen
+  when the campaign is made and changed in Play settings (with Advanced features on), where the
+  player can also set what the two are to each other now, from the kind's list:
+
+  | Kind | Statuses |
+  | --- | --- |
+  | Friendship | strangers, acquaintances, friends, best friends, estranged |
+  | Romance | strangers, friends, courting, partners, separated |
+  | Rivalry | strangers, rivals, respected rivals, allies, enemies |
+  | Family | close, distant, estranged, reconciled |
+
+  A romance needs an age of 18 or over on both characters' cards, and content limits that allow
+  romance; without them it is played as open. The kind is kept in the campaign's row as
+  `relationship_kind`, and the status on the primary NPC's `npc_states` row as
+  `relationship_status`, so Undo and restore put the status back. `relationshipStatusProblem` says
+  which status the story may move to: it has to fit the feeling (no *partners* while hostile) and
+  what they were (no *reconciled* without a rift). The player may set any. The story model is not
+  told either yet, and does not propose a status.
 - **Pace.** A relationship campaign can be a *slow burn*, *steady* (the default) or *quick*,
   chosen when it is made and changed in Play settings (with Advanced features on). Above neutral the
   score climbs slowly, so strangers become close in no fewer than 85, 66 or 33 turns (#1142), and

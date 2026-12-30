@@ -3028,12 +3028,20 @@ class DeviceTurnEngine {
           campaign.id,
           applied.campaign.primaryNpcState!,
           standing: standings[applied.campaign.primaryNpcState!.characterId],
+          status: await _store.engineState.relationshipStatus(
+            campaign.id,
+            applied.campaign.primaryNpcState!.characterId,
+          ),
         ),
       for (final m in moved)
         EngineStateStore.npcStateRow(
           campaign.id,
           m.state,
           standing: standings[m.state.characterId],
+          status: await _store.engineState.relationshipStatus(
+            campaign.id,
+            m.state.characterId,
+          ),
         ),
       if (advance != null && advance.changed)
         EngineStateStore.outlineRow(advance.outline),
