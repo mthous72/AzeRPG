@@ -993,6 +993,7 @@ class DeviceTurnEngine {
     if (askScore != null) {
       final answer = await askScore(
         sceneScoreMessages(
+          rest: !context.narrative,
           playerInput: playerInput,
           narration: existing.isEmpty
               ? ''
@@ -1020,9 +1021,15 @@ class DeviceTurnEngine {
     }
     if (scene == null && !requested) return const EncounterRoll();
     final party = await _encounterParty(context, existing, playerInput);
+    // A rest the action starts is rolled for in the turn's place (#1326).
+    final rest = context.narrative || await deadPlayer(context) != null
+        ? null
+        : score?.rest;
     return rollEncounter(
       scene,
       turnId,
+      rest: rest,
+      party: party.names,
       monsters: await _look(context).srdMonsters(),
       level: party.level,
       companions: party.companions,
@@ -1035,7 +1042,8 @@ class DeviceTurnEngine {
   /// they are standing and have fought beside the player before, or have a
   /// sheet and are named in the action or the last reply. A game master story
   /// has no player character, so the first counted stands for it.
-  Future<({int? level, List<int> companions})> _encounterParty(
+  Future<({int? level, List<int> companions, List<String> names})>
+  _encounterParty(
     TurnContext context,
     List<Map<String, dynamic>> existing,
     String playerInput,
@@ -1048,7 +1056,7 @@ class DeviceTurnEngine {
         '$playerInput\n'
         '${existing.isEmpty ? '' : _text(existing.last['narration'])}';
     final level = await _look(context).playerLevel();
-    final levels = <int>[
+    final counted = [
       for (final MapEntry(:key, :value) in present.entries)
         if (key != MechanicalTarget.player &&
             !isDown(value.state) &&
@@ -1061,12 +1069,18 @@ class DeviceTurnEngine {
                         context.card(value.characterId)?['aliases'],
                       ),
                     ).namedIn(said)))
-          value.state.level ?? level ?? defaultEncounterLevel,
+          value,
     ];
+    final levels = [
+      for (final one in counted)
+        one.state.level ?? level ?? defaultEncounterLevel,
+    ];
+    // Who is there to rest (#1326): the player character and those counted.
+    final names = [?context.user?.name, for (final one in counted) one.name];
     if (context.campaign.isGameMaster && levels.isNotEmpty) {
-      return (level: levels.first, companions: levels.sublist(1));
+      return (level: levels.first, companions: levels.sublist(1), names: names);
     }
-    return (level: level, companions: levels);
+    return (level: level, companions: levels, names: names);
   }
 
   /// The save against [hazard] when it is not the turn's check: whether it was
@@ -2694,6 +2708,7 @@ class DeviceTurnEngine {
             foes: started?.fight?.standing ?? const [],
             fight: played,
             clock: savedWorldClock(existing),
+            brokenRest: encounter?.broken,
             quest: _questPays(context, advance),
           );
     // Time in the story (#1110): what the reply says passed, or a rest took.
@@ -2704,6 +2719,7 @@ class DeviceTurnEngine {
       // The opening has no line of the player's.
       playerLine: opening != null ? '' : playerInput,
       inFight: played?.fight != null,
+      brokenRest: encounter?.broken?.minutes,
     );
     // What the story's harm and the time do to the spells held (#1134), and
     // what the turn's end does to the timed conditions (#1123).
@@ -3540,6 +3556,7 @@ class DeviceTurnEngine {
     List<Foe> foes = const [],
     FightTurn? fight,
     WorldClock clock = const WorldClock(),
+    BrokenRest? brokenRest,
     // A finished beat pays this turn (#1345).
     bool quest = false,
   }) async {
@@ -3548,6 +3565,7 @@ class DeviceTurnEngine {
     final payments = !context.campaign.isGameMaster;
     if (deathSaves.isEmpty &&
         used == null &&
+        brokenRest == null &&
         !(payments &&
             (statedPayment(turn.playerInput) != null ||
                 statedReceipt(turn.playerInput) != null)) &&
@@ -3610,6 +3628,7 @@ class DeviceTurnEngine {
       // As this turn's attacks left the foes (#1125).
       inFight: foes.isNotEmpty,
       clock: _minutes(clock),
+      brokenRest: brokenRest,
       aid: Aid(
         turnId: turn.id,
         sheets: fighters,

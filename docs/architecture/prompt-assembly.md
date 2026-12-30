@@ -67,6 +67,14 @@ opening (`sceneScoreMessages`): where the characters will be and how near troubl
 end of the last narration and the player's action, with no premise or history. The engine reads the
 danger from a grid, then rolls.
 
+In a campaign with rules the same request also asks whether the action starts a short or a long rest
+(#1326). A rest is rolled for in the turn's place, at the turn's chance for a short one and twice it
+for a long one, and only a creature, foes or a hazard break it (SRD 5.2.1, Interrupting the Rest).
+A broken short rest gives nothing. A long one broken at least an hour in gives what a short rest
+does, with no hit dice spent. No rest the reply proposes is applied, and the clock moves only by the
+hours slept. The odds, and the hour it breaks (0 to 7), are AzeRPG's own. A spell cast during a rest
+does not break it here.
+
 ## The scene layer
 
 In order, each only when there is something to say:

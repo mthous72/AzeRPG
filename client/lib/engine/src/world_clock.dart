@@ -272,7 +272,11 @@ const _longest = 7 * 24 * 60;
   Set<String> applied = const {},
   String playerLine = '',
   bool inFight = false,
+  // The time a broken-off rest took (#1326), which is all that passed,
+  // whatever the reply or the line say.
+  int? brokenRest,
 }) {
+  if (brokenRest != null) return (minutes: brokenRest, appliedId: null);
   if (inFight) return (minutes: 0, appliedId: null);
   var minutes = 0;
   String? id;
