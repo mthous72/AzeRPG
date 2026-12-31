@@ -438,6 +438,20 @@ void main() {
       },
     );
 
+    test('the story keeps attunement, charges and the revival penalty', () {
+      final state = campaignMechanicalState(
+        card: sheet(),
+        story: story().copyWith({
+          'attuned': ['ring of protection'],
+          'charges_spent': {'wand of magic missiles': 2},
+          'revival_penalty': 4,
+        }),
+      );
+      expect(state.attuned, ['ring of protection']);
+      expect(state.chargesSpent, {'wand of magic missiles': 2});
+      expect(state.revivalPenalty, 4);
+    });
+
     test('the card gives the sheet values', () {
       final state = campaignMechanicalState(
         card: sheet(maximum: 18),
