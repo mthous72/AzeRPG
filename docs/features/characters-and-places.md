@@ -225,7 +225,8 @@ read-only (`client/lib/screens/widgets/characters_view.dart`,
   the proficient ones marked; spellcasting (save DC, attack bonus, slots, cantrips and spells by
   level, marked when not prepared); class and subclass features by level, species traits and
   the origin feat; equipment, equipped first, with each weapon's damage dice, type and
-  properties (no attack bonus: the sheet does not model weapon attacks), and gold;
+  properties (no attack bonus: the sheet does not model weapon attacks), and money in gold, silver and copper,
+  such as `7 GP 6 SP 5 CP`, exchanged to the fewest coins (platinum and electrum are converted);
   proficiencies; other resources; and the card's description, personality and goals last.
 - **Story values.** The engine changes only current hit points and conditions, so those come
   from what the campaign's turns recorded, once a turn has changed the character. Before that,

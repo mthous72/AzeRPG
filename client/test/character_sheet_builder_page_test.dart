@@ -66,6 +66,26 @@ void main() {
     expect(checkSheet(result!, rules), isEmpty);
   });
 
+  testWidgets('the player sets gold, silver and copper (#1470)', (
+    tester,
+  ) async {
+    CharacterSheet? result;
+    final initial = CharacterSheet.validate(
+      sheetJson(level: 3, subclass: 'champion', gold: 10),
+    );
+    await open(tester, (sheet) => result = sheet, initial: initial);
+    expect(find.text('Money: 10 GP'), findsOneWidget);
+
+    await tapKey(tester, 'edit-money');
+    await tester.enterText(find.byKey(const Key('money-silver')), '25');
+    await tester.enterText(find.byKey(const Key('money-copper')), '3');
+    await tapKey(tester, 'money-save');
+
+    expect(find.text('Money: 12 GP 5 SP 3 CP'), findsOneWidget);
+    await tapKey(tester, 'use-sheet');
+    expect((result?.gold, result?.silver, result?.copper), (12, 5, 3));
+  });
+
   testWidgets('a fighter chooses a style and masteries (#1348)', (
     tester,
   ) async {

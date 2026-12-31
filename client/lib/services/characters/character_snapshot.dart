@@ -47,10 +47,8 @@ const _passing = {
 /// campaign's state for them, did to them. [rules] is needed for a card with a
 /// character sheet. Neither argument is changed.
 ///
-/// The sheet's equipment and gold become what the character now carries, so a
-/// later level-up or sheet edit does not bring the starting gear back. Coins
-/// below gold are kept as equipment entries such as `6 SP`, which the engine
-/// counts as money.
+/// The sheet's equipment and money become what the character now carries, so a
+/// later level-up or sheet edit does not bring the starting gear back.
 ///
 /// Throws a [CharacterSnapshotException] for a character who has died.
 Map<String, dynamic> characterSnapshot(
@@ -114,7 +112,7 @@ Map<String, dynamic> characterSnapshot(
   return result;
 }
 
-/// [sheet] with the equipment and gold that [state] carries.
+/// [sheet] with the equipment and money that [state] carries.
 CharacterSheet _carrying(
   CharacterSheet sheet,
   MechanicalState state,
@@ -126,7 +124,6 @@ CharacterSheet _carrying(
   for (final item in sheet.equipment) {
     (lines[gearKey(item.name)] ??= []).add(item);
   }
-  final copper = copperOf(state);
   return CharacterSheet.validate({
     ...sheet.json,
     'equipment': [
@@ -150,10 +147,8 @@ CharacterSheet _carrying(
             'equipped': line?.equipped ?? false,
           };
         }(),
-      for (final coins in moneyEntries(copper % 100))
-        {'item': null, 'name': coins, 'quantity': 1, 'equipped': false},
     ],
-    'gold': copper ~/ 100,
+    ...sheetCoins(copperOf(state)),
   });
 }
 

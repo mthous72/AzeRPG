@@ -281,6 +281,10 @@ class CharacterSheet extends EngineModel {
       _nullable('background_equipment', const StrType(max: 5)),
       _list('equipment', ModelType(() => SheetItem.schema)),
       Field('gold', const IntType(ge: 0), orElse: (_) => 0),
+      // Coins below gold (#1470). Absent with none, so such a sheet is
+      // stored as before.
+      _nullable('silver', const IntType(ge: 0)),
+      _nullable('copper', const IntType(ge: 0)),
       _list('spells', ModelType(() => SheetSpell.schema)),
       _list('other_proficiencies', const StrType(min: 1, max: 200)),
       _map('overrides', const IntType()),
@@ -297,6 +301,8 @@ class CharacterSheet extends EngineModel {
       'fighting_styles',
       'weapon_masteries',
       'magic_initiate',
+      'silver',
+      'copper',
     },
     after: (value) {
       final classes = value['classes'] as List?;
@@ -509,6 +515,11 @@ class CharacterSheet extends EngineModel {
       SheetItem.raw(item as Map<String, dynamic>),
   ];
   int get gold => json['gold'] as int;
+  int get silver => json['silver'] as int? ?? 0;
+  int get copper => json['copper'] as int? ?? 0;
+
+  /// All the sheet's money, in copper pieces.
+  int get purse => gold * 100 + silver * 10 + copper;
   List<SheetSpell> get spells => [
     for (final spell in json['spells'] as List)
       SheetSpell.raw(spell as Map<String, dynamic>),

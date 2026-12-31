@@ -9,6 +9,7 @@ import '../../engine/engine.dart'
         fightingStyleAllowance,
         EngineRules,
         cutText,
+        sheetCoins,
         pickableStyles,
         hasFeat,
         magicInitiateFeat,
@@ -1698,6 +1699,19 @@ class CharacterSheetBuilder extends ChangeNotifier {
         .backgroundNamed(_json['background'] as String)
         ?.equipmentOption(_json['background_equipment'] as String?);
     _json['gold'] = (cls?.gold ?? 0) + (background?.gold ?? 0);
+  }
+
+  /// Sets the money the character has, exchanging it to the fewest coins.
+  void setMoney({int gold = 0, int silver = 0, int copper = 0}) {
+    final coins = sheetCoins(gold * 100 + silver * 10 + copper);
+    for (final MapEntry(:key, :value) in coins.entries) {
+      if (value == null) {
+        _json.remove(key);
+      } else {
+        _json[key] = value;
+      }
+    }
+    notifyListeners();
   }
 
   void chooseClassEquipment(String label) {

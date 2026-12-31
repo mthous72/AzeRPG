@@ -127,6 +127,18 @@ List<String> moneyEntries(int copper) => [
   if (copper % 10 > 0) '${copper % 10} CP',
 ];
 
+/// [copper] pieces' worth of money as a player reads it, such as
+/// `7 GP 6 SP 5 CP`; empty with none.
+String moneyText(int copper) => moneyEntries(copper).join(' ');
+
+/// [copper] pieces' worth of money as a sheet's coin fields, exchanged to the
+/// fewest coins. A silver or copper of none is left out.
+Map<String, int?> sheetCoins(int copper) => {
+  'gold': copper ~/ 100,
+  'silver': copper % 100 >= 10 ? copper % 100 ~/ 10 : null,
+  'copper': copper % 10 > 0 ? copper % 10 : null,
+};
+
 /// [state]'s inventory entries that are items, in order.
 List<String> itemsOf(MechanicalState state) => [
   for (final entry in state.inventory)

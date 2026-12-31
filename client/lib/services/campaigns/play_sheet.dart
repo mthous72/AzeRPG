@@ -17,6 +17,7 @@ import '../../engine/engine.dart'
         experienceForLevel,
         experienceOf,
         copperOf,
+        moneyText,
         hitDiceResourcePrefix,
         carriedWeight,
         carryingCapacity,
@@ -25,7 +26,6 @@ import '../../engine/engine.dart'
         itemEntry,
         itemsOf,
         pactSlotResourcePrefix,
-        moneyEntries,
         parseItem,
         spellSlotResourcePrefix,
         unspentChoices,
@@ -343,13 +343,12 @@ PlaySheet playSheetOf(
         equipment.add(itemEntry(held.name, held.quantity));
       }
     }
-    if (carried != null) {
-      equipment.addAll(moneyEntries(copperOf(story!)));
-    } else if (sheet.gold > 0) {
-      equipment.add('${sheet.gold} GP');
-    }
+    final money = moneyText(carried != null ? copperOf(story!) : sheet.purse);
+    if (money.isNotEmpty) equipment.add(money);
   } else if (state != null) {
-    equipment.addAll(state.inventory);
+    equipment.addAll(itemsOf(state));
+    final money = moneyText(copperOf(state));
+    if (money.isNotEmpty) equipment.add(money);
   }
 
   // Proficiencies.
