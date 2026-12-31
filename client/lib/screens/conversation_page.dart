@@ -373,7 +373,7 @@ class _ConversationPageState extends State<ConversationPage>
   /// The level-up the story has earned and the player has not dealt with
   /// yet (#572), or null.
   LevelUpOffer? _levelUp;
-  ArcStage? _arcStage;
+  bool _arcOffered = false;
   bool _writingChapter = false;
 
   /// The places the latest turn suggested that are still undecided (#805).
@@ -684,14 +684,15 @@ class _ConversationPageState extends State<ConversationPage>
   Future<void> _checkArc() async {
     final service = widget.arcs;
     if (service == null) return;
-    ArcStage? stage;
+    var offered = false;
     try {
-      stage = await service.stage(widget.campaignId);
+      offered = await service.offered(widget.campaignId);
     } catch (_) {
       // The note is extra: a campaign that cannot be read gets none.
-      stage = null;
     }
-    if (mounted && stage != _arcStage) setState(() => _arcStage = stage);
+    if (mounted && offered != _arcOffered) {
+      setState(() => _arcOffered = offered);
+    }
   }
 
   /// Makes the player's choice about a finished arc and reads it again.
@@ -1279,7 +1280,7 @@ class _ConversationPageState extends State<ConversationPage>
     if (_readiness.connected == false) return;
     if (_controller.send(_input.text)) {
       // An action without a choice keeps playing with no arc (#1156).
-      if (_arcStage == ArcStage.offered) {
+      if (_arcOffered) {
         unawaited(_chooseArc((arcs) => arcs.playOn(widget.campaignId)));
       }
       unawaited(_speech?.stop());
@@ -1789,14 +1790,12 @@ class _ConversationPageState extends State<ConversationPage>
           onAdd: () => _decideSuggestion(suggestion, add: true),
           onSkip: () => _decideSuggestion(suggestion, add: false),
         ),
-      if (_arcStage case final stage?)
+      if (_arcOffered)
         ArcEndNote(
-          stage: stage,
           busy: controller.busy,
           writing: _writingChapter,
           onNewChapter: _newChapter,
           onPlayOn: () => _chooseArc((arcs) => arcs.playOn(widget.campaignId)),
-          onEnd: () => _chooseArc((arcs) => arcs.end(widget.campaignId)),
         ),
       if (_levelUp case final offer?)
         LevelUpNote(

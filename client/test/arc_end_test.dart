@@ -1,8 +1,6 @@
 // When a relationship's arc is finished (#1156): the play screen offers a
-// new chapter, play with no arc, or an ending. A new chapter is planned from
-// where the two stand now, the ending is told by the next turn, and open
-// play sends no beat instructions.
-import 'dart:convert';
+// new chapter or play with no arc. A new chapter is planned from
+// where the two stand now. There is no ending to choose (#1457).
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
@@ -11,24 +9,16 @@ import 'package:azerpg_client/services/engine_campaign.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/local_database.dart';
-import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/outlines/outline_service.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
-import 'package:azerpg_client/services/sx5/sx5_loader.dart';
-import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
-import 'package:azerpg_client/services/turns/local_turn_store.dart';
-import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'level_up_test.dart' show withStatus;
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
-import 'support/message_text.dart';
-import 'support/sse.dart';
 
 const _id = 'c';
 
@@ -68,11 +58,11 @@ void main() {
   test('nothing is offered until the last beat is finished', () async {
     await seed(finished: false);
 
-    expect(await arcs.stage(_id), isNull);
+    expect(await arcs.offered(_id), isFalse);
 
     await _finish(db, await approved());
 
-    expect(await arcs.stage(_id), ArcStage.offered);
+    expect(await arcs.offered(_id), isTrue);
   });
 
   test('keeping on playing is chosen once', () async {
@@ -80,7 +70,7 @@ void main() {
 
     await arcs.playOn(_id);
 
-    expect(await arcs.stage(_id), isNull);
+    expect(await arcs.offered(_id), isFalse);
   });
 
   test(
@@ -97,7 +87,7 @@ void main() {
         for (final act in next.acts) act.title,
       ], isNot(contains('Meeting')));
       expect(next.brief, startsWith(ArcService.chapterBrief));
-      expect(await arcs.stage(_id), isNull);
+      expect(await arcs.offered(_id), isFalse);
     },
   );
 
@@ -118,49 +108,17 @@ void main() {
     );
   });
 
-  test('the turn after "End the story" tells the ending, and only that one, '
-      'with no beat instructions', () async {
+  test('a campaign that chose an ending before #1457 opens as an ordinary '
+      'one', () async {
     await seed();
-    final systems = <String>[];
-    final provider = DirectTurnProvider(
-      store: LocalTurnStore(db, recapLabel: 'Recap'),
-      sx5: Sx5Loader(sourceUrl: ''),
-      openRouter: OpenRouterClient(
-        keyStore: FakeKeyStore(key: 'sk-test'),
-        httpClient: MockClient.streaming((request, body) async {
-          final sent = jsonDecode(
-            await utf8.decoder.bind(body).join(),
-          ) as Map<String, dynamic>;
-          systems.add(messageText((sent['messages'] as List).first));
-          return sseResponse([
-            openRouterDelta(
-              jsonEncode({'narration': 'The tide turns.', 'proposals': []}),
-            ),
-            openRouterDone,
-          ]);
-        }),
-      ),
-    );
-    Future<void> turn(String id) => provider
-        .stream(TurnTrace(id), campaignId: _id, playerInput: 'talk', turnId: id)
-        .drain<void>();
-    const ending = 'is complete, and this turn ends it';
+    final version = (await approved()).version;
+    final row = (await db.get('campaigns', _id))!;
+    await db.put('campaigns', _id, {
+      ...row,
+      arcEndKey: {'version': version, 'choice': 'ending', 'after': 0},
+    });
 
-    await turn('one');
-    await arcs.end(_id);
-    expect(await arcs.stage(_id), ArcStage.endingNext);
-    await turn('two');
-    expect(await arcs.stage(_id), ArcStage.ended);
-    await turn('three');
-
-    expect(systems, hasLength(3));
-    expect(systems[0], isNot(contains(ending)));
-    expect(systems[1], contains(ending));
-    expect(systems[2], isNot(contains(ending)));
-    for (final system in systems) {
-      expect(system, isNot(contains(beatProgressContract)));
-    }
-    expect(await arcs.stage(_id), isNull);
+    expect(await arcs.offered(_id), isFalse);
   });
 
   testWidgets('a finished arc puts the choice on the play screen', (
@@ -185,13 +143,13 @@ void main() {
 
     expect(find.byKey(const Key('arc-new-chapter')), findsOneWidget);
     expect(find.byKey(const Key('arc-play-on')), findsOneWidget);
-    expect(find.byKey(const Key('arc-end')), findsOneWidget);
+    expect(find.byKey(const Key('arc-end')), findsNothing);
 
     await tester.tap(find.byKey(const Key('arc-play-on')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('arc-end-note')), findsNothing);
-    expect(await tester.runAsync(() => arcs.stage(_id)), isNull);
+    expect(await tester.runAsync(() => arcs.offered(_id)), isFalse);
   });
 }
 

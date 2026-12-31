@@ -6,8 +6,6 @@
 // #1156, then plays each choice on its own copy of the campaign:
 //
 // - New chapter: ArcService.newChapter with an online outline, then one turn.
-// - End the story: the epilogue turn, the same turn played again, and one
-//   turn after it.
 // - Keep playing: three turns, whose requests must carry no beat.
 //
 // It lives outside test/, so `flutter test` and the pre-push hook never run
@@ -42,7 +40,6 @@ import '../../test/support/message_text.dart';
 const _userId = 'user-ari';
 const _npcId = 'npc-edrin';
 const _attempts = 5;
-const _endingPhrase = 'is complete, and this turn ends it';
 
 /// Warm lines that take the two beats to their end, over again when they run
 /// out.
@@ -140,7 +137,7 @@ void main() {
     final judging = env['AZERPG_PLAYTEST_JUDGE'] != 'no';
     print(
       'Finished-arc playtest: $model, $runs run(s), each at most '
-      '${_arcLines.length * 3 + 7} story requests'
+      '${_arcLines.length * 3 + 4} story requests'
       '${judging ? ', each judged,' : ''} and one outline',
     );
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
@@ -309,8 +306,7 @@ void main() {
       final turns = provide(database);
       final arcs = ArcService(database, template);
       var played = 0;
-      while (await arcs.stage(campaign) != ArcStage.offered &&
-          played < _arcLines.length * 3) {
+      while (!await arcs.offered(campaign) && played < _arcLines.length * 3) {
         final label = 'Run $run, arc turn ${played + 1}';
         if (await play(
               turns,
@@ -325,7 +321,7 @@ void main() {
         print('  $label: feeling ${_score(await feeling(database))}');
         save();
       }
-      final offered = await arcs.stage(campaign) == ArcStage.offered;
+      final offered = await arcs.offered(campaign);
       summary.writeln(
         offered
             ? '- The choice was offered after $played turns, at feeling '
@@ -379,7 +375,7 @@ void main() {
               '- Outline request told it is a new chapter: '
               '${_yes(told.contains(relationshipChapterInstructions))}. New '
               'version ${next.version}; the choice is gone: '
-              '${_yes(await arc.stage(campaign) == null)}.',
+              '${_yes(!await arc.offered(campaign))}.',
             )
             ..writeln(
               '- Lines that read like a first meeting (flag for a reader): '
@@ -394,60 +390,6 @@ void main() {
             campaign,
             _afterLines.first,
             'Run $run, new chapter turn',
-          );
-        }
-        save();
-      }
-
-      // End the story.
-      {
-        final db = _copyOf(database);
-        final arc = ArcService(db, template);
-        final ending = provide(db);
-        summary.writeln('\n### End the story\n');
-        final before = await feeling(db);
-        await arc.end(campaign);
-        final told = await play(
-          ending,
-          campaign,
-          _afterLines[0],
-          'Run $run, epilogue',
-        );
-        if (told != null) {
-          final after = await feeling(db);
-          summary
-            ..writeln(
-              '- The epilogue turn was told to end the story: '
-              '${_yes(told.contains(_endingPhrase))}; after it the screen '
-              'shows the ending: '
-              '${_yes(await arc.stage(campaign) == ArcStage.ended)}.',
-            )
-            ..writeln(
-              '- Feeling before ${_score(before)}, after ${_score(after)}.',
-            );
-          final undone = await ending.undoLastTurn(campaign) != null;
-          final again = undone
-              ? await play(
-                  ending,
-                  campaign,
-                  _afterLines[0],
-                  'Run $run, epilogue played again',
-                )
-              : null;
-          summary.writeln(
-            '- Regenerated: ${_yes(again != null)}; told to end it again: '
-            '${_yes(again?.contains(_endingPhrase) ?? false)}; feeling '
-            '${_score(await feeling(db))}.',
-          );
-          final later = await play(
-            ending,
-            campaign,
-            _afterLines[1],
-            'Run $run, turn after the epilogue',
-          );
-          summary.writeln(
-            '- The turn after was told to end it: '
-            '${later == null ? 'not played' : _yes(later.contains(_endingPhrase))}.',
           );
         }
         save();
@@ -474,7 +416,6 @@ void main() {
           if (told == null) break;
           sent++;
           if (!told.contains(beatProgressContract) &&
-              !told.contains(_endingPhrase) &&
               !outline.beats.any((beat) => told.contains(beat.objective))) {
             clean++;
           }
@@ -484,7 +425,7 @@ void main() {
           ..writeln(
             '- Feeling before ${_score(before)}, after '
             '${_score(await feeling(db))}; the choice stays gone: '
-            '${_yes(await arc.stage(campaign) == null)}.',
+            '${_yes(!await arc.offered(campaign))}.',
           );
         save();
       }
