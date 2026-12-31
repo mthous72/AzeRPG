@@ -7,6 +7,12 @@ the story prompt until **the player opens one, or the character opens one in the
 It follows [the mid-campaign test](../../thoughts/shared/playtests/2026-12-30-1453-strain-states.md) and
 was written from the code on `main` at `0e46a56d`.
 
+**Outcome, 2026-12-30:** built, waiting for the owner's review. Kindness is answered coldly on 3% of held turns
+on Qwen4 35B and 5% on DeepSeek V4.1 Flash in whole campaigns. Two marks were missed: 18% against 15% in step
+1, after which the owner chose to go on, and "A disagreement" finished in 2 of 4 quarrel runs on Qwen4 35B
+instead of 4 ([results](../../thoughts/shared/playtests/2026-12-30-1453-held-strain.md)). One rule is tighter
+than written below: on a turn that did not open the strain, the judge cannot finish the beat either.
+
 ## Why this should work
 
 | Kind lines answered coldly by Qwen4 35B, in play or from saved campaigns | |
