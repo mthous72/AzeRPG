@@ -90,6 +90,7 @@ export 'src/outline_cast.dart';
 export 'src/outline_edits.dart';
 export 'src/outline_position.dart';
 export 'src/outline_judge.dart';
+export 'src/strain.dart';
 export 'src/outline_progress.dart';
 export 'src/outline_reply.dart';
 export 'src/outline_story.dart';

@@ -397,6 +397,9 @@ class DeviceTurnEngine {
     final approved = await _store.engineState.approvedOutline(campaign.id);
     final position = outlinePosition(approved);
     if (!context.charactersReadable) throw _invalid(trace);
+    // A strain nobody has opened is kept from the story (#1453).
+    final strainHeld = _holdsStrain(context, existing, position?.beat);
+    trace.strainHeld = strainHeld;
     final narrative = context.narrative;
     final relationship = context.relationship;
     final user = context.user;
@@ -635,8 +638,8 @@ class DeviceTurnEngine {
         user: user,
         npc: npc,
         sx5Instructions: sx5Instructions,
-        scene: position?.scene,
-        beat: position?.beat,
+        scene: strainHeld ? null : position?.scene,
+        beat: strainHeld ? null : position?.beat,
         beatProgress: true,
         narrationStyle: true,
         npcRules: npcRules,
@@ -997,6 +1000,7 @@ class DeviceTurnEngine {
       prompt.messages,
       prompt.model,
       beatId: beat?.status == BeatStatus.active ? beat?.id : null,
+      strainHeld: strainHeld,
       historyTokens: historyText.isEmpty ? 0 : estimateTokens(historyText),
       hasExamples: examples.isNotEmpty,
       stockNamesInUse: namesInUse,
@@ -1974,11 +1978,14 @@ class DeviceTurnEngine {
       ].join('\n\n'),
       inFight: foes.isNotEmpty,
       playerInput: playerInput,
-      sceneContext: [
-        if (scene != null)
-          'Scene: ${scene.title}\nObjective: ${scene.objective}',
-        if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
-      ].join('\n'),
+      sceneContext: _holdsStrain(context, existing, beat)
+          ? ''
+          : [
+              if (scene != null)
+                'Scene: ${scene.title}\nObjective: ${scene.objective}',
+              if (beat != null)
+                'Beat: ${beat.title}\nObjective: ${beat.objective}',
+            ].join('\n'),
       lastNarration: lastNarration,
       houseRules: houseRulesText(context.houseRules),
       rules: rules,
@@ -2545,6 +2552,7 @@ class DeviceTurnEngine {
     required String shown,
     required TurnTrace trace,
     String? beatId,
+    bool strainHeld = false,
     TurnCheck? check,
     FeatureRoll? feature,
     Noticed? noticed,
@@ -2576,6 +2584,8 @@ class DeviceTurnEngine {
     var proposals = healing == null
         ? reply.proposals
         : answeredHealing(reply.proposals, healing.asked, healing.reply);
+    // The story was not told of a held beat, so it cannot finish it (#1453).
+    if (strainHeld) proposals = _withoutBeatMoves(proposals);
     if (judge != null) {
       final relationship =
           context.relationship &&
@@ -2635,7 +2645,22 @@ class DeviceTurnEngine {
         rise: RelationshipPace.rise(context.relationshipPace),
       );
     }
-    if (await _passesOver(context, existing, proposals, beatId, judge)) {
+    // Whether this turn opened the strain the story was not told of (#1453).
+    final opened =
+        strainHeld &&
+        opensStrain(judge, movedColder: _movedApart(context, proposals, judge));
+    if (strainHeld) {
+      trace.strainOpened = opened;
+      trace.strainBy = judge?.strain;
+      if (!opened) proposals = _withoutBeatMoves(proposals);
+    }
+    if (await _passesOver(
+      context,
+      existing,
+      proposals,
+      beatId,
+      movedColder: strainHeld ? opened : _movedApart(context, proposals, judge),
+    )) {
       trace.beatPassedOver = true;
       proposals = [
         ...proposals,
@@ -3102,6 +3127,12 @@ class DeviceTurnEngine {
         TurnOutcome.validate({
           'kind': sceneDangerOutcomeKind,
           'payload': payload,
+          'authoritative': false,
+        }, env).json,
+      // The strain this turn opened, so the next ones play it (#1453).
+      if (opened && beatId != null)
+        TurnOutcome.validate({
+          ...strainOpenedOutcome(beatId),
           'authoritative': false,
         }, env).json,
       // The story's day and time, kept on the turn that moved it (#1110).
@@ -4857,15 +4888,42 @@ class DeviceTurnEngine {
     return '$name: ${parts.join(' · ')}';
   }
 
+  /// Whether [beat] is a strain between the player and the primary NPC that
+  /// no turn of [existing] has opened (see `holdsStrain`, #1453).
+  static bool _holdsStrain(
+    TurnContext context,
+    List<Map<String, dynamic>> existing,
+    Beat? beat,
+  ) {
+    final campaign = context.campaign;
+    final user = context.user;
+    return beat != null &&
+        beat.status == BeatStatus.active &&
+        context.relationship &&
+        !campaign.isGameMaster &&
+        context.npc != null &&
+        user != null &&
+        holdsStrain(
+          direction: beat.relationshipDirection,
+          score: playerScore(
+            campaign.primaryNpcState?.relationships,
+            user.name,
+          ),
+          opened: strainOpened(existing, beat.id),
+        );
+  }
+
   /// The request that judges a turn once its story is written (#1185), or
   /// null when there is nothing to judge: no beat was offered and the
-  /// campaign is no relationship.
+  /// campaign is no relationship. With [held], the beat was kept from the
+  /// story, and the judge is asked who opened a strain (#1453).
   Future<({List<ChatMessage> messages, Map<String, Object?> schema})?>
   judgeRequest({
     required TurnContext context,
     required String? beatId,
     required String playerInput,
     required String narration,
+    bool held = false,
   }) async {
     final campaign = context.campaign;
     final npc =
@@ -4910,6 +4968,7 @@ class DeviceTurnEngine {
         npcName: npc?.name,
         direction: beat?.relationshipDirection,
         status: status,
+        held: held,
         activity: activity,
       ),
       schema: judgeReplySchema(
@@ -4917,28 +4976,29 @@ class DeviceTurnEngine {
         npcName: npc?.name,
         direction: beat?.relationshipDirection,
         status: status,
+        held: held,
         activity: activity,
       ),
     );
   }
 
   /// Whether the beat [beatId] of a relationship between the player and an
-  /// NPC has had its turns and [proposals] do not move it on (#1306). The
+  /// NPC has had its turns and [proposals] do not move it on (#1306). A strain
+  /// goes on while the turn [movedColder], or opened it (#1453). The
   /// turns are counted from [existing], so an undone turn does not count.
   Future<bool> _passesOver(
     TurnContext context,
     List<Map<String, dynamic>> existing,
     List<Map<String, dynamic>> proposals,
-    String? beatId,
-    JudgeReply? judge,
-  ) async {
+    String? beatId, {
+    required bool movedColder,
+  }) async {
     final campaign = context.campaign;
-    final user = context.user;
     if (beatId == null ||
         !context.relationship ||
         campaign.isGameMaster ||
         context.npc == null ||
-        user == null ||
+        context.user == null ||
         proposals.any((one) => one['type'] == beatTransitionProposal)) {
       return false;
     }
@@ -4950,14 +5010,28 @@ class DeviceTurnEngine {
     return passesOver(
       direction: beat.relationshipDirection,
       turns: 1 + turnsOnBeat(beat, existing.map((turn) => turn['created_at'])),
-      movedColder: movedApart(
-        proposals,
-        playerName: user.name,
-        relationships: campaign.primaryNpcState?.relationships ?? const {},
-        judge: judge,
-      ),
+      movedColder: movedColder,
     );
   }
+
+  /// Whether [proposals] move the player and the primary NPC apart.
+  static bool _movedApart(
+    TurnContext context,
+    List<Map<String, dynamic>> proposals,
+    JudgeReply? judge,
+  ) => movedApart(
+    proposals,
+    playerName: context.user?.name ?? '',
+    relationships: context.campaign.primaryNpcState?.relationships ?? const {},
+    judge: judge,
+  );
+
+  static List<Map<String, dynamic>> _withoutBeatMoves(
+    List<Map<String, dynamic>> proposals,
+  ) => [
+    for (final one in proposals)
+      if (one['type'] != beatTransitionProposal) one,
+  ];
 
   /// What [turn]'s beat proposals do to the approved outline, or null when
   /// it has none or there is no outline to move.
@@ -5339,6 +5413,7 @@ class DeviceTurnPrompt extends TurnPrompt {
     super.messages,
     super.model, {
     this.beatId,
+    this.strainHeld = false,
     this.historyTokens = 0,
     this.hasExamples = false,
     this.stockNamesInUse = const {},
@@ -5347,6 +5422,10 @@ class DeviceTurnPrompt extends TurnPrompt {
   /// The beat the prompt named as active and asked the model to say is
   /// finished, or null when the campaign has no active beat.
   final String? beatId;
+
+  /// Whether the prompt left [beatId] out: a strain nobody has opened (see
+  /// `holdsStrain`, #1453).
+  final bool strainHeld;
 
   /// The tokens the earlier turns took in the prompt, as `estimateTokens`
   /// counts them; 0 with no history (#531).

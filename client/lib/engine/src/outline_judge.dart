@@ -23,6 +23,11 @@ const beatInPlay = 'in_play';
 const warmer = BeatDirection.warmer;
 const colder = BeatDirection.colder;
 
+/// Who opened a strain between the two in a turn (#1453), or that nobody did.
+const strainByPlayer = 'player';
+const strainByCharacter = 'character';
+const strainByNobody = 'none';
+
 /// What the judge said of one turn.
 class JudgeReply {
   const JudgeReply({
@@ -33,6 +38,7 @@ class JudgeReply {
     this.shared = false,
     this.ended = false,
     this.activity,
+    this.strain,
   });
 
   /// `completed`, `skipped` or [beatInPlay]; null when not said.
@@ -59,6 +65,10 @@ class JudgeReply {
   /// What the NPC is doing after this turn when that changed (#1150), empty
   /// for nothing; null when it did not change or was not said.
   final String? activity;
+
+  /// Who opened a strain between the two this turn: [strainByPlayer],
+  /// [strainByCharacter] or [strainByNobody]; null when not asked or said.
+  final String? strain;
 
   /// Whether this turn moved against what the judge said the beat needs, so
   /// the beat is not finished by it.
@@ -90,6 +100,11 @@ class JudgeReply {
       shared: one(reply['shared'], const {'yes'}) != null,
       ended: one(reply['ended'], const {'yes'}) != null,
       activity: _activityOf(reply['activity']),
+      strain: one(reply['strain'], const {
+        strainByPlayer,
+        strainByCharacter,
+        strainByNobody,
+      }),
     );
   }
 }
@@ -113,7 +128,8 @@ String? _activityOf(Object? value) {
 /// given in a relationship campaign. The judge is asked what the beat needs
 /// only when the beat has no [direction] of its own. [status] is what the two
 /// are to each other when that can end (see [endedRelationshipStatus]): the
-/// judge is then asked whether it did.
+/// judge is then asked whether it did. With [held], the beat is a strain the
+/// story was not told of (#1453), and the judge is asked who opened one.
 List<ChatMessage> judgeMessages({
   required String playerInput,
   required String narration,
@@ -123,6 +139,7 @@ List<ChatMessage> judgeMessages({
   String? npcName,
   String? direction,
   String? status,
+  bool held = false,
   ({String name, String doing})? activity,
 }) {
   final relationship = npcName != null;
@@ -144,6 +161,14 @@ List<ChatMessage> judgeMessages({
       '"ended": $npcName and $playerName have been ${RelationshipStatus.words(status)}. "yes" only when one of them '
           'broke that off for good in this turn, in words or by what they did, else "no". '
           'A quarrel, a hurt, an apology or time apart is not that.',
+    if (relationship && held)
+      '"strain": who brought something between $npcName and $playerName in this turn. '
+          '"$strainByPlayer" when $playerName insults, mocks, shouts at, hurts, deceives or rejects $npcName, '
+          'or breaks a promise, however calmly $npcName takes it. '
+          '"$strainByCharacter" when $npcName pushes $playerName away, accuses $playerName, wrongs $playerName, starts a quarrel, '
+          'or tells of a wish, a duty, an order or news that sets the two against each other or will part them. '
+          'Else "$strainByNobody". Shyness, a grumble, dry humour, tiredness, a sad story, praise waved off '
+          'and a plain practical no are "$strainByNobody".',
     if (activity != null)
       '"activity": "same" when ${activity.name} is still doing this at the end of the turn: '
           '"${activity.doing}". Otherwise what ${activity.name} is doing now, in a few words, or "none".',
@@ -175,6 +200,7 @@ Map<String, Object?> judgeReplySchema({
   String? npcName,
   String? direction,
   String? status,
+  bool held = false,
   ({String name, String doing})? activity,
 }) {
   Map<String, Object?> one(List<String> words) => {
@@ -193,6 +219,8 @@ Map<String, Object?> judgeReplySchema({
       'shared': one(const ['yes', 'no']),
       if (status != null) 'ended': one(const ['yes', 'no']),
     },
+    if (relationship && held)
+      'strain': one(const [strainByPlayer, strainByCharacter, strainByNobody]),
     if (activity != null) 'activity': const {'type': 'string'},
   };
   return {
