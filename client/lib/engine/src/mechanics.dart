@@ -266,6 +266,9 @@ const storyTrackedMechanicalKeys = {
   'dead_turns',
   'temporary_hit_points',
   'gear_worn',
+  'attuned',
+  'charges_spent',
+  'revival_penalty',
 };
 
 /// A character's state in a campaign (#515): [card] (the campaign card's

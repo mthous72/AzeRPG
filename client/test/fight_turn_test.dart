@@ -592,6 +592,10 @@ void main() {
       ], checks: true);
       expect((await ari()).chargesSpent, {'wand of magic missiles': 1});
       expect((await ari()).inventory, contains('Wand of Magic Missiles'));
+      // A later turn reads the state again and keeps both (#1460).
+      await play([reply()]);
+      expect((await ari()).attuned, ['ring of protection']);
+      expect((await ari()).chargesSpent, {'wand of magic missiles': 1});
     },
   );
 
