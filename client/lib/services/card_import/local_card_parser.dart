@@ -12,6 +12,7 @@ import '../characters/character_card.dart';
 import '../ids.dart';
 import '../json_coerce.dart';
 import '../portraits/portrait_ref.dart' show portraitKey;
+import 'card_play_values.dart';
 import 'lorebook_reader.dart';
 import 'png_card_reader.dart';
 
@@ -193,6 +194,15 @@ class LocalCardParser {
     // A card's portrait is the picture of its PNG file (#1365): a name for
     // one of this device's pictures is not the card's to give.
     extensions.remove(portraitKey);
+    if (boundSheet(extensions)) {
+      diagnostics.add(
+        _warning(
+          DiagnosticCode.invalidNumericValue,
+          'Numbers or items on the character sheet were cut to the limits',
+          'character.mechanical',
+        ),
+      );
+    }
     diagnostics.addAll(
       lorebookDiagnostics(lorebookOf({'extensions': extensions})),
     );
@@ -601,6 +611,18 @@ class LocalCardParser {
         );
       }
     }
+    values.addAll(
+      playValuesOf(
+        raw,
+        dropped: (key) => diagnostics.add(
+          _warning(
+            DiagnosticCode.invalidNumericValue,
+            'Some of $key was left out or cut to the limits',
+            'character.mechanical.$key',
+          ),
+        ),
+      ),
+    );
     return _validated(values, diagnostics);
   }
 

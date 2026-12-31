@@ -281,6 +281,20 @@ class CharacterLibraryService {
     return moved.length;
   }
 
+  /// The mechanics that can hold what happened or was said in a campaign,
+  /// which an exported card leaves out (#1463).
+  static const _campaignOnlyKeys = {
+    'audit_history',
+    'current_activity',
+    'pursuit',
+    'held_bonuses',
+    'condition_timers',
+    'concentration',
+    'died_at',
+    'dead_turns',
+    'long_rest_ended',
+  };
+
   /// [character] as a flat card the importer reads back (#561): its fields
   /// with its extensions at the top level, and no ID or provenance. An
   /// extension named like a card field is left out, as it would be
@@ -297,7 +311,12 @@ class CharacterLibraryService {
     final extensions = character['extensions'];
     return {
       for (final field in fields) field: character[field],
-      if (character['mechanical'] != null)
+      if (character['mechanical'] case final Map mechanical)
+        'mechanical': {
+          for (final entry in mechanical.entries)
+            if (!_campaignOnlyKeys.contains(entry.key)) entry.key: entry.value,
+        }
+      else if (character['mechanical'] != null)
         'mechanical': character['mechanical'],
       if (extensions is Map)
         for (final entry in extensions.entries)
