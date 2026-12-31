@@ -568,7 +568,9 @@ void main() {
             if (recorder.replies.isNotEmpty) {
               File('$name-unread.md').writeAsStringSync(
                 '## Run $run turn $t attempt $attempt: ${turn.failed}\n\n'
-                '${redact(ReplyRecorder.textOf(recorder.replies.last))}\n\n',
+                // Every reply of the turn: with the judge on, the last one is
+                // the judge's and not the story that could not be read.
+                '${[for (final reply in recorder.replies) redact(ReplyRecorder.textOf(reply))].join('\n\n---\n\n')}\n\n',
                 mode: FileMode.append,
               );
             }
