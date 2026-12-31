@@ -141,10 +141,11 @@ class LevelUpService {
       if (character.role != PlayCharacterRole.player) continue;
       final sheet = character.sheet;
       if (sheet == null || sheet.level >= maxCharacterLevel) return null;
-      final story = character.story;
-      final xp = story == null
+      // With no story yet, the card may carry XP from an earlier campaign.
+      final state = character.story ?? character.cardState;
+      final xp = state == null
           ? experienceForLevel(sheet.level)
-          : experienceOf(story.copyWith({'level': sheet.level}));
+          : experienceOf(state.copyWith({'level': sheet.level}));
       final next = sheet.level + 1;
       if (levelForExperience(xp) < next || skippedExperience(campaign) >= xp) {
         return null;

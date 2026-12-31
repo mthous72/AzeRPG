@@ -12,6 +12,7 @@ import '../services/characters/character_card.dart';
 import '../services/characters/character_card_png.dart';
 import '../services/characters/character_kind.dart';
 import '../services/characters/character_library_service.dart';
+import '../services/characters/saved_from.dart';
 import '../services/characters/library_edit_store.dart';
 import '../services/characters/lorebook_suggester.dart';
 import '../services/picked_file.dart';
@@ -593,6 +594,13 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
             characterKindLine(character.character.json, character.usedInKinds),
             key: Key('library-kind-${character.id}'),
           ),
+          if (SavedFrom.of(character.character.json) case final origin?)
+            Text(
+              origin.line,
+              key: Key('library-origin-${character.id}'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           if (character.sourceName case final source?)
             Text(
               'From $source',

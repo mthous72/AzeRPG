@@ -134,9 +134,10 @@ PlaySheet playSheetOf(
       !narrative &&
       sheet != null &&
       character.role == PlayCharacterRole.player) {
-    final xp = story == null
+    final counted = story ?? character.cardState;
+    final xp = counted == null
         ? experienceForLevel(sheet.level)
-        : experienceOf(story.copyWith({'level': sheet.level}));
+        : experienceOf(counted.copyWith({'level': sheet.level}));
     vitals.add(
       sheet.level >= 20
           ? 'Experience: $xp XP'

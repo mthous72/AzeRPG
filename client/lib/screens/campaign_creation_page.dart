@@ -29,6 +29,7 @@ import '../services/characters/character_card.dart';
 import '../services/characters/character_copies.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/characters/character_library_service.dart';
+import '../services/characters/saved_from.dart';
 import '../services/context_fit.dart' show cardTokensOf;
 import '../services/json_coerce.dart';
 import '../services/model_router.dart' show ModelContext;
@@ -1310,6 +1311,11 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         tileBuilder: (context, candidate) => ListTile(
           key: Key('saved-character-${candidate.id}'),
           title: Text(candidate.name),
+          // Tells a character saved from a campaign from the original.
+          subtitle: switch (SavedFrom.of(candidate.json)) {
+            final origin? => Text(origin.line),
+            null => null,
+          },
           trailing: favorites == null
               ? null
               : FavoriteStar(

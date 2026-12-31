@@ -26,6 +26,7 @@ import 'characters/card_character_service.dart';
 import 'characters/card_character_suggester.dart';
 import 'characters/card_sheet_hints.dart';
 import 'characters/character_library_service.dart';
+import 'characters/character_saver.dart';
 import 'character_generator.dart';
 import 'crash/crash_reports.dart';
 import 'custom_providers.dart';
@@ -765,6 +766,12 @@ class AppServices {
   late final CampaignPorter campaignPorter = CampaignPorter(
     database,
     portraits: portraits,
+  );
+
+  /// Saves a campaign's player character to the library (#1462).
+  late final CharacterSaver characterSaver = CharacterSaver(
+    database,
+    characterLibrary,
   );
 
   /// The characters saved on this device: list, delete, export (#561).
