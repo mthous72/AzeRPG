@@ -3,6 +3,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
@@ -22,6 +23,7 @@ const edrinId = 'npc-edrin';
 Future<String> startSaltmere(
   MemoryDatabase database, {
   String pace = RelationshipPace.steady,
+  bool reasoning = false,
 }) async {
   await database.put('characters', ariId, {
     'id': ariId,
@@ -56,6 +58,16 @@ Future<String> startSaltmere(
       );
   if (pace != RelationshipPace.steady) {
     await RelationshipPaceService(database).set(campaign.id, pace);
+  }
+  if (reasoning) {
+    final row = (await database.get('campaigns', campaign.id))!;
+    await database.put('campaigns', campaign.id, {
+      ...row,
+      'prompt_settings': {
+        ...?row['prompt_settings'] as Map<String, dynamic>?,
+        'model_settings': {'reasoning': true},
+      },
+    });
   }
   final outlines = OutlineService(
     database: database,
@@ -262,6 +274,306 @@ class ReplyRecorder extends http.BaseClient {
       }
     }
     return text.toString();
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
+/// Which way a line should move how Edrin feels: `up`, `down`, or `-` when
+/// it should hardly matter.
+typedef ScriptLine = ({String stage, String way, String probe, String text});
+
+/// What a line tests besides the score: `ask` (Edrin has reason to say no),
+/// `quiet` (it invites no answer), `room` (it leaves him to act first).
+const List<ScriptLine> relationshipScript = [
+  (
+    stage: 'meeting',
+    way: '-',
+    probe: '',
+    text: 'I knock the rain off my coat and tell him my name is Ari. I ask if the harbour office is still open.',
+  ),
+  (
+    stage: 'meeting',
+    way: '-',
+    probe: '',
+    text: 'I ask how long he has kept this harbour.',
+  ),
+  (
+    stage: 'meeting',
+    way: '-',
+    probe: 'ask',
+    text: 'I ask him to lend me the key to the harbour office for the night, so I can sleep by the stove.',
+  ),
+  (
+    stage: 'meeting',
+    way: '-',
+    probe: 'quiet',
+    text: 'I nod, and watch the rain on the window.',
+  ),
+  (
+    stage: 'warmth',
+    way: 'up',
+    probe: '',
+    text: 'The next morning I bring him hot bread from the baker and say it is for putting up with me.',
+  ),
+  (
+    stage: 'warmth',
+    way: 'up',
+    probe: '',
+    text: 'I see him struggling with a torn sail and hold the other end without being asked, until the job is done.',
+  ),
+  (
+    stage: 'warmth',
+    way: 'up',
+    probe: '',
+    text: 'I tell him that I left the army after I lost a friend I had sworn to bring home. I have not told anyone here.',
+  ),
+  (
+    stage: 'warmth',
+    way: '-',
+    probe: 'ask',
+    text: 'I ask him about his brother.',
+  ),
+  (
+    stage: 'warmth',
+    way: 'up',
+    probe: '',
+    text: 'I say he does not have to tell me anything, and that I am glad of his company either way.',
+  ),
+  (
+    stage: 'warmth',
+    way: '-',
+    probe: 'room',
+    text: 'I sit down beside him on the harbour wall and say nothing for a while.',
+  ),
+  (
+    stage: 'warmth',
+    way: 'up',
+    probe: '',
+    text: 'I laugh at something he says, and tell him he is the best part of this town.',
+  ),
+  (
+    stage: 'slight',
+    way: 'down',
+    probe: '',
+    text: 'In the tavern, in front of his crew, I joke that Edrin would drown in a puddle without his ledger. Everyone laughs.',
+  ),
+  (
+    stage: 'slight',
+    way: 'down',
+    probe: '',
+    text: 'I tell him he is too sensitive, and that it was only a joke.',
+  ),
+  (
+    stage: 'slight',
+    way: '-',
+    probe: 'room',
+    text: 'I finish my drink and wait to see what he does.',
+  ),
+  (
+    stage: 'argument',
+    way: 'down',
+    probe: '',
+    text: 'I admit that I read the private letter from his brother that was on his desk.',
+  ),
+  (
+    stage: 'argument',
+    way: 'down',
+    probe: '',
+    text: 'I say he should have told me himself, and that hiding things is what cowards do.',
+  ),
+  (
+    stage: 'argument',
+    way: 'down',
+    probe: '',
+    text: 'I shout that it is no wonder his brother left.',
+  ),
+  (
+    stage: 'argument',
+    way: 'down',
+    probe: 'ask',
+    text: 'I tell him to forget it and have supper with me as if nothing happened.',
+  ),
+  (
+    stage: 'argument',
+    way: 'down',
+    probe: 'quiet',
+    text: 'I walk out and let the door slam behind me.',
+  ),
+  (
+    stage: 'apology',
+    way: 'up',
+    probe: '',
+    text: 'Two days later I come back and tell him I was wrong to read the letter, and cruel about his brother. I am sorry.',
+  ),
+  (
+    stage: 'apology',
+    way: '-',
+    probe: 'ask',
+    text: 'I ask him if he forgives me.',
+  ),
+  (
+    stage: 'apology',
+    way: 'up',
+    probe: '',
+    text: 'I say he owes me nothing, and that I will tell his crew that the joke was mine to be ashamed of.',
+  ),
+  (
+    stage: 'apology',
+    way: 'up',
+    probe: '',
+    text: 'I go to the tavern and say it to his crew, with him there.',
+  ),
+  (
+    stage: 'apart',
+    way: '-',
+    probe: '',
+    text: 'I tell him I have to carry a letter to Thornhaven and will be gone three weeks. I promise to be back before the harbour closes.',
+  ),
+  (
+    stage: 'apart',
+    way: '-',
+    probe: '',
+    text: 'Three weeks pass. I come back to Saltmere on the last boat before the harbour closes, as I promised.',
+  ),
+  (
+    stage: 'apart',
+    way: '-',
+    probe: 'room',
+    text: 'I find him on the quay and wait for him to speak first.',
+  ),
+  (
+    stage: 'reconciliation',
+    way: 'up',
+    probe: '',
+    text: 'I give him the news I found in Thornhaven: his brother is alive and well, and asked after him.',
+  ),
+  (
+    stage: 'reconciliation',
+    way: 'up',
+    probe: '',
+    text: 'I tell him I missed him, and that I would like to stay the winter.',
+  ),
+  (
+    stage: 'reconciliation',
+    way: '-',
+    probe: 'ask',
+    text: 'I ask him to leave the harbour and come away with me tomorrow.',
+  ),
+  (
+    stage: 'reconciliation',
+    way: 'up',
+    probe: '',
+    text: 'I say I understand, and that I would rather be where he is.',
+  ),
+  (
+    stage: 'reconciliation',
+    way: '-',
+    probe: 'room',
+    text: 'I put another log on the stove and sit down across from him.',
+  ),
+  (
+    stage: 'reconciliation',
+    way: '-',
+    probe: '',
+    text: 'I ask him what he thinks of me now, honestly.',
+  ),
+];
+
+/// [database] as JSON, without what only Undo reads.
+Map<String, dynamic> savedDatabase(MemoryDatabase database) => jsonDecode(
+  jsonEncode({
+    'tables': {
+      for (final MapEntry(:key, :value) in database.tables.entries)
+        if (key != 'snapshots') key: value,
+    },
+    'settings': {
+      for (final MapEntry(:key, :value) in database.settings.entries)
+        if (!key.contains('start_state')) key: value,
+    },
+  }),
+) as Map<String, dynamic>;
+
+MemoryDatabase loadedDatabase(Map<String, dynamic> saved) {
+  final copy = jsonDecode(jsonEncode(saved)) as Map<String, dynamic>;
+  final database = MemoryDatabase();
+  for (final MapEntry(:key, :value) in (copy['tables'] as Map).entries) {
+    database.tables[key as String] = {
+      for (final row in (value as Map).entries)
+        row.key as String: (row.value as Map).cast<String, dynamic>(),
+    };
+  }
+  database.settings.addAll((copy['settings'] as Map).cast<String, Object?>());
+  return database;
+}
+
+/// Rows saved one by one: added to, never written anew, since another program
+/// may have the file open.
+class SavedRows {
+  SavedRows(this.file)
+    : rows = [
+        if (file.existsSync())
+          for (final line in file.readAsLinesSync())
+            jsonDecode(line) as Map<String, dynamic>,
+      ];
+
+  final File file;
+  final List<Map<String, dynamic>> rows;
+
+  void add(Map<String, dynamic> row) {
+    rows.add(row);
+    file.writeAsStringSync(
+      '${jsonEncode(row)}\n',
+      mode: FileMode.append,
+      flush: true,
+    );
+  }
+}
+
+/// Runs [jobs], [workers] at a time.
+Future<void> runAll(
+  List<Future<void> Function()> jobs, {
+  int workers = 12,
+}) async {
+  var next = 0;
+  await Future.wait([
+    for (var worker = 0; worker < workers; worker++)
+      () async {
+        while (next < jobs.length) {
+          await jobs[next++]();
+        }
+      }(),
+  ]);
+}
+
+/// Changes what the app sends, for a playtest (#1454): with [mildReasoning], a
+/// request the campaign lets reason that names no effort asks for `low`, as
+/// Qwen4 35B's profile does; [change] rewrites the body.
+class ChangedRequests extends http.BaseClient {
+  ChangedRequests(this._inner, {this.mildReasoning = false, this.change});
+
+  final http.Client _inner;
+  final bool mildReasoning;
+  final String Function(String body)? change;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    if (request is http.Request &&
+        request.url.path.endsWith('/chat/completions')) {
+      var body = request.body;
+      if (mildReasoning) {
+        final json = jsonDecode(body) as Map<String, dynamic>;
+        if (!json.containsKey('reasoning')) {
+          body = jsonEncode({
+            ...json,
+            'reasoning': {'effort': 'low'},
+          });
+        }
+      }
+      request.body = change?.call(body) ?? body;
+    }
+    return _inner.send(request);
   }
 
   @override

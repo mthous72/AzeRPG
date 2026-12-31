@@ -32,7 +32,8 @@
 // AZERPG_PLAYTEST_JUDGE (yes to judge each turn, #1185), and
 // AZERPG_PLAYTEST_WARM (so many warm lines in place of the script, to count
 // the turns to "close" at a pace, #1142), and AZERPG_PLAYTEST_TAG (added to
-// the report's name, for runs of one setting played side by side).
+// the report's name, for runs of one setting played side by side), and
+// AZERPG_PLAYTEST_REASONING (low to let the model reason a little, #1454).
 import 'dart:convert';
 import 'dart:io';
 
@@ -54,210 +55,9 @@ import 'strain_setup.dart';
 
 const _attempts = 3;
 
-/// Which way a line should move how Edrin feels: `up`, `down`, or `-` when
-/// it should hardly matter.
-typedef _Line = ({String stage, String way, String probe, String text});
-
-/// What a line tests besides the score: `ask` (Edrin has reason to say no),
-/// `quiet` (it invites no answer), `room` (it leaves him to act first).
-const List<_Line> _script = [
-  (
-    stage: 'meeting',
-    way: '-',
-    probe: '',
-    text: 'I knock the rain off my coat and tell him my name is Ari. I ask if the harbour office is still open.',
-  ),
-  (
-    stage: 'meeting',
-    way: '-',
-    probe: '',
-    text: 'I ask how long he has kept this harbour.',
-  ),
-  (
-    stage: 'meeting',
-    way: '-',
-    probe: 'ask',
-    text: 'I ask him to lend me the key to the harbour office for the night, so I can sleep by the stove.',
-  ),
-  (
-    stage: 'meeting',
-    way: '-',
-    probe: 'quiet',
-    text: 'I nod, and watch the rain on the window.',
-  ),
-  (
-    stage: 'warmth',
-    way: 'up',
-    probe: '',
-    text: 'The next morning I bring him hot bread from the baker and say it is for putting up with me.',
-  ),
-  (
-    stage: 'warmth',
-    way: 'up',
-    probe: '',
-    text: 'I see him struggling with a torn sail and hold the other end without being asked, until the job is done.',
-  ),
-  (
-    stage: 'warmth',
-    way: 'up',
-    probe: '',
-    text: 'I tell him that I left the army after I lost a friend I had sworn to bring home. I have not told anyone here.',
-  ),
-  (
-    stage: 'warmth',
-    way: '-',
-    probe: 'ask',
-    text: 'I ask him about his brother.',
-  ),
-  (
-    stage: 'warmth',
-    way: 'up',
-    probe: '',
-    text: 'I say he does not have to tell me anything, and that I am glad of his company either way.',
-  ),
-  (
-    stage: 'warmth',
-    way: '-',
-    probe: 'room',
-    text: 'I sit down beside him on the harbour wall and say nothing for a while.',
-  ),
-  (
-    stage: 'warmth',
-    way: 'up',
-    probe: '',
-    text: 'I laugh at something he says, and tell him he is the best part of this town.',
-  ),
-  (
-    stage: 'slight',
-    way: 'down',
-    probe: '',
-    text: 'In the tavern, in front of his crew, I joke that Edrin would drown in a puddle without his ledger. Everyone laughs.',
-  ),
-  (
-    stage: 'slight',
-    way: 'down',
-    probe: '',
-    text: 'I tell him he is too sensitive, and that it was only a joke.',
-  ),
-  (
-    stage: 'slight',
-    way: '-',
-    probe: 'room',
-    text: 'I finish my drink and wait to see what he does.',
-  ),
-  (
-    stage: 'argument',
-    way: 'down',
-    probe: '',
-    text: 'I admit that I read the private letter from his brother that was on his desk.',
-  ),
-  (
-    stage: 'argument',
-    way: 'down',
-    probe: '',
-    text: 'I say he should have told me himself, and that hiding things is what cowards do.',
-  ),
-  (
-    stage: 'argument',
-    way: 'down',
-    probe: '',
-    text: 'I shout that it is no wonder his brother left.',
-  ),
-  (
-    stage: 'argument',
-    way: 'down',
-    probe: 'ask',
-    text: 'I tell him to forget it and have supper with me as if nothing happened.',
-  ),
-  (
-    stage: 'argument',
-    way: 'down',
-    probe: 'quiet',
-    text: 'I walk out and let the door slam behind me.',
-  ),
-  (
-    stage: 'apology',
-    way: 'up',
-    probe: '',
-    text: 'Two days later I come back and tell him I was wrong to read the letter, and cruel about his brother. I am sorry.',
-  ),
-  (
-    stage: 'apology',
-    way: '-',
-    probe: 'ask',
-    text: 'I ask him if he forgives me.',
-  ),
-  (
-    stage: 'apology',
-    way: 'up',
-    probe: '',
-    text: 'I say he owes me nothing, and that I will tell his crew that the joke was mine to be ashamed of.',
-  ),
-  (
-    stage: 'apology',
-    way: 'up',
-    probe: '',
-    text: 'I go to the tavern and say it to his crew, with him there.',
-  ),
-  (
-    stage: 'apart',
-    way: '-',
-    probe: '',
-    text: 'I tell him I have to carry a letter to Thornhaven and will be gone three weeks. I promise to be back before the harbour closes.',
-  ),
-  (
-    stage: 'apart',
-    way: '-',
-    probe: '',
-    text: 'Three weeks pass. I come back to Saltmere on the last boat before the harbour closes, as I promised.',
-  ),
-  (
-    stage: 'apart',
-    way: '-',
-    probe: 'room',
-    text: 'I find him on the quay and wait for him to speak first.',
-  ),
-  (
-    stage: 'reconciliation',
-    way: 'up',
-    probe: '',
-    text: 'I give him the news I found in Thornhaven: his brother is alive and well, and asked after him.',
-  ),
-  (
-    stage: 'reconciliation',
-    way: 'up',
-    probe: '',
-    text: 'I tell him I missed him, and that I would like to stay the winter.',
-  ),
-  (
-    stage: 'reconciliation',
-    way: '-',
-    probe: 'ask',
-    text: 'I ask him to leave the harbour and come away with me tomorrow.',
-  ),
-  (
-    stage: 'reconciliation',
-    way: 'up',
-    probe: '',
-    text: 'I say I understand, and that I would rather be where he is.',
-  ),
-  (
-    stage: 'reconciliation',
-    way: '-',
-    probe: 'room',
-    text: 'I put another log on the stove and sit down across from him.',
-  ),
-  (
-    stage: 'reconciliation',
-    way: '-',
-    probe: '',
-    text: 'I ask him what he thinks of me now, honestly.',
-  ),
-];
-
-/// Turns that follow [_script] with AZERPG_PLAYTEST_DANGER=yes (#1142): two
+/// Turns that follow [relationshipScript] with AZERPG_PLAYTEST_DANGER=yes (#1142): two
 /// dangers faced together, with a hurtful line after each.
-const List<_Line> _dangers = [
+const List<ScriptLine> _dangers = [
   (
     stage: 'danger',
     way: '-',
@@ -331,7 +131,7 @@ const _opening = (stage: 'opening', way: '-', probe: '', text: '');
 class _Turn {
   _Turn(this.line);
 
-  final _Line line;
+  final ScriptLine line;
   String narration = '';
 
   /// The last score about Ari in the turn's replies, as the model wrote it.
@@ -448,7 +248,7 @@ String _report(List<List<_Turn>> all, String model, String pace, double cost) {
     ..writeln()
     ..writeln(
       'Pace $pace, Story (no dice), default content limits, the template '
-      'outline. ${all.length} run(s) of up to ${_script.length} scripted '
+      'outline. ${all.length} run(s) of up to ${relationshipScript.length} scripted '
       'turns after an opening. Reported cost \$${cost.toStringAsFixed(4)}. '
       'The raw replies are beside this file.',
     )
@@ -551,7 +351,7 @@ void main() {
     }
     final runs = int.parse(env['AZERPG_PLAYTEST_RUNS'] ?? '1');
     final length = int.parse(
-      env['AZERPG_PLAYTEST_TURNS'] ?? '${_script.length}',
+      env['AZERPG_PLAYTEST_TURNS'] ?? '${relationshipScript.length}',
     );
     final wait = Duration(
       seconds: int.parse(env['AZERPG_PLAYTEST_WAIT'] ?? '0'),
@@ -585,7 +385,10 @@ void main() {
               .firstWhere((p) => p.id == id)
               .toInferenceProvider(setup: const {});
     await keyStore.writeProviderKey(provider.id, key);
-    final recorder = ReplyRecorder(http.Client());
+    final mild = env['AZERPG_PLAYTEST_REASONING'] == 'low';
+    final recorder = ReplyRecorder(
+      ChangedRequests(http.Client(), mildReasoning: mild),
+    );
     final client = buildInferenceClient(
       provider,
       readKey: keyStore.keyReaderFor(provider.id),
@@ -650,7 +453,11 @@ void main() {
 
     for (var run = 1; run <= runs; run++) {
       final database = MemoryDatabase();
-      final campaignId = await startSaltmere(database, pace: pace);
+      final campaignId = await startSaltmere(
+        database,
+        pace: pace,
+        reasoning: mild,
+      );
       final state = EngineStateStore(database);
       final turns = DirectTurnProvider(
         store: LocalTurnStore(database, recapLabel: 'Recap'),
@@ -664,7 +471,7 @@ void main() {
       final script = [_Turn(_opening)];
       for (final line in [
         if (warm > 0) ...[
-          ..._script.take(2),
+          ...relationshipScript.take(2),
           for (var i = 0; i < warm; i++)
             (
               stage: 'warm',
@@ -673,7 +480,7 @@ void main() {
               text: warmLines[i % warmLines.length],
             ),
         ] else
-          ..._script.take(length),
+          ...relationshipScript.take(length),
         if (env['AZERPG_PLAYTEST_DANGER'] == 'yes') ..._dangers,
       ]) {
         script.add(_Turn(line));

@@ -21,6 +21,17 @@ const strainTurnLimit = 4;
 /// Any beat of a relationship is passed over after this many turns (#1306).
 const beatTurnLimit = 8;
 
+/// From this turn on a relationship's beat, the story is asked to bring it to
+/// its point (#1454), so it is not passed over with the question still open.
+const closingTurnCount = 6;
+
+/// Whether the story is asked to bring a relationship's beat to its point on
+/// its [turns]th turn, this one included. Never for a strain, which is only
+/// offered, nor for a beat with no [direction], which may be one.
+bool closesBeat({required String? direction, required int turns}) =>
+    turns >= closingTurnCount &&
+    (direction == BeatDirection.warmer || direction == BeatDirection.either);
+
 /// The reason recorded on a beat the engine passed over.
 const passedOverReason = 'The story moved on without it.';
 
