@@ -32,8 +32,8 @@ const journalSummaryMaxLength = 2000;
 const maxOutlineActs = 3;
 
 /// The model settings used when neither the campaign nor the app sets them.
-/// Qwen4 35B A3B since 2026-12-25 (#1192), Claude Haiku 5.5 before it.
-const defaultModel = 'qwen/qwen4-35b-a3b';
+/// DeepSeek V4.1 Flash 1214 since 2026-12-31 (#1478), Qwen4 35B A3B before it.
+const defaultModel = 'deepseek/deepseek-v4.1-flash-1214';
 const defaultTemperature = 0.7;
 const defaultMaxOutputTokens = 2048;
 

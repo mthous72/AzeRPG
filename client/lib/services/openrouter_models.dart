@@ -11,10 +11,9 @@ const typicalPromptTokens = 4000;
 /// as expensive: five cents a turn is five dollars every hundred turns.
 const expensiveTurnCost = 0.05;
 
-/// The OpenRouter model the app recommends for stories (#1187): it costs
-/// little and has played long games reliably (#1162). It is also the default
-/// (`defaultModel`) since #1192.
-const recommendedOpenRouterModel = 'qwen/qwen4-35b-a3b';
+/// The OpenRouter model the app recommends for stories (#1187). It is also
+/// the default (`defaultModel`), since #1478.
+const recommendedOpenRouterModel = 'deepseek/deepseek-v4.1-flash-1214';
 
 /// One model in OpenRouter's list.
 class OpenRouterModel {
@@ -23,6 +22,7 @@ class OpenRouterModel {
     required this.name,
     this.promptPrice,
     this.completionPrice,
+    this.priceVariesByTime = false,
     this.contextLength,
   });
 
@@ -38,6 +38,10 @@ class OpenRouterModel {
 
   /// US dollars per output token; null when OpenRouter gives no fixed price.
   final double? completionPrice;
+
+  /// Whether OpenRouter charges another price at some hours (#1478). The
+  /// prices above are the ones it lists first.
+  final bool priceVariesByTime;
 
   /// The most tokens the model reads and writes in one request, when known.
   final int? contextLength;
@@ -83,6 +87,7 @@ class OpenRouterModel {
       name: name is String && name.trim().isNotEmpty ? name.trim() : id.trim(),
       promptPrice: pricing is Map ? _price(pricing['prompt']) : null,
       completionPrice: pricing is Map ? _price(pricing['completion']) : null,
+      priceVariesByTime: pricing is Map && _variesByTime(pricing),
       contextLength: context is num && context > 0 ? context.toInt() : null,
     );
   }
@@ -95,8 +100,29 @@ class OpenRouterModel {
     'pricing': {
       if (promptPrice != null) 'prompt': promptPrice.toString(),
       if (completionPrice != null) 'completion': completionPrice.toString(),
+      if (priceVariesByTime) 'varies_by_time': true,
     },
   };
+
+  /// Whether [pricing] lists other prices for some hours: `overrides` with
+  /// `utc_` fields, or the mark [toJson] left. Overrides for anything else,
+  /// such as long prompts, and ones that cannot be read are passed over.
+  static bool _variesByTime(Map<Object?, Object?> pricing) {
+    if (pricing['varies_by_time'] == true) return true;
+    final overrides = pricing['overrides'];
+    if (overrides is! List) return false;
+    for (final item in overrides) {
+      if (item is! Map) continue;
+      if (!item.keys.any((key) => key is String && key.startsWith('utc_'))) {
+        continue;
+      }
+      for (final field in const ['prompt', 'completion']) {
+        final price = _price(item[field]);
+        if (price != null && price != _price(pricing[field])) return true;
+      }
+    }
+    return false;
+  }
 
   static double? _price(Object? value) {
     final price = switch (value) {

@@ -64,8 +64,8 @@ class LocalDatabase implements LocalDatabaseApi {
   /// campaign facts, no longer in its state (#600); 15 lets a game master
   /// story play the D&D 5e rules style, with checks and hit points for its
   /// NPCs (#784); 16 names the model of campaigns that left it to the
-  /// default, before the default changed (#1192).
-  static const schemaVersion = 16;
+  /// default, before the default changed (#1192); 17 does so again (#1478).
+  static const schemaVersion = 17;
 
   /// The tables a campaign's rows are deleted from when it is replaced
   /// or deleted.

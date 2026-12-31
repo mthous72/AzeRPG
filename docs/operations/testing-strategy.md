@@ -106,7 +106,7 @@ the story, straight through the Anthropic API or through OpenRouter (owner, 2026
 could pass its spending limit, $5 unless set. Its settings are at the top of the file.
 
 Claude Haiku is not used in any test or playtest (owner, 2026-12-25). The playtest tools fall back to
-the app's default model, Qwen4 35B A3B since #1192. Unit tests may name Haiku: they send nothing.
+the app's default model, DeepSeek V4.1 Flash 1214 since #1478, or name Qwen4 35B A3B themselves. Unit tests may name Haiku: they send nothing.
 
 `client/tool/playtest/setup_features_playtest_test.dart` (#1192) counts how often the features around
 a story work on a real model: the outline, a generated character, the card tools, campaign fill and

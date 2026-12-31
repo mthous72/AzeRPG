@@ -730,7 +730,7 @@ void main() {
       // Free players are sent to Google (#1164).
       expect(
         find.textContaining(
-          'Qwen4 35B A3B, which is paid. Google AI Studio has a free '
+          'DeepSeek V4.1 Flash 1214, which is paid. Google AI Studio has a free '
           'tier.',
         ),
         findsOneWidget,
@@ -1007,7 +1007,7 @@ void main() {
       expect(enabled(), isTrue);
       expect(
         tester.widget<Text>(cost).data,
-        'Qwen4 35B A3B is paid: every turn uses your OpenRouter '
+        'DeepSeek V4.1 Flash 1214 is paid: every turn uses your OpenRouter '
         'credit, and with no credit it fails.',
       );
 

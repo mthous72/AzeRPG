@@ -16,10 +16,13 @@ const modelsReply = '''
   {"id": "openai/gpt-4o-mini", "name": "OpenAI: GPT-4o-mini",
    "context_length": 128000,
    "pricing": {"prompt": "0.00000015", "completion": "0.0000006"}},
-  {"id": "qwen/qwen4-35b-a3b",
-   "name": "Qwen: Qwen4 35B A3B",
+  {"id": "deepseek/deepseek-v4.1-flash-1214",
+   "name": "DeepSeek: DeepSeek V4.1 Flash 1214",
    "context_length": 1000000,
-   "pricing": {"prompt": "0.0000001", "completion": "0.0000005"}},
+   "pricing": {"prompt": "0.0000001", "completion": "0.0000005",
+     "overrides": [{"utc_days": ["monday"], "utc_start": 100,
+       "utc_end": 400, "prompt": "0.0000002",
+       "completion": "0.000001"}]}},
   {"id": "anthropic/claude-opus", "name": "Anthropic: Claude Opus",
    "context_length": 200000,
    "pricing": {"prompt": "0.000015", "completion": "0.000075"}},
@@ -64,6 +67,48 @@ OpenRouterClient modelsClient({
 
 void main() {
   group('OpenRouterModel', () {
+    test('says when a price changes by the hour, also once kept (#1478)', () {
+      OpenRouterModel read(Object? overrides) => OpenRouterModel.tryParse({
+        'id': 'a/b',
+        'pricing': {
+          'prompt': '0.00000015',
+          'completion': '0.0000006',
+          'overrides': ?overrides,
+        },
+      })!;
+      const same = {'prompt': '0.00000015', 'completion': '0.0000006'};
+      const dearer = {'prompt': '0.0000003', 'completion': '0.0000012'};
+      final timed = read([
+        {'utc_days': <Object?>[], ...same},
+        {'utc_start': 100, 'utc_end': 400, ...dearer},
+      ]);
+      expect(timed.priceVariesByTime, isTrue);
+      expect(timed.promptPrice, closeTo(0.00000015, 1e-15));
+      expect(
+        OpenRouterModel.tryParse(timed.toJson())!.priceVariesByTime,
+        isTrue,
+      );
+      for (final overrides in <Object?>[
+        null,
+        'soon',
+        ['soon', null],
+        [
+          {'utc_start': 100, 'prompt': 'soon', 'completion': null},
+        ],
+        [
+          {'utc_start': 100, ...same},
+        ],
+        // Another price for long prompts is not one for some hours.
+        [
+          {'min_prompt_tokens': 200000, ...dearer},
+        ],
+      ]) {
+        final model = read(overrides);
+        expect(model.priceVariesByTime, isFalse, reason: '$overrides');
+        expect(model.hasPrice, isTrue, reason: '$overrides');
+      }
+    });
+
     test('reads prices, context and free models from the list', () {
       final mini = OpenRouterModel.tryParse({
         'id': 'openai/gpt-4o-mini',
@@ -207,9 +252,9 @@ void main() {
       expect(models.map((m) => m.name), [
         'Anthropic: Claude Opus',
         'Auto Router',
+        'DeepSeek: DeepSeek V4.1 Flash 1214',
         'Meta: Llama (free)',
         'OpenAI: GPT-4o-mini',
-        'Qwen: Qwen4 35B A3B',
       ]);
     });
 

@@ -48,7 +48,8 @@ on.
    NPC; see the amendment). Play style narrative, so imported cards are
    not blocked by rules-mode stat checks: the simple creation page sets both
    ([#432](https://github.com/mthous72/AzeRPG/issues/432)). Model: the default,
-   `qwen/qwen4-35b-a3b` (`anthropic/claude-haiku-5.5` before 2026-12-25, #1192;
+   `deepseek/deepseek-v4.1-flash-1214` (`qwen/qwen4-35b-a3b` before 2026-12-31, #1478;
+   `anthropic/claude-haiku-5.5` before 2026-12-25, #1192;
    `openai/gpt-4o-mini` before 2026-12-11). Content
    limits: only the adults-only rule. Prompt settings unchanged. A card greeting opens the
    campaign: when both the main NPC's card and the player's card have greetings, the player

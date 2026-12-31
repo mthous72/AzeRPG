@@ -361,8 +361,9 @@ class CampaignBundle {
   /// Every version also accepts content from older databases: campaigns
   /// without a recap (database schema 2) and default settings under their
   /// key from before #159, which are converted. A file from a database
-  /// [schema] before [qwenDefaultSchema] left a blank model to the default
-  /// of then: it is written in, as the database upgrade does (#1192).
+  /// [schema] before the default model last changed left a blank model to the
+  /// default of then: it is written in, as the database upgrades do (#1192,
+  /// #1478).
   static Map<String, dynamic> upgrade(
     Map<String, dynamic> content, {
     required int from,
@@ -386,11 +387,13 @@ class CampaignBundle {
         defaultCampaignPromptSettingsKey: unsetLegacyModelDefaults(legacy),
       };
     }
-    if (schema < qwenDefaultSchema) _keepPreviousDefault(upgraded);
+    if (previousDefaultModelAt(schema) case final model?) {
+      _keepPreviousDefault(upgraded, model);
+    }
     return upgraded;
   }
 
-  static void _keepPreviousDefault(Map<String, dynamic> content) {
+  static void _keepPreviousDefault(Map<String, dynamic> content, String model) {
     if (content['campaigns'] case final List<Object?> campaigns) {
       content['campaigns'] = [
         for (final bundled in campaigns)
@@ -401,6 +404,7 @@ class CampaignBundle {
                 ...campaign,
                 'prompt_settings': pinPreviousDefault(
                   campaign['prompt_settings'],
+                  model,
                 ),
               },
             }
@@ -414,6 +418,7 @@ class CampaignBundle {
         ...settings,
         defaultCampaignPromptSettingsKey: pinPreviousDefaultBackups(
           settings[defaultCampaignPromptSettingsKey],
+          model,
         ),
       };
     }

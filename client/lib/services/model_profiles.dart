@@ -79,13 +79,22 @@ const qwen4Profile = ModelProfile(
   lightSummaries: true,
 );
 
-/// DeepSeek V4.1 Flash: only Qwen4's room to reason (#1239). Reasoning counts
-/// toward the output limit, and at the app's own 16 of 100 story turns were
-/// cut off.
-const deepSeekFlashProfile = ModelProfile(reasoningMaxOutputTokens: 12288);
+/// DeepSeek V4.1 Flash: Qwen4's reply schema and effort (#1478), and its room
+/// to reason (#1239). Without the schema 17 of 107 story replies had no
+/// updates, and with it none. Left to itself the model reasons at `high`,
+/// and reasoning counts toward the output limit: at the app's own, 16 of 100
+/// story turns were cut off.
+const deepSeekFlashProfile = ModelProfile(
+  replySchema: true,
+  reasoningEffort: 'low',
+  reasoningMaxOutputTokens: 12288,
+);
 
-/// `deepseek/deepseek-v4.1-flash`, or a dated release of it.
-final _deepSeekFlash = RegExp(r'^deepseek/deepseek-v4\.1-flash(-\d+)?$');
+/// `deepseek/deepseek-v4.1-flash`, a dated release of it, or OpenRouter's
+/// name for the newest DeepSeek Flash.
+final _deepSeekFlash = RegExp(
+  r'^(deepseek/deepseek-v4\.1-flash(-\d+)?|~deepseek/deepseek-flash-latest)$',
+);
 
 /// Google AI Studio's Gemini models, with Qwen4's limits on reasoning (the
 /// owner, 2026-12-25). They think before they answer: at the app's own limit

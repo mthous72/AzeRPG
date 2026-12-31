@@ -650,7 +650,7 @@ void main() {
       final router = testRouter(keys);
       expect(
         await router.defaultModelOf(openRouterProviderId),
-        'qwen/qwen4-35b-a3b',
+        'deepseek/deepseek-v4.1-flash-1214',
       );
       expect(await router.defaultModelOf('xai'), 'grok-4.3');
       expect(await router.defaultModelOf('groq'), 'llama-3.3-70b');

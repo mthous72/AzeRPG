@@ -218,7 +218,10 @@ void main() {
         final record = records.single;
         expect(record.fields['event'], campaignModelChangedEvent);
         expect(record.fields['model'], 'anthropic/claude-3.5-sonnet');
-        expect(record.fields['previous_model'], 'qwen/qwen4-35b-a3b');
+        expect(
+          record.fields['previous_model'],
+          'deepseek/deepseek-v4.1-flash-1214',
+        );
         expect(record.fields['temperature'], 0.7);
         expect(record.fields['max_output_tokens'], 2048);
         expect(record.toJson(), isNot(contains(campaignId)));
@@ -244,7 +247,10 @@ void main() {
     test('the next turn reads the new model', () async {
       await saveCampaignRows(database, campaignId);
       final before = await loadEngineCampaign(database, campaignId);
-      expect(effectiveModelSettings(before!).model, 'qwen/qwen4-35b-a3b');
+      expect(
+        effectiveModelSettings(before!).model,
+        'deepseek/deepseek-v4.1-flash-1214',
+      );
 
       await service.set(
         campaignId,
@@ -418,7 +424,10 @@ void main() {
 
       final difference = check!.differences.single;
       expect(difference.task, ModelTask.turns);
-      expect(difference.campaign, 'qwen/qwen4-35b-a3b on OpenRouter');
+      expect(
+        difference.campaign,
+        'deepseek/deepseek-v4.1-flash-1214 on OpenRouter',
+      );
       expect(difference.defaults, 'Grok 4.3 on xAI (Grok)');
     });
 
@@ -625,7 +634,7 @@ void main() {
       // sides, so the story turns' line says it all.
       expect(
         tester.widget<Text>(find.byKey(const Key('model-defaults-text'))).data,
-        'This campaign uses qwen/qwen4-35b-a3b on OpenRouter. '
+        'This campaign uses deepseek/deepseek-v4.1-flash-1214 on OpenRouter. '
         'Your default is Grok 4.3 on xAI (Grok).',
       );
     });
@@ -644,7 +653,7 @@ void main() {
 
       expect(
         tester.widget<Text>(find.byKey(const Key('model-defaults-text'))).data,
-        'This campaign uses qwen/qwen4-35b-a3b on OpenRouter. '
+        'This campaign uses deepseek/deepseek-v4.1-flash-1214 on OpenRouter. '
         'Your default is Grok 4.3 on xAI (Grok).\n'
         'Character cards: Llama 3.3 70B on Groq; your default is '
         'Grok 4.3 on xAI (Grok).',
@@ -660,7 +669,7 @@ void main() {
 
       expect(
         find.text(
-          'This campaign uses qwen/qwen4-35b-a3b '
+          'This campaign uses deepseek/deepseek-v4.1-flash-1214 '
           'on OpenRouter. Your default is Grok 4.3 on xAI (Grok).',
         ),
         findsOneWidget,

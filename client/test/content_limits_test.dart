@@ -6,7 +6,7 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
-    show previousDefaultModel;
+    show haikuDefaultModel;
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
@@ -310,7 +310,7 @@ void main() {
         database: database,
         mode: ProviderMode.direct,
         openRouter: OpenRouterClient(
-          model: previousDefaultModel,
+          model: haikuDefaultModel,
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
             requests.add(

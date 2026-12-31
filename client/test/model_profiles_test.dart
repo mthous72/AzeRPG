@@ -122,14 +122,23 @@ void main() {
 
   test('DeepSeek V4.1 Flash gets a larger limit only to reason (#1239)', () {
     const flash = 'deepseek/deepseek-v4.1-flash';
-    for (final id in [flash, '$flash-1214', '$flash:nitro']) {
+    for (final id in [
+      flash,
+      '$flash-1214',
+      '$flash:nitro',
+      '~deepseek/deepseek-flash-latest',
+    ]) {
       expect(
         modelProfileFor(InferenceProvider.openRouter, id),
         same(deepSeekFlashProfile),
         reason: id,
       );
     }
-    for (final id in ['deepseek/deepseek-v4-flash', '$flash-preview']) {
+    for (final id in [
+      'deepseek/deepseek-v4-flash',
+      '$flash-preview',
+      '~deepseek/deepseek-v4-flash-latest',
+    ]) {
       expect(
         modelProfileFor(InferenceProvider.openRouter, id),
         same(ModelProfile.none),
@@ -140,14 +149,18 @@ void main() {
     expect(defaultOutputTokensFor('openrouter', flash, reasoning: true), 12288);
   });
 
-  test('a story request asks for that limit (#1239)', () async {
-    for (final (reasoning, limit) in [(false, 2048), (true, 12288)]) {
+  test('a story request asks for that limit (#1239, #1478)', () async {
+    for (final (reasoning, limit, asked) in [
+      (false, 2048, {'enabled': false}),
+      (true, 12288, {'effort': 'low'}),
+    ]) {
       final game = _Game(model: 'deepseek/deepseek-v4.1-flash');
       await game.save('c1', {'reasoning': reasoning});
 
       await game.play('c1', 't1');
 
       expect(game.bodies.first['max_tokens'], limit, reason: '$reasoning');
+      expect(game.bodies.first['reasoning'], asked);
     }
   });
 
@@ -195,9 +208,9 @@ void main() {
     expect(defaultOutputTokensFor('openrouter', _qwen), 4096);
     expect(defaultOutputTokensFor('openrouter', _qwen, reasoning: true), 12288);
     expect(defaultOutputTokensFor('openrouter', _otherModel), 2048);
-    // The default model is Qwen4 (#1192).
-    expect(defaultOutputTokensFor('openrouter', null), 4096);
-    expect(defaultOutputTokensFor('openrouter', ' '), 4096);
+    // The default model is DeepSeek V4.1 Flash (#1478).
+    expect(defaultOutputTokensFor('openrouter', null), 2048);
+    expect(defaultOutputTokensFor('openrouter', ' ', reasoning: true), 12288);
     expect(defaultOutputTokensFor('openai', _qwen), 2048);
   });
 

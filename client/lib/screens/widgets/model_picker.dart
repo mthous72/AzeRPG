@@ -301,7 +301,7 @@ class ModelTile extends StatelessWidget {
             Wrap(
               children: [
                 _Tag(
-                  'Recommended: low cost, and reliable in long stories',
+                  'Recommended: low cost',
                   color: colors.primary,
                   icon: Icons.star_outline,
                 ),
@@ -359,7 +359,8 @@ class ModelCostEstimate extends StatelessWidget {
     if (cost == null || model.isFree) return const SizedBox.shrink();
     final basis =
         'Estimate for about ${formatTokens(typicalPromptTokens)} '
-        'prompt tokens and up to ${formatTokens(outputTokens)} output tokens.';
+        'prompt tokens and up to ${formatTokens(outputTokens)} output tokens.'
+        '${model.priceVariesByTime ? ' This model $_otherHours.' : ''}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -399,6 +400,10 @@ class ModelCostEstimate extends StatelessWidget {
 String listDate(DateTime fetchedAt) =>
     fetchedAt.toLocal().toIso8601String().substring(0, 10);
 
+/// Said of a model with other prices at some hours (#1478). The hours are
+/// OpenRouter's and can change, so none are named.
+const _otherHours = 'costs more at some hours';
+
 /// A model's prices and context length on one line.
 String priceLine(OpenRouterModel model) {
   final price = model.isFree
@@ -406,7 +411,7 @@ String priceLine(OpenRouterModel model) {
       : model.hasPrice
       ? '${formatPerMillion(model.promptPrice!)} in, '
             '${formatPerMillion(model.completionPrice!)} out per million '
-            'tokens'
+            'tokens${model.priceVariesByTime ? ', $_otherHours' : ''}'
       : 'Price varies by request';
   final context = model.contextLength;
   return context == null

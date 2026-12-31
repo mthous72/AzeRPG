@@ -78,7 +78,8 @@ abstract final class LocalDatabaseSchema {
     LocalDatabaseMigration(13, _noRowChanges),
     LocalDatabaseMigration(14, _npcMemoriesAsFacts),
     LocalDatabaseMigration(15, _noRowChanges),
-    LocalDatabaseMigration(16, _keepPreviousDefaultModel),
+    LocalDatabaseMigration(16, _keepHaiku),
+    LocalDatabaseMigration(17, _keepQwen4),
   ];
 
   /// Version 2 adds snapshots and the schema table.
@@ -107,10 +108,18 @@ abstract final class LocalDatabaseSchema {
   /// or fail on what it cannot read.
   static Future<void> _noRowChanges(Database db) async {}
 
-  /// The schema v16 upgrade (#1192): a campaign that left its model to the
-  /// default names the one it has played on, before the default changes (see
-  /// [pinPreviousDefault]). A row whose JSON cannot be read is left as it is.
-  static Future<void> _keepPreviousDefaultModel(Database db) async {
+  static Future<void> _keepHaiku(Database db) =>
+      _keepDefaultModel(db, haikuDefaultModel);
+
+  static Future<void> _keepQwen4(Database db) =>
+      _keepDefaultModel(db, qwen4DefaultModel);
+
+  /// The schema v16 (#1192) and v17 (#1478) upgrades: a campaign that left
+  /// its model to the default names [model], the one it has played on, before
+  /// the default changes (see [pinPreviousDefault]). A database from before
+  /// 16 runs both, and the second finds no campaign left blank. A row whose
+  /// JSON cannot be read is left as it is.
+  static Future<void> _keepDefaultModel(Database db, String model) async {
     for (final row in await db.query('campaigns', columns: ['id', 'payload'])) {
       final Object? campaign;
       try {
@@ -120,7 +129,7 @@ abstract final class LocalDatabaseSchema {
       }
       if (campaign is! Map<String, dynamic>) continue;
       final before = campaign['prompt_settings'];
-      final after = pinPreviousDefault(before);
+      final after = pinPreviousDefault(before, model);
       if (identical(before, after)) continue;
       await db.update(
         'campaigns',
@@ -143,7 +152,7 @@ abstract final class LocalDatabaseSchema {
       } on FormatException {
         continue;
       }
-      final after = pinPreviousDefaultBackups(before);
+      final after = pinPreviousDefaultBackups(before, model);
       if (identical(before, after)) continue;
       await db.update(
         'settings',
