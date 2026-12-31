@@ -312,6 +312,16 @@ saved card gets it, as it was, as its own copy first. In a campaign editor, reor
 greetings keeps the campaign's chosen opening. A lorebook change saved in a campaign adds or
 updates its places and lore; it removes none, so a renamed or deleted entry's old one stays.
 
+## Taking a character into another campaign
+
+**Save this character**, the button on your character's sheet (the play screen's **Characters** view
+and **Edit characters** under Resume campaign), saves them to your characters as they are now (#1462):
+level, experience, equipment, money and attunement, with hit points, spent slots and resources and
+conditions fresh. It saves a new character by default; replacing the one you started with is a choice,
+and other campaigns that use that one keep it as it was. The library and the character picker say which
+campaign and level a saved character came from; an exported card leaves the campaign's name out. The
+campaign it was saved from is not changed. A dead character cannot be saved.
+
 ## Portraits
 
 A character can have a portrait (#1365, [ADR-028](../decisions/ADR-028-character-portraits.md)). A PNG

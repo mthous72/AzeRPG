@@ -17,6 +17,7 @@ import 'card_characters.dart';
 import 'character_card.dart';
 import 'character_copies.dart';
 import 'hidden_characters.dart';
+import 'saved_from.dart';
 
 /// A saved character and the campaigns that use it.
 class LibraryCharacter {
@@ -304,6 +305,7 @@ class CharacterLibraryService {
               !LocalCardParser.knownKeys.contains(entry.key) &&
               entry.key != 'id' &&
               entry.key != portraitKey &&
+              entry.key != savedFromKey &&
               entry.key != 'provenance')
             entry.key as String: entry.value,
     };

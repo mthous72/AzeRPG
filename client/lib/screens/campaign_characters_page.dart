@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_characters_service.dart';
+import '../services/characters/character_saver.dart';
 import 'campaign_character_editing.dart';
 import 'widgets/characters_view.dart';
+import 'widgets/save_character_button.dart';
 
 /// A campaign's characters with their sheets and an Edit button each,
 /// opened from Resume campaign's **Edit characters** (#515) without starting
@@ -17,6 +19,7 @@ class CampaignCharactersPage extends StatefulWidget {
     required this.title,
     required this.characters,
     required this.cast,
+    this.saver,
     this.advancedFeatures = true,
     super.key,
   });
@@ -31,6 +34,9 @@ class CampaignCharactersPage extends StatefulWidget {
 
   /// Where an edit is saved, with the editor's generators.
   final CampaignCastService cast;
+
+  /// Saves the player's character (#1462); null offers none.
+  final CharacterSaver? saver;
 
   /// Passed to the editor, which is the same full one either way.
   final bool advancedFeatures;
@@ -59,11 +65,26 @@ class _CampaignCharactersPageState extends State<CampaignCharactersPage> {
 
   Widget _editAction(PlayCharacter character) {
     final name = character.name.isEmpty ? 'Unnamed' : character.name;
-    return IconButton(
+    final edit = IconButton(
       key: Key('edit-character-${character.id}'),
       tooltip: 'Edit $name',
       icon: const Icon(Icons.edit_outlined),
       onPressed: () => _edit(character),
+    );
+    final saver = widget.saver;
+    if (saver == null || character.role != PlayCharacterRole.player) {
+      return edit;
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SaveCharacterButton(
+          saver: saver,
+          campaignId: widget.campaignId,
+          characterId: character.id,
+        ),
+        edit,
+      ],
     );
   }
 

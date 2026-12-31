@@ -782,6 +782,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               title: campaign.title,
               characters: characters,
               cast: cast,
+              saver: play.characterSaver,
               advancedFeatures: advanced,
             ),
           ),

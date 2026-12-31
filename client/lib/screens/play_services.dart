@@ -4,6 +4,7 @@ import '../services/campaigns/campaign_store.dart';
 import '../services/campaigns/arc_service.dart';
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_characters_service.dart';
+import '../services/characters/character_saver.dart';
 import '../services/campaigns/campaign_model_settings_service.dart';
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/default_models_service.dart';
@@ -54,6 +55,7 @@ class PlayServices {
     this.places,
     this.cast,
     this.characters,
+    this.characterSaver,
     this.playStyle,
     this.levelUps,
     this.campaignStore,
@@ -93,6 +95,7 @@ class PlayServices {
   final PlacesService? places;
   final CampaignCastService? cast;
   final CampaignCharactersService? characters;
+  final CharacterSaver? characterSaver;
   final PlayStyleService? playStyle;
   final LevelUpService? levelUps;
 
@@ -157,6 +160,7 @@ class PlayServices {
     places: places,
     cast: cast,
     characters: characters,
+    characterSaver: characterSaver,
     playStyle: playStyle,
     levelUps: levelUps,
     campaignStore: campaignStore,

@@ -10,6 +10,7 @@ import '../engine/engine.dart'
 import '../engine/engine.dart' show ItemUse;
 import '../services/campaigns/campaign_store.dart';
 import '../services/characters/character_card.dart';
+import '../services/characters/character_saver.dart';
 import 'character_setup_page.dart';
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_characters_service.dart';
@@ -63,6 +64,7 @@ import 'characters_hub_page.dart';
 import 'places_page.dart';
 import 'widgets/character_portrait.dart';
 import 'widgets/characters_view.dart';
+import 'widgets/save_character_button.dart';
 import 'widgets/messages.dart';
 import 'widgets/play/shop.dart';
 import 'widgets/play/campaign_settings_sheet.dart';
@@ -103,6 +105,7 @@ class ConversationPage extends StatefulWidget {
     this.places,
     this.cast,
     this.characters,
+    this.characterSaver,
     this.playStyle,
     this.levelUps,
     this.campaignStore,
@@ -151,6 +154,10 @@ class ConversationPage extends StatefulWidget {
   /// Opens the campaign's characters' sheets, read-only (#514). Null hides
   /// Characters.
   final CampaignCharactersService? characters;
+
+  /// Saves the player's character from their sheet (#1462); null offers
+  /// none.
+  final CharacterSaver? characterSaver;
 
   /// Changes the campaign's play style. Null hides the button.
   final PlayStyleService? playStyle;
@@ -844,16 +851,35 @@ class _ConversationPageState extends State<ConversationPage>
   /// The Edit button in a character's header in Characters (#515), or null
   /// when the campaign's characters cannot be edited here.
   Widget? _editAction(PlayCharacter character) {
-    if (widget.cast == null) return null;
+    final saver = character.role == PlayCharacterRole.player
+        ? widget.characterSaver
+        : null;
+    if (widget.cast == null && saver == null) return null;
     final name = character.name.isEmpty ? 'Unnamed' : character.name;
     return ListenableBuilder(
       listenable: _controller,
-      builder: (context, _) => IconButton(
-        key: Key('edit-character-${character.id}'),
-        tooltip: 'Edit $name',
-        icon: const Icon(Icons.edit_outlined),
-        // It changes what the next turn sends, so not while one plays.
-        onPressed: _controller.busy ? null : () => _editCharacter(character),
+      builder: (context, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (saver != null)
+            SaveCharacterButton(
+              saver: saver,
+              campaignId: widget.campaignId,
+              characterId: character.id,
+              // A turn playing is still changing them.
+              enabled: !_controller.busy,
+            ),
+          if (widget.cast != null)
+            IconButton(
+              key: Key('edit-character-${character.id}'),
+              tooltip: 'Edit $name',
+              icon: const Icon(Icons.edit_outlined),
+              // It changes what the next turn sends, so not while one plays.
+              onPressed: _controller.busy
+                  ? null
+                  : () => _editCharacter(character),
+            ),
+        ],
       ),
     );
   }
