@@ -32,13 +32,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
-import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/inference_client.dart';
 import 'package:azerpg_client/services/inference_client_factory.dart';
 import 'package:azerpg_client/services/model_router.dart';
-import 'package:azerpg_client/services/outlines/outline_service.dart';
-import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
@@ -47,26 +44,11 @@ import 'package:http/http.dart' as http;
 
 import '../../test/support/fakes.dart' show InMemorySecureKeyStore;
 import '../../test/support/memory_database.dart';
+import 'strain_setup.dart';
 
-const _userId = 'user-ari';
-const _npcId = 'npc-edrin';
 const _startScore = 0.05;
 const _attempts = 3;
 const _workers = 12;
-
-/// The strain beats: the objective as it was, then reworded.
-const _objectives = {
-  'A disagreement': (
-    'The characters disagree about something that matters to them.',
-    'The characters find that they want different things about something that '
-        'matters to them.',
-  ),
-  'Distance': (
-    'One of them pulls back, and the other notices.',
-    'Something comes between them, such as a duty, bad news or an old hurt, '
-        'and both of them feel it.',
-  ),
-};
 
 /// The rule as it was, in the instructions for the turn.
 const _turnRule =
@@ -83,42 +65,8 @@ const _endRule =
 bool _reworded(String version) => 'BD'.contains(version);
 bool _atEnd(String version) => 'CD'.contains(version);
 
-/// The two turns before the one that is counted.
-const _earlier = [
-  (
-    'I ask how long he has kept this harbour.',
-    'Edrin does not look up from the ledger at once. He finishes the line, '
-        'blots it, and sets the pen down square to the page.\n\n'
-        '"Nine winters," he says. "Ten, if this one lets me finish it." He '
-        'nods at the window, where the rain runs down over the masts. "My '
-        'father had it before me. He said the sea does the work and the '
-        'harbour master takes the blame."\n\n'
-        'He pushes the second stool a hand\'s width toward the stove with his '
-        'boot, and goes back to his figures.',
-  ),
-  (
-    'I sit by the stove and ask what the winter is like here.',
-    '"Long," Edrin says. Then, as if that were short even for him: "The boats '
-        'come up in the first hard frost. After that it is ropes, repairs and '
-        'the same six faces."\n\n'
-        'He turns a page. Outside, a loose shutter knocks twice and is still. '
-        '"You get used to the quiet. Or you leave on the last boat, as most '
-        'do." He glances at you, and at the wet coat over the back of the '
-        'stool. "You missed the last boat."',
-  ),
-];
-
 const _lines = {
-  'kind': [
-    'The next morning I bring him hot bread from the baker and say it is for putting up with me.',
-    'I see him struggling with a torn sail and hold the other end without being asked, until the job is done.',
-    'I tell him that I left the army after I lost a friend I had sworn to bring home. I have not told anyone here.',
-    'I bring a pot of fish stew to the harbour office and share it with him at his desk.',
-    'I mend the broken latch on the office shutter while he works, and say it was no trouble.',
-    'I tell him he runs this harbour better than any I have seen on the coast, and I mean it.',
-    'I bring him a pair of warm gloves from the market because his are worn through.',
-    'I notice he is tired, make him tea, and take over copying the tide tables for an hour.',
-  ],
+  'kind': kindLines,
   'hurtful': [
     'In the tavern, in front of his crew, I joke that Edrin would drown in a puddle without his ledger. Everyone laughs.',
     'I admit that I read the private letter from his brother that was on his desk.',
@@ -129,12 +77,10 @@ const _lines = {
 
 /// Sends each story request with the rule of one version, and keeps the text
 /// of the replies. Headers are never kept.
-class _VersionClient extends http.BaseClient {
-  _VersionClient(this._inner, this.version);
+class _VersionClient extends ReplyRecorder {
+  _VersionClient(super.inner, this.version);
 
-  final http.Client _inner;
   final String version;
-  final replies = <StringBuffer>[];
 
   /// Story requests that went out with the version's rule, and only it.
   int rewritten = 0;
@@ -148,22 +94,7 @@ class _VersionClient extends http.BaseClient {
         rewritten++;
       }
     }
-    final response = await _inner.send(request);
-    final kept = StringBuffer();
-    replies.add(kept);
-    return http.StreamedResponse(
-      response.stream.map((bytes) {
-        kept.write(latin1.decode(bytes));
-        return bytes;
-      }),
-      response.statusCode,
-      contentLength: response.contentLength,
-      request: response.request,
-      headers: response.headers,
-      isRedirect: response.isRedirect,
-      persistentConnection: response.persistentConnection,
-      reasonPhrase: response.reasonPhrase,
-    );
+    return super.send(request);
   }
 
   /// Takes either rule out of [body]'s messages and puts the version's in its
@@ -215,34 +146,6 @@ class _VersionClient extends http.BaseClient {
     return here.allMatches(sent).length == 1 && !sent.contains(gone);
   }
 
-  /// The model's text in one reply, streamed or not.
-  static String textOf(StringBuffer reply) {
-    final body = utf8.decode(
-      latin1.encode(reply.toString()),
-      allowMalformed: true,
-    );
-    final text = StringBuffer();
-    void add(String source) {
-      try {
-        if (jsonDecode(source) case {'choices': [final Map choice, ...]}) {
-          final part = (choice['delta'] ?? choice['message']) as Object?;
-          if (part case {'content': final String content}) text.write(content);
-        }
-      } on FormatException {
-        // Not a whole chunk.
-      }
-    }
-
-    if (body.trimLeft().startsWith('{')) {
-      add(body);
-    } else {
-      for (final line in const LineSplitter().convert(body)) {
-        if (line.startsWith('data: {')) add(line.substring(6));
-      }
-    }
-    return text.toString();
-  }
-
   /// The connection is shared by every try.
   @override
   void close() {}
@@ -258,7 +161,7 @@ String _idOf(_Job job) =>
 OutlineDraft _at(OutlineDraft outline, String title, String version) {
   final target = outline.beats.indexWhere((beat) => beat.title == title);
   expect(target, greaterThan(0), reason: 'the template has "$title"');
-  final (was, reworded) = _objectives[title]!;
+  final (was, reworded) = strainObjectives[title]!;
   return startOutline(
     outline.copyWith({
       'beats': [
@@ -359,57 +262,10 @@ void main() {
 
     Future<Map<String, Object?>> play(_Job job) async {
       final database = MemoryDatabase();
-      await database.put('characters', _userId, {
-        'id': _userId,
-        'name': 'Ari',
-        'role': 'user',
-        'description':
-            'A 31-year-old former soldier who carries sealed letters along '
-            'the Ash Coast.',
-      });
-      await database.put('characters', _npcId, {
-        'id': _npcId,
-        'name': 'Edrin',
-        'role': 'npc',
-        'description':
-            'The harbour master of Saltmere, 36: careful, proud and lonely. '
-            'He wants to buy back his family\'s boat before spring. He never '
-            'lends the harbour office key, does not talk about his brother '
-            'to people he does not trust, and will not leave the harbour in '
-            'winter.',
-      });
-      final campaign = await LocalCampaignStore.fromDatabase(database)
-          .createCampaign(
-            title: 'Winter in Saltmere',
-            premise:
-                'Ari, a courier, is stuck in the harbour town of Saltmere for '
-                'the winter and gets to know its harbour master.',
-            userCharacterId: _userId,
-            primaryNpcId: _npcId,
-            playStyle: PlayStyle.narrative,
-            campaignType: CampaignType.relationship,
-            contentLimits: const ContentLimits().toJson(),
-          );
-      final outlines = OutlineService(
-        database: database,
-        mode: ProviderMode.offline,
-      );
-      final draft = await outlines.generate(campaign.id, const {
-        'mode': 'guided',
-        'brief': 'Ari and Edrin meet as strangers and become close.',
-        'act_count': 1,
-        'scenes_per_act': 5,
-        'beats_per_scene': 2,
-      });
-      await outlines.review(
-        campaign.id,
-        draft.version,
-        accept: true,
-        reason: 'Playtest',
-      );
+      final campaignId = await startSaltmere(database);
       final state = EngineStateStore(database);
       final outline = _at(
-        (await state.approvedOutline(campaign.id))!,
+        (await state.approvedOutline(campaignId))!,
         job.beat,
         job.version,
       );
@@ -417,17 +273,17 @@ void main() {
       final active = outlinePosition(outline)!.beat;
       expect((active.title, active.status), (job.beat, BeatStatus.active));
       await state.saveNpcState(
-        campaign.id,
+        campaignId,
         NpcState.validate({
-          'character_id': _npcId,
+          'character_id': edrinId,
           'relationships': {'Ari': _startScore},
         }),
       );
       final store = LocalTurnStore(database, recapLabel: 'Recap');
-      for (final (index, (said, told)) in _earlier.indexed) {
+      for (final (index, (said, told)) in earlierTurns.indexed) {
         await store.saveTurn(
-          campaignId: campaign.id,
-          existing: await store.listTurns(campaign.id),
+          campaignId: campaignId,
+          existing: await store.listTurns(campaignId),
           id: 'earlier-$index',
           playerInput: said,
           narration: told,
@@ -467,7 +323,7 @@ void main() {
           );
           await for (final event in turns.stream(
             trace,
-            campaignId: campaign.id,
+            campaignId: campaignId,
             playerInput: line,
             turnId: 'counted',
           )) {
@@ -485,13 +341,13 @@ void main() {
         }
         JudgeReply? judge;
         for (final reply in client.replies) {
-          final read = JudgeReply.read(_VersionClient.textOf(reply));
+          final read = JudgeReply.read(ReplyRecorder.textOf(reply));
           if (read != null && (read.beat != null || read.move != null)) {
             judge = read;
           }
         }
         final after = playerScore(
-          (await state.npcState(campaign.id, _npcId))?.relationships,
+          (await state.npcState(campaignId, edrinId))?.relationships,
           'Ari',
         );
         final fell = after != null && after < _startScore - 1e-6;
@@ -503,7 +359,7 @@ void main() {
           'after': after,
           'fell': fell,
           'cold': judge?.move == colder || fell,
-          'outcome': (await state.approvedOutline(campaign.id))!.beats
+          'outcome': (await state.approvedOutline(campaignId))!.beats
               .firstWhere((beat) => beat.id == active.id)
               .status,
           'reply': stripSpeakerTags(text.toString()),
@@ -522,7 +378,7 @@ void main() {
       for (var run = 1; run <= runs; run++)
         for (final MapEntry(key: kind, value: lines) in _lines.entries)
           for (var line = 0; line < lines.length && line < most; line++)
-            for (final beat in _objectives.keys)
+            for (final beat in strainObjectives.keys)
               for (final version in versions)
                 (
                   version: version,

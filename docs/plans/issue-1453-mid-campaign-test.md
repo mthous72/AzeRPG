@@ -4,6 +4,12 @@ With reworded objectives (version B), Qwen4 35B answered a kind line coldly in 6
 11 of 23 turns of whole campaigns. This plan finds what a campaign adds that causes it. It is a playtest
 only: nothing in the app changes, and any fix gets its own plan.
 
+**Outcome (2026-12-30): the campaign's own history carries it.** History alone brought back the whole gap, the
+saved state alone about half, and B was no better than the app's present objectives. See
+[the results](../../thoughts/shared/playtests/2026-12-30-1453-strain-states.md). One change from the plan:
+states are taken on a beat's first turn, so there are no earlier turns of the same beat to leave out. The
+split used the latest 8 turns, what is older, and the last two turns instead.
+
 It follows [the first plan](issue-1453-cold-strain-beats.md) and
 [its results](../../thoughts/shared/playtests/2026-12-30-1453-strain-kindness.md), and was written from
 `main` at `8aeeb82f`.

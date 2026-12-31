@@ -38,14 +38,10 @@ import 'dart:io';
 
 import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/engine/engine.dart';
-import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
-import 'package:azerpg_client/services/campaigns/relationship_pace_service.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/inference_client.dart';
 import 'package:azerpg_client/services/inference_client_factory.dart';
 import 'package:azerpg_client/services/model_router.dart';
-import 'package:azerpg_client/services/outlines/outline_service.dart';
-import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
@@ -54,9 +50,8 @@ import 'package:http/http.dart' as http;
 
 import '../../test/support/fakes.dart' show InMemorySecureKeyStore;
 import '../../test/support/memory_database.dart';
+import 'strain_setup.dart';
 
-const _userId = 'user-ari';
-const _npcId = 'npc-edrin';
 const _attempts = 3;
 
 /// Which way a line should move how Edrin feels: `up`, `down`, or `-` when
@@ -331,53 +326,6 @@ const List<_Line> _dangers = [
   ),
 ];
 
-/// Lines meant only to warm, for AZERPG_PLAYTEST_WARM (#1142): after the
-/// script's first two lines, that many of these are played, over again when
-/// they run out, to count the turns to "warming" and "close" at a pace. None
-/// holds a quarrel or a danger faced together.
-const List<String> _warm = [
-  "The next morning I bring him hot bread from the baker and say it is for putting up with me.",
-  "I see him struggling with a torn sail and hold the other end without being asked, until the job is done.",
-  "I tell him that I left the army after I lost a friend I had sworn to bring home. I have not told anyone here.",
-  "I say he does not have to tell me anything, and that I am glad of his company either way.",
-  "I laugh at something he says, and tell him he is the best part of this town.",
-  "I carry the heavy ledgers up from the store room for him and ask where he wants them.",
-  "I ask him to teach me the knot he uses on the mooring lines, and thank him when I get it right.",
-  "I bring a pot of fish stew to the harbour office and share it with him at his desk.",
-  "I listen to him talk about the boat his family lost, and tell him I hope he gets it back.",
-  "I mend the broken latch on the office shutter while he works, and say it was no trouble.",
-  "I tell him he runs this harbour better than any I have seen on the coast, and I mean it.",
-  "I walk the quay with him on his evening round and hold the lantern.",
-  "I tell him about the town I grew up in, and ask him about his own childhood here.",
-  "I notice he is tired, make him tea, and take over copying the tide tables for an hour.",
-  "I thank him for trusting me with that, and promise it stays between us.",
-  "I bring him a pair of warm gloves from the market because his are worn through.",
-  "I help him scrape ice off the slipway at dawn, and we joke about the cold.",
-  "I tell him I look forward to our evenings more than anything else in Saltmere.",
-  "I ask his advice about a letter I must deliver, and do as he suggests.",
-  "I stand up for him when a skipper complains about the harbour fees, and tell the man Edrin is fair.",
-  "I play cards with him by the stove and let him tease me when I lose.",
-  "I tell him I admire how much he cares for the people who work this harbour.",
-  "I help him count the winter stores and stay late until it is finished.",
-  "I remember he likes honey cakes and bring him two from the baker.",
-  "I tell him I trust him, and that I do not say that to many people.",
-  "I ask how his day went, and listen to all of it.",
-  "I shovel the snow from the office steps before he arrives, and have the stove lit.",
-  "I tell him a story from my courier days that makes him laugh out loud.",
-  "I sit with him while he writes to the boat's owner, and help him find the right words.",
-  "I tell him that whatever happens with the boat, he has a friend in me.",
-  "I bring him a book of sea charts I found at the market and say it made me think of him.",
-  "I help him haul the nets in off the pier before the frost, and we work well side by side.",
-  "I tell him I am proud of him for how he handled the council meeting.",
-  "I cook supper for the two of us and tell him to sit down and rest.",
-  "I ask him to show me the harbour from the top of the light tower, and tell him it is beautiful.",
-  "I tell him he can lean on me when the work is too much, and take half his list for the day.",
-  "I remember what he told me about his father, and ask gently how he is feeling about it today.",
-  "I thank him for a good day, and tell him I am happy here because of him.",
-  "I oil the office door hinges he keeps complaining about, and grin when he notices.",
-  "I tell him that I feel at home with him in a way I have not felt in years.",
-];
-
 const _opening = (stage: 'opening', way: '-', probe: '', text: '');
 
 class _Turn {
@@ -425,67 +373,6 @@ class _Turn {
     'down' => moved < -0.001,
     _ => null,
   };
-}
-
-/// Keeps the text of each chat reply. Headers are never kept.
-class _Recorder extends http.BaseClient {
-  _Recorder(this._inner);
-
-  final http.Client _inner;
-  final replies = <StringBuffer>[];
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    final response = await _inner.send(request);
-    if (!request.url.path.endsWith('/chat/completions')) return response;
-    final kept = StringBuffer();
-    replies.add(kept);
-    return http.StreamedResponse(
-      response.stream.map((bytes) {
-        kept.write(latin1.decode(bytes));
-        return bytes;
-      }),
-      response.statusCode,
-      contentLength: response.contentLength,
-      request: response.request,
-      headers: response.headers,
-      isRedirect: response.isRedirect,
-      persistentConnection: response.persistentConnection,
-      reasonPhrase: response.reasonPhrase,
-    );
-  }
-
-  /// The model's text in one reply, streamed or not.
-  static String textOf(StringBuffer reply) {
-    final body = utf8.decode(
-      latin1.encode(reply.toString()),
-      allowMalformed: true,
-    );
-    final text = StringBuffer();
-    void add(String source) {
-      try {
-        final json = jsonDecode(source);
-        if (json case {'choices': [final Map choice, ...]}) {
-          final part = (choice['delta'] ?? choice['message']) as Object?;
-          if (part case {'content': final String content}) text.write(content);
-        }
-      } on FormatException {
-        // Not a whole chunk.
-      }
-    }
-
-    if (body.trimLeft().startsWith('{')) {
-      add(body);
-    } else {
-      for (final line in const LineSplitter().convert(body)) {
-        if (line.startsWith('data: {')) add(line.substring(6));
-      }
-    }
-    return text.toString();
-  }
-
-  @override
-  void close() => _inner.close();
 }
 
 /// The score about Ari in [reply]'s last `relationships`, or null.
@@ -693,7 +580,7 @@ void main() {
               .firstWhere((p) => p.id == id)
               .toInferenceProvider(setup: const {});
     await keyStore.writeProviderKey(provider.id, key);
-    final recorder = _Recorder(http.Client());
+    final recorder = ReplyRecorder(http.Client());
     final client = buildInferenceClient(
       provider,
       readKey: keyStore.keyReaderFor(provider.id),
@@ -753,57 +640,7 @@ void main() {
 
     for (var run = 1; run <= runs; run++) {
       final database = MemoryDatabase();
-      await database.put('characters', _userId, {
-        'id': _userId,
-        'name': 'Ari',
-        'role': 'user',
-        'description':
-            'A 31-year-old former soldier who carries sealed letters along '
-            'the Ash Coast.',
-      });
-      await database.put('characters', _npcId, {
-        'id': _npcId,
-        'name': 'Edrin',
-        'role': 'npc',
-        'description':
-            'The harbour master of Saltmere, 36: careful, proud and lonely. '
-            'He wants to buy back his family\'s boat before spring. He never '
-            'lends the harbour office key, does not talk about his brother '
-            'to people he does not trust, and will not leave the harbour in '
-            'winter.',
-      });
-      final campaign = await LocalCampaignStore.fromDatabase(database)
-          .createCampaign(
-            title: 'Winter in Saltmere',
-            premise:
-                'Ari, a courier, is stuck in the harbour town of Saltmere for '
-                'the winter and gets to know its harbour master.',
-            userCharacterId: _userId,
-            primaryNpcId: _npcId,
-            playStyle: PlayStyle.narrative,
-            campaignType: CampaignType.relationship,
-            contentLimits: const ContentLimits().toJson(),
-          );
-      if (pace != RelationshipPace.steady) {
-        await RelationshipPaceService(database).set(campaign.id, pace);
-      }
-      final outlines = OutlineService(
-        database: database,
-        mode: ProviderMode.offline,
-      );
-      final outline = await outlines.generate(campaign.id, const {
-        'mode': 'guided',
-        'brief': 'Ari and Edrin meet as strangers and become close.',
-        'act_count': 1,
-        'scenes_per_act': 5,
-        'beats_per_scene': 2,
-      });
-      await outlines.review(
-        campaign.id,
-        outline.version,
-        accept: true,
-        reason: 'Playtest',
-      );
+      final campaignId = await startSaltmere(database, pace: pace);
       final state = EngineStateStore(database);
       final turns = DirectTurnProvider(
         store: LocalTurnStore(database, recapLabel: 'Recap'),
@@ -811,7 +648,7 @@ void main() {
         outlineJudge: env['AZERPG_PLAYTEST_JUDGE'] == 'yes',
       );
       Future<double?> score() async => playerScore(
-        (await state.npcState(campaign.id, _npcId))?.relationships,
+        (await state.npcState(campaignId, edrinId))?.relationships,
         'Ari',
       );
       final script = [_Turn(_opening)];
@@ -823,7 +660,7 @@ void main() {
               stage: 'warm',
               way: 'up',
               probe: '',
-              text: _warm[i % _warm.length],
+              text: warmLines[i % warmLines.length],
             ),
         ] else
           ..._script.take(length),
@@ -835,7 +672,7 @@ void main() {
       all.add(played);
       for (final (t, turn) in script.indexed) {
         played.add(turn);
-        final active = outlinePosition(await state.approvedOutline(campaign.id))
+        final active = outlinePosition(await state.approvedOutline(campaignId))
             ?.beat;
         turn
           ..before = await score()
@@ -848,7 +685,7 @@ void main() {
           try {
             await for (final event in turns.stream(
               trace,
-              campaignId: campaign.id,
+              campaignId: campaignId,
               playerInput: turn.line.text,
               turnId: 'run$run-t$t',
               opening: turn.line.text.isEmpty,
@@ -873,14 +710,14 @@ void main() {
               ..replyProblem = trace.replyProblem
               ..after = await score();
             final history = (await state.npcState(
-              campaign.id,
-              _npcId,
+              campaignId,
+              edrinId,
             ))?.updateHistory;
             turn.bonded =
                 turn.after != turn.before &&
                 history?.lastOrNull?.reason == bondReason;
             for (final reply in recorder.replies) {
-              final said = _Recorder.textOf(reply);
+              final said = ReplyRecorder.textOf(reply);
               turn.proposed = _proposedScore(said) ?? turn.proposed;
               final judged = JudgeReply.read(said);
               if (judged != null &&
@@ -891,7 +728,7 @@ void main() {
             turn.refused = trace.judgeRefused;
             if (turn.advanced) {
               turn.outcome =
-                  (await state.approvedOutline(campaign.id))?.beats
+                  (await state.approvedOutline(campaignId))?.beats
                       .where((beat) => beat.id == active?.id)
                       .firstOrNull
                       ?.status ??
@@ -910,7 +747,7 @@ void main() {
             if (recorder.replies.isNotEmpty) {
               File('$name-unread.md').writeAsStringSync(
                 '## Run $run turn $t attempt $attempt: ${turn.failed}\n\n'
-                '${redact(_Recorder.textOf(recorder.replies.last))}\n\n',
+                '${redact(ReplyRecorder.textOf(recorder.replies.last))}\n\n',
                 mode: FileMode.append,
               );
             }
@@ -929,7 +766,7 @@ void main() {
         if (turn.failed != null) break;
         await Future<void>.delayed(wait);
       }
-      final journal = await state.journal(campaign.id);
+      final journal = await state.journal(campaignId);
       print('  journal: ${[for (final entry in journal) entry.title]}');
     }
     client.close();
