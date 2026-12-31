@@ -44,6 +44,7 @@
 /// subclass spells.
 library;
 
+import 'inventory.dart' show moneyEntries;
 import 'ability_generation.dart';
 import 'character_sheet.dart';
 import 'feats.dart';
@@ -393,7 +394,7 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
       ...items.where((i) => !i.equipped),
     ])
       item.quantity > 1 ? '${item.name} (x${item.quantity})' : item.name,
-    if (sheet.gold > 0) '${sheet.gold} GP',
+    ...moneyEntries(sheet.purse),
   ];
 
   final levelFeatures = [

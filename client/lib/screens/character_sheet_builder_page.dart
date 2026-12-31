@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart'
@@ -11,6 +12,7 @@ import '../engine/engine.dart'
         EngineRules,
         MechanicalState,
         SheetStats,
+        moneyText,
         SrdEquipmentOption,
         SrdRules,
         SrdSpecies,
@@ -742,7 +744,17 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
         sheet.backgroundEquipment,
         _builder.chooseBackgroundEquipment,
       ),
-      Text('Gold: ${sheet.gold} GP'),
+      Row(
+        children: [
+          Text('Money: ${sheet.purse == 0 ? 'none' : moneyText(sheet.purse)}'),
+          IconButton(
+            key: const Key('edit-money'),
+            tooltip: 'Edit money',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => _editMoney(sheet),
+          ),
+        ],
+      ),
       for (final (i, item) in items.indexed)
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -854,6 +866,15 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
               ),
         ],
     ];
+  }
+
+  Future<void> _editMoney(CharacterSheet sheet) async {
+    final result = await showDialog<(int, int, int)>(
+      context: context,
+      builder: (context) => _MoneyDialog(purse: sheet.purse),
+    );
+    if (result == null || !mounted) return;
+    _builder.setMoney(gold: result.$1, silver: result.$2, copper: result.$3);
   }
 
   // --- Review ----------------------------------------------------------------
@@ -1069,6 +1090,73 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
 
 /// Asks for an override's value and reason. Returns (null, reason) to use
 /// the derived value, (value, reason) to override, or null on Cancel.
+/// Gold, silver and copper, typed by the player.
+class _MoneyDialog extends StatefulWidget {
+  const _MoneyDialog({required this.purse});
+
+  /// The money now, in copper pieces.
+  final int purse;
+
+  @override
+  State<_MoneyDialog> createState() => _MoneyDialogState();
+}
+
+class _MoneyDialogState extends State<_MoneyDialog> {
+  late final _gold = TextEditingController(text: '${widget.purse ~/ 100}');
+  late final _silver = TextEditingController(
+    text: '${widget.purse % 100 ~/ 10}',
+  );
+  late final _copper = TextEditingController(text: '${widget.purse % 10}');
+
+  @override
+  void dispose() {
+    _gold.dispose();
+    _silver.dispose();
+    _copper.dispose();
+    super.dispose();
+  }
+
+  Widget _field(String key, String label, TextEditingController controller) =>
+      TextField(
+        key: Key(key),
+        controller: controller,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(9),
+        ],
+        decoration: InputDecoration(labelText: label),
+      );
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Money'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _field('money-gold', 'Gold (GP)', _gold),
+        _field('money-silver', 'Silver (SP)', _silver),
+        _field('money-copper', 'Copper (CP)', _copper),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('money-save'),
+        onPressed: () => Navigator.of(context).pop((
+          int.tryParse(_gold.text) ?? 0,
+          int.tryParse(_silver.text) ?? 0,
+          int.tryParse(_copper.text) ?? 0,
+        )),
+        child: const Text('Save'),
+      ),
+    ],
+  );
+}
+
 class _OverrideDialog extends StatefulWidget {
   const _OverrideDialog({
     required this.label,

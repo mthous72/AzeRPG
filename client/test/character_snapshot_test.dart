@@ -79,11 +79,11 @@ void main() {
         ('Longsword', 1, false),
         ('Ring of Protection', 1, true),
         ('Arrows', 12, false),
-        ('6 SP', 1, false),
-        ('5 CP', 1, false),
       ]),
     );
     expect(characterSheetOf(taken)!.gold, 7);
+    expect(characterSheetOf(taken)!.silver, 6);
+    expect(characterSheetOf(taken)!.copper, 5);
     expect(mechanical(taken).experiencePoints, 700);
     expect(mechanical(taken).attuned, ['ring of protection']);
     expect(copperOf(mechanical(taken)), 765);
