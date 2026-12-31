@@ -12,7 +12,9 @@ import '../../engine/engine.dart'
         EngineRules,
         PlayStyle,
         RelationshipBand,
+        SrdRules,
         StoryKind,
+        characterSheetOf,
         cleanHouseRules,
         maxCampaignNpcs,
         seedRelationshipStart;
@@ -23,10 +25,12 @@ import '../campaign_prompt_settings.dart' show CampaignPromptSettings;
 import '../local_database.dart';
 import '../settings/director_mode_store.dart';
 import '../places/card_places_copier.dart';
+import '../srd_rules_loader.dart';
 import '../settings/default_prompt_settings_store.dart';
 import 'campaign_cards.dart' show campaignCardCopy, characterCopiesKey;
 import 'campaign_row_repository.dart';
 import 'campaign_store.dart';
+import 'level_up_service.dart' show cardWithSheet;
 
 /// Campaigns, characters and snapshots kept in the local database, for the
 /// offline and direct modes.
@@ -41,7 +45,9 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     LocalCardParser? cardParser,
     this._cardPlaces,
     this._database,
-  }) : _defaults = settings == null
+    Future<SrdRules> Function()? rules,
+  }) : _rules = rules ?? SrdRulesLoader.shared.load,
+       _defaults = settings == null
            ? null
            : DefaultPromptSettingsStore(settings),
        _cardParser = cardParser ?? LocalCardParser();
@@ -69,6 +75,7 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
   final LocalCardParser _cardParser;
   final CardPlacesCopier? _cardPlaces;
   final LocalDatabaseApi? _database;
+  final Future<SrdRules> Function() _rules;
 
   CharacterRepository get _characterStore =>
       _characters ?? (throw StateError('No character repository was given'));
@@ -419,14 +426,37 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     required String format,
     required String content,
     required String sourceName,
-  }) async => CharacterCard.fromJson(switch (format) {
-    'png' => _cardParser.parsePng(
-      base64Decode(content),
-      sourceName: sourceName,
-    ),
-    'json' => _cardParser.parseJson(content, sourceName: sourceName),
-    _ => _cardParser.parseMarkdown(content, sourceName: sourceName),
-  });
+  }) async {
+    final preview = switch (format) {
+      'png' => _cardParser.parsePng(
+        base64Decode(content),
+        sourceName: sourceName,
+      ),
+      'json' => _cardParser.parseJson(content, sourceName: sourceName),
+      _ => _cardParser.parseMarkdown(content, sourceName: sourceName),
+    };
+    return CharacterCard.fromJson({
+      ...preview,
+      'character': await _withSheetValues(jsonMap(preview['character'])),
+    });
+  }
+
+  /// [character] with the values its character sheet gives (#1463), so one
+  /// imported and not edited plays as it was: spell slots, resources,
+  /// proficiencies and equipment. Unchanged without a sheet the rules can
+  /// read.
+  Future<Map<String, dynamic>> _withSheetValues(
+    Map<String, dynamic> character,
+  ) async {
+    final sheet = characterSheetOf(character);
+    if (sheet == null) return character;
+    try {
+      return cardWithSheet(character, sheet, await _rules());
+    } on Object {
+      // The editor shows what is wrong with the sheet.
+      return character;
+    }
+  }
 
   @override
   Future<SavedCharacter> saveCharacter({
