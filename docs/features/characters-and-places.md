@@ -322,6 +322,12 @@ and other campaigns that use that one keep it as it was. The library and the cha
 campaign and level a saved character came from; an exported card leaves the campaign's name out. The
 campaign it was saved from is not changed. A dead character cannot be saved.
 
+**Moving one to another device.** **Export as JSON** or **Export as PNG card** on the Characters page
+writes the file, and adding it elsewhere keeps level, experience, equipment, money and attunement
+(#1463). The sheet's spell slots, resources and proficiencies are worked out again from the app's
+rules. The file leaves out what was said or done in a campaign, and an imported file's numbers and
+item lists are cut to fixed limits.
+
 ## Portraits
 
 A character can have a portrait (#1365, [ADR-028](../decisions/ADR-028-character-portraits.md)). A PNG
