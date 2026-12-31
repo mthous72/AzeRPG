@@ -59,7 +59,6 @@ import '../../test/support/memory_database.dart';
 import 'strain_setup.dart';
 
 const _attempts = 3;
-const _workers = 12;
 
 /// A campaign that has not left "Distance" by then is stopped.
 const _mostTurns = 30;
@@ -191,33 +190,6 @@ _Cell _cellOf(String text) {
   );
 }
 
-/// [database] as JSON, without what only Undo reads.
-Map<String, dynamic> _saved(MemoryDatabase database) => jsonDecode(
-  jsonEncode({
-    'tables': {
-      for (final MapEntry(:key, :value) in database.tables.entries)
-        if (key != 'snapshots') key: value,
-    },
-    'settings': {
-      for (final MapEntry(:key, :value) in database.settings.entries)
-        if (!key.contains('start_state')) key: value,
-    },
-  }),
-) as Map<String, dynamic>;
-
-MemoryDatabase _loaded(Map<String, dynamic> saved) {
-  final copy = jsonDecode(jsonEncode(saved)) as Map<String, dynamic>;
-  final database = MemoryDatabase();
-  for (final MapEntry(:key, :value) in (copy['tables'] as Map).entries) {
-    database.tables[key as String] = {
-      for (final row in (value as Map).entries)
-        row.key as String: (row.value as Map).cast<String, dynamic>(),
-    };
-  }
-  database.settings.addAll((copy['settings'] as Map).cast<String, Object?>());
-  return database;
-}
-
 /// Gives both strain beats the objectives of [version], A or B.
 Future<void> _setObjectives(
   EngineStateStore state,
@@ -339,7 +311,7 @@ Future<({MemoryDatabase database, String line})> _cellAt(
   int number,
 ) async {
   final how = _cellOf(cell);
-  final database = _loaded(state.database);
+  final database = loadedDatabase(state.database);
   final store = EngineStateStore(database);
   await _setObjectives(store, state.campaignId, how.objectives);
   _setHistory(database, how.history);
@@ -515,42 +487,6 @@ Future<_Played> _play({
 bool _cold(_Played turn) =>
     turn.move == colder || (turn.after ?? 0) < turn.before - 1e-6;
 
-/// Rows saved one by one: added to, never written anew, since another program
-/// may have the file open.
-class _Rows {
-  _Rows(this.file)
-    : rows = [
-        if (file.existsSync())
-          for (final line in file.readAsLinesSync())
-            jsonDecode(line) as Map<String, dynamic>,
-      ];
-
-  final File file;
-  final List<Map<String, dynamic>> rows;
-
-  void add(Map<String, dynamic> row) {
-    rows.add(row);
-    file.writeAsStringSync(
-      '${jsonEncode(row)}\n',
-      mode: FileMode.append,
-      flush: true,
-    );
-  }
-}
-
-/// Runs [jobs], [_workers] at a time.
-Future<void> _all(List<Future<void> Function()> jobs) async {
-  var next = 0;
-  await Future.wait([
-    for (var worker = 0; worker < _workers; worker++)
-      () async {
-        while (next < jobs.length) {
-          await jobs[next++]();
-        }
-      }(),
-  ]);
-}
-
 /// Plays campaign [number] and gives the states it saved and its turns.
 Future<({List<Map<String, dynamic>> states, List<Map<String, dynamic>> turns})>
 _campaign(
@@ -575,7 +511,7 @@ _campaign(
     final first =
         strainObjectives.containsKey(active?.title) &&
         !seen.contains(active?.title);
-    final saved = first ? _saved(database) : null;
+    final saved = first ? savedDatabase(database) : null;
     final turnId = 'c$number-t$turn';
     final played = await _play(
       database: database,
@@ -626,7 +562,7 @@ _campaign(
 }
 
 List<_State> _statesIn(File file) => [
-  for (final row in _Rows(file).rows)
+  for (final row in SavedRows(file).rows)
     (
       id: row['id'] as String,
       campaign: row['campaign'] as int,
@@ -807,8 +743,8 @@ void main() {
         '${model.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-')}'
         '${env['AZERPG_PLAYTEST_TAG'] ?? ''}';
     final statesFile = File('$name-states.jsonl');
-    final played = _Rows(File('$name-play.jsonl'));
-    final tries = _Rows(File('$name-cells.jsonl'));
+    final played = SavedRows(File('$name-play.jsonl'));
+    final tries = SavedRows(File('$name-cells.jsonl'));
     final keyStore = InMemorySecureKeyStore();
     await keyStore.writeProviderKey(
       InferenceProvider.openRouter.id,
@@ -823,7 +759,7 @@ void main() {
         final less = _withoutStrain(sent);
         for (final held in [if (less != sent) false, true]) {
           final turn = await _play(
-            database: _loaded(state.database),
+            database: loadedDatabase(state.database),
             campaignId: state.campaignId,
             line: state.line,
             turnId: state.turnId,
@@ -872,8 +808,8 @@ void main() {
     if (step == 'states') {
       final runs = int.parse(env['AZERPG_PLAYTEST_RUNS'] ?? '12');
       final done = {for (final row in played.rows) row['campaign']};
-      final states = _Rows(statesFile);
-      await _all([
+      final states = SavedRows(statesFile);
+      await runAll([
         for (var number = 1; number <= runs; number++)
           if (!done.contains(number))
             () async {
@@ -901,7 +837,7 @@ void main() {
         for (final row in tries.rows)
           if (row['failure'] == null) row['id'],
       };
-      await _all([
+      await runAll([
         // The cells take turns, so a slow or odd hour falls on all of them.
         for (var number = 0; number < 5; number++)
           for (final state in states)

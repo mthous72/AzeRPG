@@ -115,6 +115,12 @@ the player or the character brought something between them in this turn. If one 
 turn holds it again. When the judge is off or its answer cannot be read, a fallen score opens the strain;
 when it says nobody did, a fallen score does not. A strain nobody opens is passed over after 4 turns.
 
+**A beat is brought to its point before it runs out (#1454).** In the same campaigns any other beat is passed
+over on its 8th turn. From its 6th turn (`closesBeat` in `client/lib/engine/src/stall.dart`) the story model is
+told to have the NPC commit to their own side of the beat, in words and with one act, and never to decide for
+the player. A strain never gets this, nor does a beat that does not say which way it goes, as in an outline
+made before #1185. Turns are counted from the saved turns, so Undo takes the count back.
+
 A direct turn can also record memories, relationships and world facts for the whole campaign
 (`client/lib/engine/src/campaign_facts.dart`). The engine instructions ask for them as
 proposals of the types `memory` (a character, what they remember, and optionally an importance),

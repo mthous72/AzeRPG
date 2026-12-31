@@ -641,6 +641,7 @@ class DeviceTurnEngine {
         scene: strainHeld ? null : position?.scene,
         beat: strainHeld ? null : position?.beat,
         beatProgress: true,
+        closingBeat: !opening && _closesBeat(context, position?.beat, existing),
         narrationStyle: true,
         npcRules: npcRules,
         npcActivity: true,
@@ -4982,6 +4983,33 @@ class DeviceTurnEngine {
     );
   }
 
+  /// Whether this turn is asked to bring [beat], of a relationship between the
+  /// player and an NPC, to its point (#1454). Turns are counted as in
+  /// [_passesOver].
+  static bool _closesBeat(
+    TurnContext context,
+    Beat? beat,
+    List<Map<String, dynamic>> existing,
+  ) =>
+      beat != null &&
+      _limitsBeats(context) &&
+      closesBeat(
+        direction: beat.relationshipDirection,
+        turns: _turnsWithThis(beat, existing),
+      );
+
+  /// Whether a beat of the campaign may be passed over: only in a relationship
+  /// between the player and an NPC (#1306).
+  static bool _limitsBeats(TurnContext context) =>
+      context.relationship &&
+      !context.campaign.isGameMaster &&
+      context.npc != null &&
+      context.user != null;
+
+  /// The turns played on [beat], the one being played included.
+  static int _turnsWithThis(Beat beat, List<Map<String, dynamic>> existing) =>
+      1 + turnsOnBeat(beat, existing.map((turn) => turn['created_at']));
+
   /// Whether the beat [beatId] of a relationship between the player and an
   /// NPC has had its turns and [proposals] do not move it on (#1306). A strain
   /// goes on while the turn [movedColder], or opened it (#1453). The
@@ -4995,10 +5023,7 @@ class DeviceTurnEngine {
   }) async {
     final campaign = context.campaign;
     if (beatId == null ||
-        !context.relationship ||
-        campaign.isGameMaster ||
-        context.npc == null ||
-        context.user == null ||
+        !_limitsBeats(context) ||
         proposals.any((one) => one['type'] == beatTransitionProposal)) {
       return false;
     }
@@ -5009,7 +5034,7 @@ class DeviceTurnEngine {
     if (beat == null) return false;
     return passesOver(
       direction: beat.relationshipDirection,
-      turns: 1 + turnsOnBeat(beat, existing.map((turn) => turn['created_at'])),
+      turns: _turnsWithThis(beat, existing),
       movedColder: movedColder,
     );
   }

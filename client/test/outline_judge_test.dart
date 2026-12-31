@@ -584,6 +584,80 @@ void main() {
         expect(await passed(1, warm), [true]);
       });
 
+      group('is brought to its point (#1454)', () {
+        final cue = closingBeatInstructions('Edrin', 'Ari');
+
+        String sent() => (requests.first['messages'] as List)
+            .map((message) => messageText(message as Object))
+            .join('\n');
+
+        /// Which of the next [turns] turns, from 1, had the cue.
+        Future<List<int>> cued(int turns, [String judged = warm]) async {
+          final found = <int>[];
+          for (var turn = 1; turn <= turns; turn++) {
+            await play([story(), judged]);
+            if (sent().contains(cue)) found.add(turn);
+          }
+          return found;
+        }
+
+        for (final direction in [BeatDirection.warmer, BeatDirection.either]) {
+          test('from its sixth turn, when it needs $direction', () async {
+            await need(direction);
+            expect(await cued(8), [6, 7, 8]);
+          });
+        }
+
+        test('and the next beat starts its own count', () async {
+          await need(BeatDirection.warmer);
+          await cued(8);
+          expect(await cued(2), isEmpty);
+        });
+
+        test('but never a strain, even one being played', () async {
+          await need(BeatDirection.colder);
+          expect(await cued(8, cold), isEmpty);
+        });
+
+        test('and an undone turn is not counted', () async {
+          await need(BeatDirection.warmer);
+          final turns = LocalTurnStore(database, recapLabel: 'Recap');
+          expect(await cued(5), isEmpty);
+          await turns.undoLastTurn(campaignId);
+          expect(await cued(2), [2]);
+          await turns.undoLastTurn(campaignId);
+          expect(await cued(1), [1]);
+        });
+
+        test('with the same cached start of the prompt', () async {
+          await need(BeatDirection.warmer);
+          await cued(4);
+          final starts = <String>[];
+          for (final expected in [isNot(contains(cue)), contains(cue)]) {
+            await play([story(), warm]);
+            expect(sent(), expected);
+            starts.add(sent().split('[this turn]').first);
+          }
+          expect(starts.first, starts.last);
+          expect(starts.first, hasLength(greaterThan(1000)));
+        });
+
+        test('but not in an adventure or a story of two NPCs', () async {
+          await need(BeatDirection.warmer);
+          final row = (await database.get('campaigns', campaignId))!;
+          for (final other in [
+            {'campaign_type': 'adventure'},
+            {'story_kind': 'game_master', 'user_character_id': null},
+          ]) {
+            await database.put('campaigns', campaignId, {...row, ...other});
+            for (var turn = 1; turn <= 7; turn++) {
+              await play([story(), warm]);
+              expect(sent(), isNot(contains('This beat has been in play')));
+            }
+          }
+        });
+      });
+
       test('an adventure and a story the player directs keep it', () async {
         final row = (await database.get('campaigns', campaignId))!;
         for (final other in [

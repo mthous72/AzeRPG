@@ -70,6 +70,15 @@ String strainBeatInstructions(String npcName) =>
     'and let the player\'s action decide what comes of it. '
     'Never make $npcName colder in answer to a kindness.';
 
+/// Follows [relationshipBeatContract] once the active beat has been played for
+/// several turns (#1454, see `closesBeat`): [npcName] makes their own side of
+/// it plain, and [playerName]'s side stays the player's.
+String closingBeatInstructions(String npcName, String playerName) =>
+    'This beat has been in play for several turns, so do not put it off again. '
+    'In this reply $npcName commits to their own side of the beat\'s objective, in plain words and with one act that shows it, '
+    'without waiting for $playerName to speak first. '
+    'What $playerName makes of it is left open: never decide it for $playerName.';
+
 /// Added to the outline system message of a relationship campaign.
 const relationshipOutlineInstructions =
     'This campaign is relationship roleplay. Plan the arc of the relationship between the player character and '

@@ -454,7 +454,8 @@ ModelOverrides effectiveModelSettings(
 /// With [relationship], the campaign is relationship roleplay (see
 /// [CampaignType]): [relationshipInstructions] join the engine's
 /// instructions, and an active beat is finished when the relationship
-/// changes ([relationshipBeatContract]). The model is also told where to
+/// changes ([relationshipBeatContract]); with [closingBeat] it is asked to come
+/// to its point ([closingBeatInstructions]). The model is also told where to
 /// keep how the NPC feels about the player character
 /// ([relationshipScoreContract]), so the player can be shown it.
 /// [relationshipStart], the band the relationship started in (#648), adds
@@ -512,6 +513,7 @@ LoadedCampaignContext loadCampaignContext({
   Scene? scene,
   Beat? beat,
   bool beatProgress = false,
+  bool closingBeat = false,
   String mechanics = '',
   bool campaignFacts = false,
   String cast = '',
@@ -684,6 +686,12 @@ LoadedCampaignContext loadCampaignContext({
           primary != null &&
           beat?.relationshipDirection == BeatDirection.colder)
         strainBeatInstructions(primary.name),
+      if (relationship &&
+          activeBeat &&
+          closingBeat &&
+          user != null &&
+          primary != null)
+        closingBeatInstructions(primary.name, user.name),
       // How the relationship stands now (#1045), per turn so the fixed text
       // does not change with it. Until a turn moves it on, a status the
       // player set during play (#648) is stated as theirs.

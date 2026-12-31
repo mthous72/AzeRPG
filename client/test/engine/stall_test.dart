@@ -70,6 +70,19 @@ void main() {
     });
   });
 
+  test('a beat is brought to its point from its sixth turn (#1454)', () {
+    List<int> closedOn(String? direction) => [
+      for (var turns = 1; turns <= beatTurnLimit; turns++)
+        if (closesBeat(direction: direction, turns: turns)) turns,
+    ];
+
+    expect(closedOn(BeatDirection.warmer), [6, 7, 8]);
+    expect(closedOn(BeatDirection.either), [6, 7, 8]);
+    expect(closedOn(BeatDirection.colder), isEmpty);
+    // It does not say whether it is a strain.
+    expect(closedOn(null), isEmpty);
+  });
+
   late OutlinePosition position;
 
   setUp(() => position = outlinePosition(started())!);
