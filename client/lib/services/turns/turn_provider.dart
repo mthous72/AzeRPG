@@ -240,6 +240,13 @@ class TurnTrace {
   bool judgeFilledStatus = false;
   bool judgeRefused = false;
 
+  /// Whether the story was not told of the active beat, a strain nobody had
+  /// opened (#1453), and whether this turn opened it. [strainBy] is who the
+  /// judge said did, null when it did not say.
+  bool strainHeld = false;
+  bool strainOpened = false;
+  String? strainBy;
+
   /// Whether the engine passed over a beat that had had its turns (#1306).
   bool beatPassedOver = false;
 

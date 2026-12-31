@@ -596,6 +596,214 @@ void main() {
       });
     });
 
+    group('on a strain nobody has opened (#1453)', () {
+      const nobody =
+          '{"beat": "in_play", "move": "warmer", "size": "small", "strain": "none"}';
+
+      String judged(
+        String strain, {
+        String move = 'same',
+        String beat = 'in_play',
+      }) =>
+          '{"beat": "$beat", "move": "$move", "size": "small", "strain": "$strain"}';
+
+      String sent(Map<String, dynamic> request, {String? role}) =>
+          (request['messages'] as List)
+              .where((one) => role == null || (one as Map)['role'] == role)
+              .map((message) => messageText(message as Object))
+              .join('\n');
+
+      Future<OutlinePosition> position() async =>
+          outlinePosition(await state.approvedOutline(campaignId))!;
+
+      /// Whether the story was told of the strain in the last turn played.
+      Future<void> expectTold(bool told, OutlinePosition at) async {
+        final prompt = sent(requests.first);
+        for (final text in [
+          'Beat: ${at.beat.title}',
+          at.beat.objective,
+          at.scene.objective,
+          strainBeatInstructions('Edrin'),
+          relationshipBeatContract,
+          beatProgressContract,
+        ]) {
+          expect(
+            prompt,
+            told ? contains(text) : isNot(contains(text)),
+            reason: text,
+          );
+        }
+        final asked = sent(requests.last);
+        expect(asked, contains(at.beat.objective), reason: 'the judge is told');
+        expect(
+          asked,
+          told ? isNot(contains('"strain"')) : contains('"strain"'),
+        );
+      }
+
+      setUp(() async {
+        final outline = (await state.approvedOutline(campaignId))!;
+        final active = outlinePosition(outline)!.beat.id;
+        await state.saveOutline(
+          outline.copyWith({
+            'beats': [
+              for (final beat in outline.beats)
+                {
+                  ...beat.json,
+                  if (beat.id == active)
+                    'relationship_direction': BeatDirection.colder,
+                },
+            ],
+          }),
+        );
+      });
+
+      test(
+        'the story is not told of it, and its scene still has a place',
+        () async {
+          final at = await position();
+          final trace = await play([story(), nobody]);
+
+          await expectTold(false, at);
+          expect(
+            sent(requests.first),
+            contains('The outline plans this scene at'),
+          );
+          expect((trace.strainHeld, trace.strainOpened), (true, false));
+        },
+      );
+
+      for (final who in ['player', 'character']) {
+        test('the $who opens it, and the next turn plays it', () async {
+          final at = await position();
+          final trace = await play([story(), judged(who)]);
+          await expectTold(false, at);
+          expect((trace.strainOpened, trace.strainBy), (true, who));
+
+          final next = await play([story(), judged('none', move: 'warmer')]);
+          await expectTold(true, at);
+          expect(next.strainHeld, isFalse);
+        });
+      }
+
+      test(
+        'the cached start of the prompt is the same, held or open',
+        () async {
+          final starts = <String>[];
+          for (final strain in ['player', 'none']) {
+            await play([story(), judged(strain)]);
+            starts.add(
+              sent(requests.first, role: 'system').split('[this turn]').first,
+            );
+          }
+          expect(starts.first, starts.last);
+          expect(starts.first, hasLength(greaterThan(1000)));
+        },
+      );
+
+      test('a cold reply alone does not open or finish it', () async {
+        final at = await position();
+        final trace = await play([
+          story([finish()]),
+          judged('none', move: 'colder', beat: 'completed'),
+        ]);
+        expect(trace.strainOpened, isFalse);
+        expect((await position()).beat.id, at.beat.id);
+
+        await play([story(), nobody]);
+        await expectTold(false, at);
+      });
+
+      test('without a judge, a falling score opens it', () async {
+        final at = await position();
+        final fall = {
+          'type': 'npc_state',
+          'updates': {
+            'relationships': {'Ari': -0.1},
+          },
+          'reason': 'Hurt.',
+        };
+        await OutlineJudgeStore(database).set(campaignId, on: false);
+        expect((await play([story()])).strainOpened, isFalse);
+        expect(
+          (await play([
+            story([fall]),
+          ])).strainOpened,
+          isTrue,
+        );
+
+        await OutlineJudgeStore(database).set(campaignId, on: true);
+        await play([story(), nobody]);
+        await expectTold(true, at);
+      });
+
+      test('undoing the turn that opened it holds it again', () async {
+        final at = await position();
+        await play([story(), judged('player')]);
+        await LocalTurnStore(
+          database,
+          recapLabel: 'Recap',
+        ).undoLastTurn(campaignId);
+
+        expect((await play([story(), nobody])).strainHeld, isTrue);
+        await expectTold(false, at);
+      });
+
+      test('a quarrel in one turn opens and finishes it', () async {
+        final at = await position();
+        final trace = await play([
+          story(),
+          judged('player', move: 'colder', beat: 'completed'),
+        ]);
+
+        expect((trace.strainOpened, trace.beatAdvanced), (true, true));
+        final outline = (await state.approvedOutline(campaignId))!;
+        expect(
+          outline.beats.firstWhere((beat) => beat.id == at.beat.id).status,
+          BeatStatus.completed,
+        );
+      });
+
+      test(
+        'opened on its fourth turn, it is not passed over at once',
+        () async {
+          for (var turn = 1; turn <= 3; turn++) {
+            await play([story(), nobody]);
+          }
+          final at = await position();
+          expect(
+            (await play([story(), judged('character')])).beatPassedOver,
+            isFalse,
+          );
+          await play([story(), judged('none', move: 'colder')]);
+          await expectTold(true, at);
+        },
+      );
+
+      test('a hostile NPC, or a story the player directs, is told', () async {
+        await state.saveNpcState(
+          campaignId,
+          NpcState.validate({
+            'character_id': 'npc-c',
+            'relationships': {'Ari': -0.6},
+          }),
+        );
+        final at = await position();
+        expect((await play([story(), nobody])).strainHeld, isFalse);
+        await expectTold(true, at);
+
+        final row = (await database.get('campaigns', campaignId))!;
+        for (final other in [
+          {'campaign_type': 'adventure'},
+          {'story_kind': 'game_master', 'user_character_id': null},
+        ]) {
+          await database.put('campaigns', campaignId, {...row, ...other});
+          expect((await play([story(), nobody])).strainHeld, isFalse);
+          expect(sent(requests.first), contains(at.beat.objective));
+        }
+      });
+    });
+
     test('asks for the judge\'s reply in a schema (#1297)', () async {
       await play([story(), '{"beat": "in_play"}']);
 

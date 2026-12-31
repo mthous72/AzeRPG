@@ -1088,6 +1088,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider, ShopProvider {
       final request = await engine.judgeRequest(
         context: context,
         beatId: prompt.beatId,
+        held: prompt.strainHeld,
         playerInput: playerInput,
         narration: narration.emitted,
       );
@@ -1189,6 +1190,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider, ShopProvider {
       shown: narration.emitted,
       trace: trace,
       beatId: prompt.beatId,
+      strainHeld: prompt.strainHeld,
       check: check,
       feature: feature,
       noticed: noticed,
