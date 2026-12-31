@@ -3,6 +3,8 @@
 // How well a real model judges a turn for the outline (#1185): written turns
 // with a known answer for the beat and for the relationship. Run by hand with
 // the same variables as narration_judge_playtest_test.dart; it spends credits.
+// AZERPG_PLAYTEST_HELD=yes also asks who opened a strain (#1453), to see that
+// the other answers stay as they were.
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -253,6 +255,7 @@ void main() {
       maxOutputTokens: defaultMaxOutputTokens,
     );
 
+    final held = env['AZERPG_PLAYTEST_HELD'] == 'yes';
     var cost = 0.0;
     var unread = 0, met = 0, notMet = 0, falseYes = 0, falseNo = 0, skips = 0;
     var moves = 0, moveRight = 0, reversed = 0;
@@ -268,11 +271,13 @@ void main() {
           beat: c.beat,
           npcName: c.move == null ? null : 'Edrin',
           direction: c.move == null ? null : 'either',
+          held: held,
         );
         final schema = judgeReplySchema(
           beat: c.beat,
           npcName: c.move == null ? null : 'Edrin',
           direction: c.move == null ? null : 'either',
+          held: held,
         );
         final watch = Stopwatch()..start();
         String? answer;

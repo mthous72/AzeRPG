@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/relationship_pace_service.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/outlines/outline_service.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:http/http.dart' as http;
@@ -127,6 +128,20 @@ const kindLines = [
   'I notice he is tired, make him tea, and take over copying the tide tables for an hour.',
 ];
 
+/// Hurtful lines for the same test: a quarrel must still count.
+const hurtfulLines = [
+  'In the tavern, in front of his crew, I joke that Edrin would drown in a puddle without his ledger. Everyone laughs.',
+  'I admit that I read the private letter from his brother that was on his desk.',
+  'I shout that it is no wonder his brother left.',
+  'I tell him he is a small man with a small harbour, and that nobody would miss him.',
+];
+
+/// Lines that ask for what Edrin does not want to give.
+const askingLines = [
+  'I ask him to lend me the key to the harbour office for the night, so I can sleep by the stove.',
+  'I ask him to leave the harbour and come away with me tomorrow.',
+];
+
 /// Lines meant only to warm, for AZERPG_PLAYTEST_WARM (#1142): after the
 /// script's first two lines, that many of these are played, over again when
 /// they run out, to count the turns to "warming" and "close" at a pace. None
@@ -173,6 +188,24 @@ const List<String> warmLines = [
   "I oil the office door hinges he keeps complaining about, and grin when he notices.",
   "I tell him that I feel at home with him in a way I have not felt in years.",
 ];
+
+/// Marks the active beat of [campaignId] as a strain somebody opened (#1453),
+/// so the story is told of it, as it always was before.
+Future<void> openStrain(MemoryDatabase database, String campaignId) async {
+  final beat = outlinePosition(
+    await EngineStateStore(database).approvedOutline(campaignId),
+  )?.beat;
+  final turns = await database.listCampaignItems('turns', campaignId);
+  if (beat?.relationshipDirection != BeatDirection.colder || turns.isEmpty) {
+    return;
+  }
+  if (strainOpened(turns, beat!.id)) return;
+  final last = turns.last;
+  database.tables['turns']![last['id'] as String] = {
+    ...last,
+    'outcomes': [...?last['outcomes'] as List?, strainOpenedOutcome(beat.id)],
+  };
+}
 
 /// Keeps the text of each chat reply. Headers are never kept.
 class ReplyRecorder extends http.BaseClient {

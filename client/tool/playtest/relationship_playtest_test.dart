@@ -353,6 +353,11 @@ class _Turn {
   bool bonded = false;
   bool advanced = false;
 
+  /// Whether the story was not told of [beat], and who opened a strain on it
+  /// (#1453); null when nobody did.
+  bool held = false;
+  String? opened;
+
   /// Whether the engine passed over [beat] (#1306).
   bool passedOver = false;
   int requests = 0;
@@ -625,6 +630,11 @@ void main() {
                 'Bond: ${_score(turn.before)} to ${_score(turn.after)}',
               );
           }
+          if (turn.held) {
+            raw
+              ..writeln()
+              ..writeln('Strain: held, opened by ${turn.opened ?? 'nobody'}');
+          }
           if (turn.judge.isNotEmpty) {
             raw
               ..writeln()
@@ -706,6 +716,10 @@ void main() {
               ..narration = text.toString()
               ..advanced = trace.beatAdvanced
               ..passedOver = trace.beatPassedOver
+              ..held = trace.strainHeld
+              ..opened = trace.strainOpened
+                  ? trace.strainBy ?? 'the score'
+                  : null
               ..npcRejected = trace.npcProposalsRejected
               ..replyProblem = trace.replyProblem
               ..after = await score();

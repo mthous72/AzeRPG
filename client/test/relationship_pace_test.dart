@@ -258,6 +258,34 @@ void main() {
     );
   });
 
+  test('a strain is held between two who are not at odds (#1453)', () {
+    bool held(String? direction, double? score, {bool opened = false}) =>
+        holdsStrain(direction: direction, score: score, opened: opened);
+
+    for (final score in [null, 0.0, 0.05, 0.3, 0.9, -0.1]) {
+      expect(held(BeatDirection.colder, score), isTrue, reason: '$score');
+      expect(held(BeatDirection.colder, score, opened: true), isFalse);
+      for (final other in [BeatDirection.warmer, BeatDirection.either, null]) {
+        expect(held(other, score), isFalse, reason: '$other');
+      }
+    }
+    // Wary and hostile: it is already there.
+    expect(held(BeatDirection.colder, -0.2), isFalse);
+    expect(held(BeatDirection.colder, -0.7), isFalse);
+  });
+
+  test('the judge says who opened a strain, else the score does (#1453)', () {
+    for (final cooled in [true, false]) {
+      bool opens(String? strain) =>
+          opensStrain(JudgeReply(strain: strain), movedColder: cooled);
+      expect(opens(strainByPlayer), isTrue);
+      expect(opens(strainByCharacter), isTrue);
+      expect(opens(strainByNobody), isFalse);
+      expect(opens(null), cooled);
+      expect(opensStrain(null, movedColder: cooled), cooled);
+    }
+  });
+
   testWidgets('the play settings offer it in a relationship campaign only', (
     tester,
   ) async {

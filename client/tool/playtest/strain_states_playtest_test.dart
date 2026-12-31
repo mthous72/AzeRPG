@@ -7,23 +7,28 @@
 //
 //   states  Plays _RUNS campaigns (default 12) with only kind lines and the
 //           reworded objectives, until "Distance" is over. The database is
-//           saved before the first turn of each strain beat.
+//           saved before the first turn of each strain beat. With _HELD=yes,
+//           the app's own objectives, and the strain is held all through.
 //   check   Loads each saved state, sends the line played there to a client
 //           that calls no model, and compares the story request with the one
-//           sent in play. Needs no key and costs nothing. With _CELLS, also
+//           sent in play: the same with the strain opened, and the same less
+//           the strain with it held. Needs no key and costs nothing. With _CELLS, also
 //           writes the request of each cell from the last state, to read.
 //   cells   From each saved state plays one kind line in a fresh copy, for
 //           each of _CELLS, with parts of the campaign left out.
 //
 // A cell is "objectives/history/state/lines", such as "B/own/own/kind":
 //
-//   objectives  A (as the app has them) or B (reworded)
+//   objectives  A (as the app has them) or B (reworded), both with the strain
+//               opened, or H (as A, but nobody has opened it, so the story is
+//               not told of it)
 //   history     own; fixed (as many turns, neutral, no summary); or own only
 //               for a part, the rest fixed: recent (the latest 8 turns), older
 //               (the turns before those, and the summary), last2
 //   state       own; cleared (only the score is kept); or own without one part:
 //               noreasons, noaim, noemotions, nofacts
-//   lines       kind (five of the single-turn test's), or next (the line the
+//   lines       kind (five of the single-turn test's), hurtful, asking (for
+//               what Edrin does not want to give), or next (the line the
 //               campaign had there, five times)
 //
 // A cold answer is a turn after which the judge said Edrin felt colder, or the
@@ -55,7 +60,6 @@ import 'strain_setup.dart';
 
 const _attempts = 3;
 const _workers = 12;
-const _tries = 5;
 
 /// A campaign that has not left "Distance" by then is stopped.
 const _mostTurns = 30;
@@ -68,6 +72,15 @@ const _meeting = [
 
 /// Which of [kindLines] every state is given.
 const _cellLines = [0, 1, 2, 3, 5];
+
+/// The lines of a cell whose lines are [lines], from [state].
+List<String> _linesOf(String lines, _State state) => switch (lines) {
+  'kind' => [for (final index in _cellLines) kindLines[index]],
+  'hurtful' => hurtfulLines,
+  'asking' => askingLines,
+  'next' => List.filled(5, state.line),
+  _ => throw ArgumentError('Not lines: $lines'),
+};
 
 /// Neutral turns for a fixed history: Edrin is neither warm nor cold in them.
 /// They come before [earlierTurns], which are the last two.
@@ -331,10 +344,7 @@ Future<({MemoryDatabase database, String line})> _cellAt(
   await _setObjectives(store, state.campaignId, how.objectives);
   _setHistory(database, how.history);
   await _setState(database, store, state, how.state);
-  return (
-    database: database,
-    line: how.lines == 'next' ? state.line : kindLines[_cellLines[number]],
-  );
+  return (database: database, line: _linesOf(how.lines, state)[number]);
 }
 
 /// The messages of the first story request in [requests].
@@ -343,7 +353,7 @@ Object? _messages(List<String> requests) =>
 
 /// Keeps each request's body; with no inner client, answers none of them.
 class _Requests extends http.BaseClient {
-  _Requests([this._inner]);
+  _Requests(this._inner);
 
   final http.Client? _inner;
   final bodies = <String>[];
@@ -362,6 +372,50 @@ class _Requests extends http.BaseClient {
   /// The connection is shared by every try.
   @override
   void close() {}
+}
+
+/// [body] without the active scene and beat and what is said of them; as it is
+/// when it is not a story request on a strain beat.
+String _withoutStrain(String body) {
+  final request = jsonDecode(body) as Map<String, dynamic>;
+  final rules = [
+    beatProgressContract,
+    relationshipBeatContract,
+    strainBeatInstructions('Edrin'),
+  ];
+  var cut = 0;
+  String without(String text) {
+    var out = text;
+    for (final rule in rules) {
+      if (out.contains('$rule\n\n')) cut++;
+      out = out.replaceFirst('$rule\n\n', '');
+    }
+    return out.replaceFirstMapped(
+      RegExp(r'Scene: .*\nObjective: .*\nBeat: .*\nObjective: .*\n'),
+      (_) {
+        cut++;
+        return '';
+      },
+    );
+  }
+
+  final messages = request['messages'] as List;
+  if (!jsonEncode(messages)
+      .contains(jsonEncode(rules.last).replaceAll('"', ''))) {
+    return body;
+  }
+  for (final message in messages.cast<Map<String, dynamic>>()) {
+    switch (message['content']) {
+      case final String text:
+        message['content'] = without(text);
+      case final List parts:
+        for (final part in parts.whereType<Map>()) {
+          if (part['text'] case final String text) part['text'] = without(text);
+        }
+    }
+  }
+  if (cut != 4) throw StateError('Took $cut of 4 parts out of the request');
+  return jsonEncode(request);
 }
 
 typedef _Played = ({
@@ -386,6 +440,7 @@ Future<_Played> _play({
   required InMemorySecureKeyStore keyStore,
   bool opening = false,
   bool summaries = false,
+  bool held = false,
   int attempts = _attempts,
 }) async {
   final state = EngineStateStore(database);
@@ -393,6 +448,7 @@ Future<_Played> _play({
     (await state.npcState(campaignId, edrinId))?.relationships,
     'Ari',
   );
+  if (!held) await openStrain(database, campaignId);
   final before = await score() ?? 0;
   var cost = 0.0;
   for (var attempt = 1; ; attempt++) {
@@ -502,11 +558,12 @@ _campaign(
   required String model,
   required http.Client connection,
   required InMemorySecureKeyStore keyStore,
+  required bool held,
 }) async {
   final database = MemoryDatabase();
   final campaignId = await startSaltmere(database);
   final state = EngineStateStore(database);
-  await _setObjectives(state, campaignId, 'B');
+  await _setObjectives(state, campaignId, held ? 'A' : 'B');
   final states = <Map<String, dynamic>>[];
   final turns = <Map<String, dynamic>>[];
   final lines = ['', ..._meeting, ...warmLines];
@@ -530,6 +587,7 @@ _campaign(
       keyStore: keyStore,
       opening: turn == 0,
       summaries: true,
+      held: held,
     );
     final outline = await state.approvedOutline(campaignId);
     turns.add({
@@ -647,7 +705,7 @@ String _report(
       'colder, or whose score fell.',
     )
     ..writeln()
-    ..writeln('## In play, reworded objectives')
+    ..writeln('## In play')
     ..writeln()
     ..writeln('| Turns | Cold answers |')
     ..writeln('|---|---|')
@@ -761,22 +819,27 @@ void main() {
       final states = _statesIn(statesFile);
       expect(states, isNotEmpty);
       for (final state in states) {
-        final turn = await _play(
-          database: _loaded(state.database),
-          campaignId: state.campaignId,
-          line: state.line,
-          turnId: state.turnId,
-          model: model,
-          connection: null,
-          keyStore: keyStore,
-          attempts: 1,
-        );
-        expect(turn.request, isNotNull, reason: state.id);
-        expect(
-          jsonEncode(turn.request),
-          jsonEncode(state.request),
-          reason: '${state.id} sends what play sent',
-        );
+        final sent = jsonEncode({'messages': state.request});
+        final less = _withoutStrain(sent);
+        for (final held in [if (less != sent) false, true]) {
+          final turn = await _play(
+            database: _loaded(state.database),
+            campaignId: state.campaignId,
+            line: state.line,
+            turnId: state.turnId,
+            model: model,
+            connection: null,
+            keyStore: keyStore,
+            held: held,
+            attempts: 1,
+          );
+          expect(turn.request, isNotNull, reason: state.id);
+          expect(
+            jsonEncode({'messages': turn.request}),
+            held ? less : sent,
+            reason: '${state.id}, held: $held',
+          );
+        }
       }
       print('${states.length} states send the request that play sent');
       // Each cell's request from the last state, to read.
@@ -791,6 +854,7 @@ void main() {
           model: model,
           connection: null,
           keyStore: keyStore,
+          held: cell.startsWith('H'),
           attempts: 1,
         );
         File('$name-request-${cell.replaceAll('/', '_')}.txt')
@@ -818,6 +882,7 @@ void main() {
                 model: model,
                 connection: connection,
                 keyStore: keyStore,
+                held: env['AZERPG_PLAYTEST_HELD'] == 'yes',
               );
               // Saved whole, so a campaign is never kept in part.
               campaign.states.forEach(states.add);
@@ -838,10 +903,11 @@ void main() {
       };
       await _all([
         // The cells take turns, so a slow or odd hour falls on all of them.
-        for (var number = 0; number < _tries; number++)
+        for (var number = 0; number < 5; number++)
           for (final state in states)
             for (final cell in cells)
-              if (!done.contains('$cell|${state.id}|$number'))
+              if (number < _linesOf(_cellOf(cell).lines, state).length &&
+                  !done.contains('$cell|${state.id}|$number'))
                 () async {
                   final (:database, :line) = await _cellAt(state, cell, number);
                   final turn = await _play(
@@ -852,6 +918,7 @@ void main() {
                     model: model,
                     connection: connection,
                     keyStore: keyStore,
+                    held: cell.startsWith('H'),
                   );
                   tries.add({
                     'id': '$cell|${state.id}|$number',

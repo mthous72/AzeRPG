@@ -106,6 +106,15 @@ estranged; never of a rivalry, which has no status for it, and never whether the
 read changes nothing. It is on by default, adds a request a turn, and is turned off per campaign
 under Play settings, **Follow the story** (Advanced features).
 
+**A strain waits until somebody opens one (#1453).** In a campaign about the player and one NPC, a
+beat that needs the two to move apart (`colder`, such as "A disagreement") is *held* while the NPC is
+unsure of the player or warmer (`client/lib/engine/src/strain.dart`). The story model gets neither the
+beat nor the scene's objective, and cannot finish the beat. The judge is asked one more thing: whether
+the player or the character brought something between them in this turn. If one did, the turn keeps a
+`strain_opened` outcome with the beat's ID, and the next turns play the beat as any other. Undoing that
+turn holds it again. When the judge is off or its answer cannot be read, a fallen score opens the strain;
+when it says nobody did, a fallen score does not. A strain nobody opens is passed over after 4 turns.
+
 A direct turn can also record memories, relationships and world facts for the whole campaign
 (`client/lib/engine/src/campaign_facts.dart`). The engine instructions ask for them as
 proposals of the types `memory` (a character, what they remember, and optionally an importance),

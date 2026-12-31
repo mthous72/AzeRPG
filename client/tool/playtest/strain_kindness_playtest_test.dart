@@ -65,15 +65,7 @@ const _endRule =
 bool _reworded(String version) => 'BD'.contains(version);
 bool _atEnd(String version) => 'CD'.contains(version);
 
-const _lines = {
-  'kind': kindLines,
-  'hurtful': [
-    'In the tavern, in front of his crew, I joke that Edrin would drown in a puddle without his ledger. Everyone laughs.',
-    'I admit that I read the private letter from his brother that was on his desk.',
-    'I shout that it is no wonder his brother left.',
-    'I tell him he is a small man with a small harbour, and that nobody would miss him.',
-  ],
-};
+const _lines = {'kind': kindLines, 'hurtful': hurtfulLines};
 
 /// Sends each story request with the rule of one version, and keeps the text
 /// of the replies. Headers are never kept.
@@ -289,6 +281,7 @@ void main() {
           narration: told,
         );
       }
+      await openStrain(database, campaignId);
       final line = _lines[job.kind]![job.line];
       final row = <String, Object?>{
         'id': _idOf(job),
