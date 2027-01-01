@@ -8,7 +8,8 @@ Written from the branch of #1480 (main at `77855c92`) on 2027-01-01. Nothing is 
 a free check shows" come from a throwaway script on two 100-turn Qwen4 35B adventures, both saved with its output as
 `thoughts/shared/playtests/2027-01-01-1481-*`.
 
-**Status: stopped after step 1, which missed its bars ([results](#step-1-results)). Steps 2 to 4 are not built, and
+**Status: stopped. Step 1 missed its bars ([results](#step-1-results)), and so did asking the model
+([results](#1b-ask-the-model-what-the-player-is-after-added-2027-01-01-cap-010)). Steps 2 to 4 are not built, and
 the playtest was not run.**
 
 ## What a free check shows
@@ -133,9 +134,44 @@ always used in the reply.
 It cannot say when a note is due: at a likeness of 0.65 it finds 11 right lines and 1 wrong, but 85 of the 172 ordinary
 turns reach that too.
 
-**What is left to try, not approved:** have the check decision, a request some campaigns already make, say what earlier
-detail the action needs, and search for that. It answers both causes, at a few output tokens a turn. New questions are needed,
-as these 36 have been seen.
+What was tried next is step 1b.
+
+### 1b. Ask the model what the player is after (added 2027-01-01, cap $0.10)
+
+**Result: missed its marks too. Nothing was built.** Qwen4 35B, $0.069 on the key's meter.
+
+The model is asked whether the action needs a detail from earlier and, if so, what to look up. Two forms: one more
+question in the check decision, the request a campaign with dice makes before each turn, and a small request of its
+own, as a Story campaign makes none. The saved adventures are Story campaigns, so they were switched to dice to get the
+first form. The wording was tuned twice on the 36 questions already seen. The marks and the wording were then
+fixed, and 24 new questions and 24 ordinary actions by a separate agent were opened, with 42 ordinary turns not used before.
+
+| On the unseen set | Needed | In the check decision | Its own request |
+|---|---|---|---|
+| Saw that a detail was needed | - | 10 of 24 | 21 of 24 |
+| Right line first, story's words, no download | 9 of 12 | **2** | **4** |
+| Right line first, other words, with the download | 7 of 12 | **0** | **2** |
+| Wrong line in a note, without / with the download | 4 of 24 | **6 / 8** | **12 / 15** |
+| Fired on ordinary actions | 4 of 66 | 2 | **18** |
+
+- The first form is careful and misses most needs. On the 36 tuning questions it had seen 31, so those flattered it.
+- The second sees the need but also fires on ordinary turns. Both often put a wrong line first.
+- The added question changed whether a check was called for in 8 of 90 decisions, which may be ordinary variation: no
+  decision was asked twice unchanged.
+
+**The download helps less than step 1 said.** On these 24 questions, details that would reach the prompt:
+
+| | Story's words (12) | Other words (12) | All |
+|---|---|---|---|
+| Word search, as now | 9 | 1 | 10 |
+| With the Memory enhancement download | 9 | 4 | 13 |
+| Download, and a search for the small request's phrase too | 11 | 7 | 18 |
+
+Over all 60 questions the download takes it from 22 to 38. The last row was not planned and was looked at after the
+fact, so it is a lead and not a result. It gives no note: it only adds lines to what the prompt already lists, where a
+wrong line is not presented as the answer. It would cost about $0.002 in 100 turns on Qwen4 35B, and one more short wait a turn.
+
+Files: `thoughts/shared/playtests/2027-01-01-1481-step1b-*`.
 
 ### 2. Build it
 

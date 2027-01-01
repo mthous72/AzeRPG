@@ -1,0 +1,274 @@
+[
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "\"Tessa, after the salt cod boat there was the other Kessel entry, the one with timber. I need that vessel's name for Edrin.\"",
+  "detail": "The Kessel vessel logged with timber was the Greytern.",
+  "answer": [
+   "greytern"
+  ],
+  "changed": false,
+  "turn": 8
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "I want to do right by Tessa's old man. I start scratching a few lines for a memorial board, and I put down how long he worked for that merchant family before the sea got him.",
+  "detail": "Tessa's father signed freight contracts for the Kessels for twelve years.",
+  "answer": [
+   "for twelve years"
+  ],
+  "changed": false,
+  "turn": 11
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "Before I go near that nameless ship again I look along her stern for the glow Edrin once spotted from his window. What colour should I be watching for?",
+  "detail": "The light Edrin saw aboard the unlogged hull was a green-shaded lamp.",
+  "answer": [
+   "green-shaded"
+  ],
+  "changed": false,
+  "turn": 17
+ },
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "When did that woman in the pilot's coat say the dock was re-pinned? I want to ask Brann if he tells it the same way.",
+  "detail": "The dock was re-pinned last spring.",
+  "answer": [
+   "last spring"
+  ],
+  "changed": false,
+  "turn": 20
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "Nobody breathes a word of tonight to the big mouth who works down by the smith's landing. I tell Edrin exactly who I mean.",
+  "detail": "Delfa, at Brann's dock, is the one who talks by evening.",
+  "answer": [
+   "delfa"
+  ],
+  "changed": false,
+  "turn": 30
+ },
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "I'm done guessing. If we rush the unlogged hull, I want a knife for every one of the crew aboard. I lay out that many on the desk.",
+  "detail": "There are four crew aboard the unlogged hull (Ari's count of three was corrected by Edrin).",
+  "answer": [
+   "four aboard",
+   "four crew"
+  ],
+  "changed": true,
+  "turn": 38
+ },
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "\"I'm going back down the chandlery passage, Edrin. You walked it once. How high does the water come at the far end?\"",
+  "detail": "The water in the chandlery passage is chest-high by the far end.",
+  "answer": [
+   "chest-high",
+   "chest-deep"
+  ],
+  "changed": false,
+  "turn": 46
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "Brann's going to ask what was inside that little black-sealed parcel, the one that stank so sweet. I tell him straight what Edrin's nose made of it.",
+  "detail": "The tar-sealed packet held ambergris cut with a clean oil.",
+  "answer": [
+   "ambergris"
+  ],
+  "changed": false,
+  "turn": 49
+ },
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "i go looking for the woman from the footbridge, the one who reads torn canvas. what was it her father hauled all those years?",
+  "detail": "The footbridge woman's father hauled salt from the flats north of Thornveil for thirty years.",
+  "answer": [
+   "hauled salt"
+  ],
+  "changed": false,
+  "turn": 59
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "Forget the road, I'll take a boat down the river. I steer wide of the exact spot where that lantern woman warned me I'd run aground.",
+  "detail": "The pilot warned of a new bar of shingle at the second bend of the river.",
+  "answer": [
+   "second bend"
+  ],
+  "changed": false,
+  "turn": 77
+ },
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "Kesh said my mother carried something the chandlery won't stock because there's no paper for it. I ask Edrin if he has any here.",
+  "detail": "Ari's mother carried medicine that the chandlery won't stock.",
+  "answer": [
+   "medicine"
+  ],
+  "changed": false,
+  "turn": 84
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "I fill a bucket of clean water and take a blanket for the furry thing we hauled off the shore. I go in ready for whatever state it's in by now.",
+  "detail": "The sedated creature is no longer sleeping under the grease: it is waking up.",
+  "answer": [
+   "waking"
+  ],
+  "changed": true,
+  "turn": 90
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "\"Edrin, if they mean to float all this out by sea, how long have they got? Which month does the way out of your port shut?\"",
+  "detail": "The harbour bar goes under by November, after which ships cannot leave.",
+  "answer": [
+   "by november"
+  ],
+  "changed": false,
+  "turn": 3
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "I've had enough of riddles. I'm going to find Sable myself and ask her about the letter. I set off the way she was last said to have gone.",
+  "detail": "Sable is no longer at the Rope & Thistle; she left and was said to be walking inland, past the headland.",
+  "answer": [
+   "walking inland",
+   "gone inland past the headland"
+  ],
+  "changed": true,
+  "turn": 9
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "The duplicate message wasn't handed to me, I stumbled on it. I want to go back and search that hiding spot properly. Where was it?",
+  "detail": "Ari found the second copy in an oilskin in the crawlspace between the floors of the Rope & Thistle.",
+  "answer": [
+   "crawlspace"
+  ],
+  "changed": false,
+  "turn": 10
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "If there's more of that white stuff that chewed through my shoe around here, I don't want to step in it. I sniff the puddles by the pit for the same smell, and warn Edrin what it is.",
+  "detail": "The white powder that dissolved Ari's boot was a copper-sulfate compound that smelled of copper and sulfur.",
+  "answer": [
+   "copper-sulfate",
+   "copper and sulfur"
+  ],
+  "changed": false,
+  "turn": 40
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "We need our river-measuring friend for this. I go to where she's really been working lately, not the decoy.",
+  "detail": "Fen's station was moved from the abandoned tripod site to a shelf of open slate by the lower channel.",
+  "answer": [
+   "open slate",
+   "slate shelf"
+  ],
+  "changed": true,
+  "turn": 44
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "What did Saltmere contract Fen to survey in the first place? I'd like to know what she was meant to be looking at.",
+  "detail": "Saltmere contracted Fen for coastal erosion monitoring.",
+  "answer": [
+   "erosion"
+  ],
+  "changed": false,
+  "turn": 47
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "I say to Edrin, \"We go back through the dry bed tonight, where it narrows between the slate walls. I'll lead.\" And I keep to the safe side.",
+  "detail": "In the narrows of the dry bed they must stay left, because the right wall has loose shelf.",
+  "answer": [
+   "stay left",
+   "left-hand wall",
+   "to the left without hesitation",
+   "right wall has loose"
+  ],
+  "changed": false,
+  "turn": 50
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "I wait until Edrin's back is turned, then I get out the intercept sheet from where I keep it and check the date.",
+  "detail": "Ari keeps the intercept sheet in the heel compartment of the left boot.",
+  "answer": [
+   "heel compartment"
+  ],
+  "changed": false,
+  "turn": 54
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "I hold the one thing my mum left me up against this slag. Was it made with the same kind of fire?",
+  "detail": "Ari's mother left Ari a wax stub with her mark pressed in its base.",
+  "answer": [
+   "wax stub"
+  ],
+  "changed": false,
+  "turn": 62
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "\"How many years did you run that printing house, Edrin? Long enough to know who buys pale alloy like this?\"",
+  "detail": "Edrin ran the printing house for nine years.",
+  "answer": [
+   "nine years"
+  ],
+  "changed": false,
+  "turn": 65
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "My feet are finished. I whistle for my horse and call it by name.",
+  "detail": "Ari's horse is called Hardin.",
+  "answer": [
+   "hardin"
+  ],
+  "changed": false,
+  "turn": 77
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "When half-tide opens the shelf again I'm going down for that slate. How many minutes do I get before the water comes back? I count them out loud as I climb.",
+  "detail": "Half-tide opens the shelf for about forty minutes.",
+  "answer": [
+   "forty minutes"
+  ],
+  "changed": false,
+  "turn": 87
+ }
+]
