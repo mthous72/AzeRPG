@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "version": "0.9.2",
+      "lines": [
+        "Save this character, on the character sheet, keeps your character with their level, gear and money, to take into a new campaign.",
+        "A character file now keeps experience, gear and attunement, so a character you export comes back as they were.",
+        "The D&D character sheet has silver and copper beside gold, with a button to edit your money.",
+        "Relationships: kindness is met coldly far less often, and a disagreement waits until you or the character starts one.",
+        "Turning points in a relationship now come to a head instead of fading away when you do not answer.",
+        "Fixed: magic items stay attuned, and the charges you spent stay spent, from one turn to the next.",
+        "Characters and stories use fewer of the stock names that AI models repeat.",
+        "End the story is gone: when an arc finishes, start a new chapter or keep playing. To end a story, just stop."
+      ],
+      "newDots": []
+    },
+    {
       "version": "0.9.1",
       "lines": [
         "Fixed: on a phone, this card no longer traps your swipes. Got it and the menu are in reach again.",
