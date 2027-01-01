@@ -301,7 +301,7 @@ class ModelTile extends StatelessWidget {
             Wrap(
               children: [
                 _Tag(
-                  'Recommended: low cost',
+                  'Recommended: low cost, and reliable in long stories',
                   color: colors.primary,
                   icon: Icons.star_outline,
                 ),

@@ -161,6 +161,10 @@ void main() {
 
       expect(game.bodies.first['max_tokens'], limit, reason: '$reasoning');
       expect(game.bodies.first['reasoning'], asked);
+      expect(
+        (game.bodies.first['response_format'] as Map)['type'],
+        'json_schema',
+      );
     }
   });
 
@@ -208,9 +212,9 @@ void main() {
     expect(defaultOutputTokensFor('openrouter', _qwen), 4096);
     expect(defaultOutputTokensFor('openrouter', _qwen, reasoning: true), 12288);
     expect(defaultOutputTokensFor('openrouter', _otherModel), 2048);
-    // The default model is DeepSeek V4.1 Flash (#1478).
-    expect(defaultOutputTokensFor('openrouter', null), 2048);
-    expect(defaultOutputTokensFor('openrouter', ' ', reasoning: true), 12288);
+    // The default model is Qwen4 (#1192).
+    expect(defaultOutputTokensFor('openrouter', null), 4096);
+    expect(defaultOutputTokensFor('openrouter', ' '), 4096);
     expect(defaultOutputTokensFor('openai', _qwen), 2048);
   });
 

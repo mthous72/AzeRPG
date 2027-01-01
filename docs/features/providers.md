@@ -47,10 +47,9 @@ Setup has no free choice for OpenRouter, whose free models were too busy to rely
 Google AI Studio has a free tier, and setup adds that turns are charged when the player's Google
 project has billing on.
 
-OpenRouter's default model is DeepSeek V4.1 Flash 1214 (`deepseek/deepseek-v4.1-flash-1214`) since
-2026-12-31 (#1478), with reasoning off unless the campaign turns it on. New campaigns saved with
-"Default" play it. Campaigns made before keep the default of then, Qwen4 35B A3B or Claude Haiku 5.5:
-see [below](#default-models).
+OpenRouter's default model is Qwen4 35B A3B (`qwen/qwen4-35b-a3b`) since 2026-12-25 (#1192); it was
+Claude Haiku 5.5. New campaigns saved with "Default" play it. Campaigns made before keep Claude
+Haiku 5.5: see [below](#default-models).
 
 ## Paid providers (#508)
 
@@ -144,15 +143,16 @@ the chosen one offers, free or paid. A saved provider or model that is no longer
 named on its row, with a warning.
 
 In OpenRouter's list one model comes first and is tagged "Recommended: low cost, and reliable in
-long stories" (#1187): DeepSeek V4.1 Flash 1214, `recommendedOpenRouterModel` in
+long stories" (#1187): Qwen4 35B A3B, `recommendedOpenRouterModel` in
 `client/lib/services/openrouter_models.dart`. The tag also shows in a search. A list without the
-model recommends nothing. It is also OpenRouter's default model since 2026-12-31 (#1478): a choice
-left blank plays it. A campaign made before then with a blank choice keeps the default of then, which
-the database upgrade wrote into it (story turns, outline, backup and refusal fallback): Qwen4 35B
-A3B, or Claude Haiku 5.5 before 2026-12-25 (#1192). So does one imported from an older file. A model
-whose price OpenRouter changes by the hour says "costs more at some hours" beside its price and its
-cost estimate, which use the price listed first. Generated characters and the card tools use the default model unless
+model recommends nothing. It is also OpenRouter's default model since 2026-12-25 (#1192): a choice
+left blank plays it. A campaign made before then with a blank choice keeps Claude Haiku 5.5, which
+the database upgrade wrote into it (story turns, outline, backup and refusal fallback); so does one
+imported from an older file. Generated characters and the card tools use the default model unless
 **Character cards** names another, in older campaigns too.
+
+A model whose price OpenRouter changes by the hour, such as DeepSeek V4.1 Flash, says "costs more at some
+hours" beside its price and its cost estimate (#1478). Both use the price listed first.
 
 The default models are the model choices of the default campaign settings
 (`default_campaign_prompt_settings_v2`). They are a setting of this device: an export leaves them

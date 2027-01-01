@@ -25,7 +25,7 @@ between devices with its engine state.
 
 ## The device database
 
-The device database (`client/lib/services/local_database_io.dart`) is at schema version 17. Every
+The device database (`client/lib/services/local_database_io.dart`) is at schema version 15. Every
 table but `settings` and `schema_meta` holds one JSON `payload` per row, with an `id` and an
 `updated_at`; the tables of a campaign's own rows also have an indexed `campaign_id`.
 
@@ -238,11 +238,8 @@ their `mechanical_states` rows (see ADR-018). The engine's `Campaign.user_charac
 optional on the device, and `story_kind` is a device-only field. The schema 13 and 15 upgrades change no
 rows; schema 15 only makes an older build refuse a database that may hold a rules game master story.
 Schema 16 (#1192) writes `anthropic/claude-haiku-5.5` into the blank OpenRouter model choices of every
-campaign, because the default a blank choice means changed then. Schema 17 (#1478) does the same with
-`qwen/qwen4-35b-a3b`, for the next change; a database from before 16 runs both in order, so its blank
-choices become Haiku and stay so. In the saved default settings only a blank backup or refusal fallback
-is written, so new campaigns get the new default. A bundle whose `database_schema` is older is read the
-same way: before 16 as Haiku, at 16 as Qwen4 35B. The bundle format does not change.
+campaign, because the default a blank choice means changed then. A bundle whose `database_schema` is
+older is read the same way; the bundle format does not change.
 A rules game master story is exported as bundle format 12, as any game master story is.
 
 A game master relationship story (#783) also has `relationship_partner_id`: the second NPC of the

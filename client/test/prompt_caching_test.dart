@@ -6,7 +6,7 @@ import 'dart:convert';
 
 import 'package:azerpg_client/services/engine_campaign.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
-    show haikuDefaultModel;
+    show previousDefaultModel;
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/context_fit.dart';
 import 'package:azerpg_client/services/conversation/session_cost.dart';
@@ -258,7 +258,7 @@ void main() {
           openRouter: OpenRouterClient(
             // Only anthropic/ models get the marker, and the default is not
             // one since #1164.
-            model: haikuDefaultModel,
+            model: previousDefaultModel,
             keyStore: FakeKeyStore(key: 'sk-test'),
             httpClient: MockClient.streaming((request, body) async {
               requests.add(
@@ -305,7 +305,7 @@ void main() {
           for (final body in requests) (body['messages'] as List).first,
         ];
         for (final body in requests) {
-          expect(body['model'], haikuDefaultModel);
+          expect(body['model'], previousDefaultModel);
           expect(
             jsonEncode(body),
             isNot(contains(ChatMessage.cachedPrefixKey)),
@@ -376,7 +376,7 @@ void main() {
         store: LocalTurnStore(database, recapLabel: 'Recap'),
         sx5: Sx5Loader(sourceUrl: ''),
         openRouter: OpenRouterClient(
-          model: haikuDefaultModel,
+          model: previousDefaultModel,
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
             await utf8.decoder.bind(body).join();

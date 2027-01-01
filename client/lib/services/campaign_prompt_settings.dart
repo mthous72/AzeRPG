@@ -38,53 +38,31 @@ Map<String, dynamic> unsetLegacyModelDefaults(Map<String, dynamic> settings) {
   };
 }
 
-/// The default models before #1192 and before #1478.
-const haikuDefaultModel = 'anthropic/claude-haiku-5.5';
-const qwen4DefaultModel = 'qwen/qwen4-35b-a3b';
+/// The default model before #1192, which campaigns saved until then keep.
+const previousDefaultModel = 'anthropic/claude-haiku-5.5';
 
-/// What a blank OpenRouter model choice meant before each change of the
-/// default, by the first database schema after the change. Those versions'
-/// upgrades write the model into what was saved until then.
-const previousDefaultModels = {
-  16: haikuDefaultModel, // #1192
-  17: qwen4DefaultModel, // #1478
-};
+/// The first database schema whose blank model choices mean [defaultModel];
+/// before it they meant [previousDefaultModel].
+const qwenDefaultSchema = 16;
 
-/// The model a blank OpenRouter choice meant in a database at [schema], or
-/// null when it still means [defaultModel].
-String? previousDefaultModelAt(int schema) {
-  for (final MapEntry(key: changed, value: model)
-      in previousDefaultModels.entries) {
-    if (schema < changed) return model;
-  }
-  return null;
-}
-
-/// A campaign's stored `prompt_settings` from before a change of the default
-/// model, with every blank OpenRouter choice naming [model], the default of
-/// then, so its story goes on with the model it was played on. Named models
-/// and other providers' choices are kept. Settings that are not a map are
-/// returned as they are.
-Object? pinPreviousDefault(Object? promptSettings, String model) => _pinned(
+/// A campaign's stored `prompt_settings` from before #1192, with every blank
+/// OpenRouter choice naming [previousDefaultModel], so its story goes on
+/// with the model it was played on. Named models and other providers'
+/// choices are kept. Settings that are not a map are returned as they are.
+Object? pinPreviousDefault(Object? promptSettings) => _pinned(
   promptSettings ?? const <String, dynamic>{},
-  model,
   const ['backup', 'nsfw_fallback'],
   story: true,
 );
 
-/// The saved default settings from before such a change, with a blank
-/// OpenRouter backup or refusal fallback naming [model]: as the new default
-/// it could be the very model it stands in for. The default models
+/// The saved default settings from before #1192, with a blank OpenRouter
+/// backup or refusal fallback naming [previousDefaultModel]: as the new
+/// default it could be the very model it stands in for. The default models
 /// themselves stay blank, so new campaigns get the new default.
-Object? pinPreviousDefaultBackups(Object? settings, String model) =>
-    _pinned(settings, model, const ['backup', 'nsfw_fallback'], story: false);
+Object? pinPreviousDefaultBackups(Object? settings) =>
+    _pinned(settings, const ['backup', 'nsfw_fallback'], story: false);
 
-Object? _pinned(
-  Object? settings,
-  String model,
-  List<String> spares, {
-  required bool story,
-}) {
+Object? _pinned(Object? settings, List<String> spares, {required bool story}) {
   if (settings is! Map) return settings;
   final stored = settings['model_settings'] ?? const <String, dynamic>{};
   if (stored is! Map) return settings;
@@ -94,11 +72,11 @@ Object? _pinned(
       _modelOf(choice['model']) == null;
   Map<String, dynamic> pin(Object? choice) => {
     ...Map<String, dynamic>.from(choice! as Map),
-    'model': model,
+    'model': previousDefaultModel,
   };
   final tasks = stored['tasks'];
   final changed = <String, dynamic>{
-    if (story && blank(stored)) 'model': model,
+    if (story && blank(stored)) 'model': previousDefaultModel,
     for (final spare in spares)
       if (blank(stored[spare])) spare: pin(stored[spare]),
     if (story && tasks is Map && tasks.values.any(blank))
@@ -117,14 +95,13 @@ Object? _pinned(
 
 // Defaults and limits mirror the backend's. A campaign that leaves a model
 // setting null uses these in direct mode. The model is not the backend's:
-// Claude Haiku 5.5 replaced gpt-4o-mini on 2026-12-11, Qwen4 35B A3B replaced
-// it on 2026-12-25 (#1192), and DeepSeek V4.1 Flash replaced that on
-// 2026-12-31 (#1478). It names one release, the one the playtests used, so
-// OpenRouter cannot move stories to another.
-const defaultModel = 'deepseek/deepseek-v4.1-flash-1214';
+// Claude Haiku 5.5 replaced gpt-4o-mini on 2026-12-11, and Qwen4 35B A3B
+// replaced it on 2026-12-25 (#1192), after some hours of DeepSeek V4.1 Flash
+// (#1164) that no release had.
+const defaultModel = 'qwen/qwen4-35b-a3b';
 
 /// [defaultModel] as players know it.
-const defaultModelName = 'DeepSeek V4.1 Flash 1214';
+const defaultModelName = 'Qwen4 35B A3B';
 const defaultTemperature = 0.7;
 const defaultMaxOutputTokens = 2048;
 

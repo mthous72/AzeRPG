@@ -82,24 +82,20 @@ void main() {
   ) async {
     await _openPage(tester, catalog: _catalog());
 
-    expect(
-      _text(tester, 'model-chosen'),
-      'Default: DeepSeek: DeepSeek V4.1 Flash 1214',
-    );
+    expect(_text(tester, 'model-chosen'), 'Default: Qwen: Qwen4 35B A3B');
     expect(
       _text(tester, 'model-price'),
-      r'$0.10 in, $0.50 out per million tokens, costs more at some hours'
-      ' · 1M context',
+      r'$0.10 in, $0.50 out per million tokens · 1M context',
     );
-    // 4,000 x $0.10/M + 2,048 x $0.50/M = $0.0014.
+    // 4,000 x $0.10/M + 4,096 x $0.50/M = $0.0024.
     expect(
       _text(tester, 'model-turn-cost'),
-      r'Estimated cost per turn: about $0.0014',
+      r'Estimated cost per turn: about $0.0024',
     );
     expect(
       find.text(
-        'Estimate for about 4,000 prompt tokens and up to 2,048 '
-        'output tokens. This model costs more at some hours.',
+        'Estimate for about 4,000 prompt tokens and up to 4,096 '
+        'output tokens.',
       ),
       findsOneWidget,
     );
@@ -258,9 +254,33 @@ void main() {
 
     await tester.tap(find.text('Use the default model'));
     await tester.pumpAndSettle();
+    expect(_text(tester, 'model-chosen'), 'Default: Qwen: Qwen4 35B A3B');
+  });
+
+  testWidgets('says when a model costs more at some hours (#1478)', (
+    tester,
+  ) async {
+    const model = OpenRouterModel(
+      id: 'a/b',
+      name: 'B',
+      promptPrice: 0.00000015,
+      completionPrice: 0.0000006,
+      priceVariesByTime: true,
+    );
     expect(
-      _text(tester, 'model-chosen'),
-      'Default: DeepSeek: DeepSeek V4.1 Flash 1214',
+      priceLine(model),
+      r'$0.15 in, $0.60 out per million tokens, costs more at some hours',
+    );
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ModelCostEstimate(model: model, outputTokens: 2048),
+        ),
+      ),
+    );
+    expect(
+      find.textContaining('This model costs more at some hours.'),
+      findsOneWidget,
     );
   });
 

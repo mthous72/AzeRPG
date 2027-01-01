@@ -3,6 +3,12 @@
 The owner approved this plan on 2026-12-31 with one change: the default names the 1214 release, not
 OpenRouter's "latest" name.
 
+**Not adopted (owner, 2027-01-01): Qwen4 35B stays the default.** The check in step 5 showed DeepSeek V4.1
+Flash costing over twice as much and recalling fewer early details
+([results](../research/issue-1478-deepseek-flash-default.md)). Kept from this plan, for players who pick
+DeepSeek V4.1 Flash: its settings in step 1, with the reply schema, and the price note in step 4. Steps 2 and 3
+were taken out again, so there is no database upgrade. The rest is the plan as approved.
+
 New OpenRouter campaigns will play `deepseek/deepseek-v4.1-flash-1214` with reasoning off. Campaigns that
 already exist keep the model they have been playing on. It follows the pattern of the last default change
 ([#1192](../research/issue-1192-qwen4-default.md)).
@@ -55,7 +61,7 @@ Sunday to Thursday. If a turn there costs double, it is about $0.0014: some 14 c
    **Changed by the check on 2026-12-31:** the reply schema was added, because 17 of 107 replies in the long
    adventure had no story updates without it ([results](../research/issue-1478-deepseek-flash-default.md)).
 5. **The "Recommended" tag moves to DeepSeek V4.1 Flash 1214.** Its text, "low cost, and reliable in long stories",
-   stays only if the 100-turn run in step 5 supports it. **It did not, so the tag now says "low cost".**
+   stays only if the 100-turn run in step 5 supports it.
 
 ## Steps
 

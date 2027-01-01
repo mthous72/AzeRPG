@@ -36,7 +36,7 @@ AzeRPG can tell you when a newer build is out.
 
 ## Start playing
 
-1. **Add a key.** Tap **New campaign**. If you have no key yet, AzeRPG shows **Connect a provider** first: pick a provider, tap **Get a key**, paste the key, save it, and **Continue**. Two are listed first: Google AI Studio, which has a free tier (turns are charged if your Google project has billing on), and OpenRouter, whose default model, DeepSeek V4.1 Flash, is paid but low-cost.
+1. **Add a key.** Tap **New campaign**. If you have no key yet, AzeRPG shows **Connect a provider** first: pick a provider, tap **Get a key**, paste the key, save it, and **Continue**. Two are listed first: Google AI Studio, which has a free tier (turns are charged if your Google project has billing on), and OpenRouter, whose default model, Qwen4 35B A3B, is paid but low-cost.
 2. **Import your cards.** Choose your own character's card, then the NPC cards you want: none, one, or up to 6. The first NPC is the main one. Cards can be PNG (`chara` or `ccv3`), JSON, or Markdown.
 3. **Play.** If the cards have greetings, pick the one that opens the story (alternate greetings included). The narrator retells it in the story's voice, and you take it from there.
 
@@ -145,7 +145,7 @@ Explicit mode is for adults who want intimate scenes written in full. It is off 
 
 - OpenRouter, a bundled catalog of free providers, and paid providers (Anthropic, OpenAI, xAI) with your own account ([ADR-014](docs/decisions/ADR-014-multiple-inference-providers.md), [ADR-015](docs/decisions/ADR-015-built-in-paid-providers.md)).
 - Your own OpenAI-compatible server, such as Ollama or LM Studio, as a custom provider.
-- On OpenRouter, new campaigns play DeepSeek V4.1 Flash 1214 (`deepseek/deepseek-v4.1-flash-1214`), with reasoning off, unless you pick another model. It is marked as recommended in the model list ([measurements](docs/research/issue-1478-deepseek-flash-default.md)). It costs more than Qwen4 35B A3B, the default before it, and OpenRouter charges more for it at some hours. A campaign made before it became the default keeps the model it was played on if none was picked: Qwen4 35B A3B, or Claude Haiku 5.5 in an older one (#1478).
+- On OpenRouter, new campaigns play Qwen4 35B A3B (`qwen/qwen4-35b-a3b`) unless you pick another model. It is marked as recommended in the model list for its low cost and reliability in long stories ([measurements](docs/research/issue-1192-qwen4-default.md)). A campaign made before it became the default keeps Claude Haiku 5.5 if no model was picked (#1192).
 - Default models for new campaigns, and a different model per campaign if you want one.
 - A turn that fails before any text arrives is tried once more, then played with the campaign's backup provider if it has one (#530).
 - Prompt caching for Anthropic models (directly or through OpenRouter): the part of the prompt that is the same every turn is marked for the provider to cache (#532).

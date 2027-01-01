@@ -2,7 +2,7 @@
 import 'dart:async';
 
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
-    show haikuDefaultModel;
+    show previousDefaultModel;
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/json_http.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
@@ -91,7 +91,7 @@ void main() {
 
   group('OpenRouterClient', () {
     OpenRouterClient client(http.Client httpClient) => OpenRouterClient(
-      model: haikuDefaultModel,
+      model: previousDefaultModel,
       keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
       httpClient: httpClient,
     );

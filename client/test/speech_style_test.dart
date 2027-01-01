@@ -3,7 +3,7 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
-    show haikuDefaultModel;
+    show previousDefaultModel;
 import 'package:azerpg_client/engine/engine.dart' show withFillRules;
 import 'package:azerpg_client/screens/character_setup_page.dart';
 import 'package:azerpg_client/services/characters/card_repair.dart';
@@ -55,7 +55,7 @@ void main() {
     late Map<String, dynamic> sent;
     final writer = OpenRouterCardRepairer(
       OpenRouterClient(
-        model: haikuDefaultModel,
+        model: previousDefaultModel,
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient((request) async {
           sent = jsonDecode(request.body) as Map<String, dynamic>;

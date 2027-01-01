@@ -11,9 +11,10 @@ const typicalPromptTokens = 4000;
 /// as expensive: five cents a turn is five dollars every hundred turns.
 const expensiveTurnCost = 0.05;
 
-/// The OpenRouter model the app recommends for stories (#1187). It is also
-/// the default (`defaultModel`), since #1478.
-const recommendedOpenRouterModel = 'deepseek/deepseek-v4.1-flash-1214';
+/// The OpenRouter model the app recommends for stories (#1187): it costs
+/// little and has played long games reliably (#1162). It is also the default
+/// (`defaultModel`) since #1192.
+const recommendedOpenRouterModel = 'qwen/qwen4-35b-a3b';
 
 /// One model in OpenRouter's list.
 class OpenRouterModel {

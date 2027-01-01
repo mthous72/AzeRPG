@@ -140,12 +140,9 @@ void main() {
       // A replayed turn sends no request, so it names no model.
       await play('t-1');
 
-      expect(requested, [
-        'deepseek/deepseek-v4.1-flash-1214',
-        'anthropic/claude-3.5-sonnet',
-      ]);
+      expect(requested, ['qwen/qwen4-35b-a3b', 'anthropic/claude-3.5-sonnet']);
       expect(logged(), [
-        'deepseek/deepseek-v4.1-flash-1214',
+        'qwen/qwen4-35b-a3b',
         'anthropic/claude-3.5-sonnet',
         null,
       ]);

@@ -239,7 +239,7 @@ void main() {
       expect(find.byKey(const Key('model-defaults-notice')), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const Key('model-defaults-text'))).data,
-        'This campaign uses deepseek/deepseek-v4.1-flash-1214 on OpenRouter. '
+        'This campaign uses qwen/qwen4-35b-a3b on OpenRouter. '
         'Your default is Grok 4.3 on xAI (Grok).',
       );
     });

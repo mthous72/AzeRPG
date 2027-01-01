@@ -7,7 +7,7 @@ import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart' show storySummaryLabel;
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
-    show haikuDefaultModel;
+    show previousDefaultModel;
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/conversation/conversation_controller.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
@@ -122,7 +122,7 @@ void main() {
 
   OpenRouterClient client({http.StreamedResponse Function()? turnReply}) =>
       OpenRouterClient(
-        model: haikuDefaultModel,
+        model: previousDefaultModel,
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient.streaming((request, body) async {
           final sent = jsonDecode(

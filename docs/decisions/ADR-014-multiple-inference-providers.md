@@ -136,8 +136,7 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
     the story model is paid ([providers.md](../features/providers.md)).
     **Use for stories** on a provider that can play (key saved, or a custom provider that needs
     none) writes its ID into the default campaign settings' `provider`, with a null model (the
-    provider's default: OpenRouter's `deepseek/deepseek-v4.1-flash-1214` since 2026-12-31 (#1478),
-    `qwen/qwen4-35b-a3b` before it (#1192),
+    provider's default: OpenRouter's `qwen/qwen4-35b-a3b` since 2026-12-25 (#1192),
     `anthropic/claude-haiku-5.5` before it, `openai/gpt-4o-mini` before 2026-12-11; another provider's first catalog
     model), keeping the rest of the defaults. One provider at a time; new campaigns copy it,
     existing campaigns keep the provider they stored. With no choice saved it is OpenRouter, as

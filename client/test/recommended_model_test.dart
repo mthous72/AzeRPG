@@ -27,14 +27,8 @@ OpenRouterModel _model(String id, String name) => OpenRouterModel(
 );
 
 final _haiku = _model('anthropic/claude-haiku-5.5', 'Claude Haiku 5.5');
-final _flash = _model(
-  'deepseek/deepseek-v4.1-flash-1214',
-  'DeepSeek V4.1 Flash 1214',
-);
-final _variant = _model(
-  'deepseek/deepseek-v4.1-flash-1214:nitro',
-  'DeepSeek V4.1 Flash 1214 (nitro)',
-);
+final _qwen = _model('qwen/qwen4-35b-a3b', 'Qwen4 35B A3B');
+final _variant = _model('qwen/qwen4-35b-a3b:nitro', 'Qwen4 35B A3B (nitro)');
 
 OpenRouterModelList _list(List<OpenRouterModel> models) =>
     OpenRouterModelList(models: models, fetchedAt: DateTime.utc(2026, 12, 25));
@@ -48,13 +42,13 @@ double _top(WidgetTester tester, String id) =>
     tester.getTopLeft(find.byKey(Key('model-$id'))).dy;
 
 void main() {
-  test('is one model with a profile, and the default (#1478)', () {
-    expect([_haiku, _flash, _variant].where((model) => model.isRecommended), [
-      _flash,
+  test('is one model with a profile, and the default (#1192)', () {
+    expect([_haiku, _qwen, _variant].where((model) => model.isRecommended), [
+      _qwen,
     ]);
     expect(
-      modelProfileFor(InferenceProvider.openRouter, recommendedOpenRouterModel),
-      isNot(same(ModelProfile.none)),
+      defaultOutputTokensFor(openRouterProviderId, recommendedOpenRouterModel),
+      isNot(defaultMaxOutputTokens),
     );
     expect(defaultModel, recommendedOpenRouterModel);
   });
@@ -62,9 +56,9 @@ void main() {
   test(
     'comes first; the rest keep their order, and a search still filters',
     () {
-      final list = _list([_haiku, _variant, _flash]);
-      expect(list.search(''), [_flash, _haiku, _variant]);
-      expect(list.search('deepseek'), [_flash, _variant]);
+      final list = _list([_haiku, _variant, _qwen]);
+      expect(list.search(''), [_qwen, _haiku, _variant]);
+      expect(list.search('qwen4'), [_qwen, _variant]);
       expect(list.search('haiku'), [_haiku]);
       // Without it, the list is as OpenRouter gives it.
       expect(_list([_variant, _haiku]).search(''), [_variant, _haiku]);
@@ -103,18 +97,18 @@ void main() {
     }
 
     testWidgets('lists and tags it first, and in a search', (tester) async {
-      await open(tester, [_haiku, _variant, _flash]);
+      await open(tester, [_haiku, _variant, _qwen]);
       expect(_tag, findsOneWidget);
-      expect(_tagIn(_flash.id), findsOneWidget);
-      expect(_top(tester, _flash.id), lessThan(_top(tester, _haiku.id)));
+      expect(_tagIn(_qwen.id), findsOneWidget);
+      expect(_top(tester, _qwen.id), lessThan(_top(tester, _haiku.id)));
       expect(
         tester.getTopLeft(find.text('Use the default model')).dy,
-        lessThan(_top(tester, _flash.id)),
+        lessThan(_top(tester, _qwen.id)),
       );
 
-      await tester.enterText(find.byKey(const Key('model-search')), 'deepseek');
+      await tester.enterText(find.byKey(const Key('model-search')), 'qwen');
       await tester.pumpAndSettle();
-      expect(_tagIn(_flash.id), findsOneWidget);
+      expect(_tagIn(_qwen.id), findsOneWidget);
       expect(find.byKey(Key('model-${_haiku.id}')), findsNothing);
     });
 
@@ -129,21 +123,19 @@ void main() {
       final semantics = tester.ensureSemantics();
       await open(
         tester,
-        [_haiku, _flash],
+        [_haiku, _qwen],
         textScale: 2,
         size: const Size(360, 1600),
       );
       await tester.scrollUntilVisible(
-        _tagIn(_flash.id),
+        _tagIn(_qwen.id),
         100,
         scrollable: find.byType(Scrollable).first,
       );
       // An overflow would fail the test.
-      expect(_tagIn(_flash.id), findsOneWidget);
+      expect(_tagIn(_qwen.id), findsOneWidget);
       expect(
-        find.bySemanticsLabel(
-          RegExp('DeepSeek V4.1 Flash 1214[^]*Recommended'),
-        ),
+        find.bySemanticsLabel(RegExp('Qwen4 35B A3B[^]*Recommended')),
         findsWidgets,
       );
       semantics.dispose();
@@ -181,9 +173,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_tag, findsOneWidget);
-    expect(_tagIn(_flash.id), findsOneWidget);
+    expect(_tagIn(_qwen.id), findsOneWidget);
     expect(
-      _top(tester, _flash.id),
+      _top(tester, _qwen.id),
       lessThan(_top(tester, 'openai/gpt-4o-mini')),
     );
     // The default row still names the default model.

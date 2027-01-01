@@ -81,7 +81,7 @@ const qwen4Profile = ModelProfile(
 
 /// DeepSeek V4.1 Flash: Qwen4's reply schema and effort (#1478), and its room
 /// to reason (#1239). Without the schema 17 of 107 story replies had no
-/// updates, and with it none. Left to itself the model reasons at `high`,
+/// updates, and with it 1 of 215. Left to itself the model reasons at `high`,
 /// and reasoning counts toward the output limit: at the app's own, 16 of 100
 /// story turns were cut off.
 const deepSeekFlashProfile = ModelProfile(

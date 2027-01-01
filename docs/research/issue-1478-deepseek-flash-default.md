@@ -1,7 +1,11 @@
 # DeepSeek V4.1 Flash 1214 as the default model (#1478)
 
+**Decision (owner, 2027-01-01): Qwen4 35B stays the default.** The owner wants low cost, good memory and good
+storytelling. Qwen4 35B costs less than half as much and recalled more. DeepSeek V4.1 Flash makes a real choice
+at a relationship's turning point more often (#1454), and keeps the two changes below for players who pick it.
+
 Measured on 2026-12-31 through OpenRouter on `deepseek/deepseek-v4.1-flash-1214`, reasoning off, outside
-its higher-price hours. All of it, with the two Qwen4 35B runs below, cost $0.73 on the key's own meter. Reports:
+its higher-price hours. All of it, with the Qwen4 35B runs and notes below, cost $0.90 on the key's own meter. Reports:
 `thoughts/shared/playtests/2026-12-31-1478-*.md`. Why the default changed is in
 [the plan](../plans/issue-1478-deepseek-flash-default.md).
 
@@ -59,8 +63,33 @@ settings, 100 turns a run:
 | Qwen4 35B | 4 of 6, 5 of 6 | $0.030, $0.035 |
 
 In all but one of DeepSeek's misses the detail was in the prompt and the reply did not use it. Five runs are
-too few to size the gap. The plan set no mark for recall, but it is why the "Recommended" tag no longer says
-"reliable in long stories".
+too few to size the gap. The plan set no mark for recall.
+
+## Can a note in parentheses guide Qwen4 35B?
+
+The player can write a note to the narrator between parentheses (#745). Tried on 2027-01-01 with reasoning off.
+The runs are `thoughts/shared/playtests/2027-01-01-1478-note-*`.
+
+**Memory: a short, pointed note helped, and it also made the model invent.** From the ends of two new 100-turn
+adventures, each of the six questions was asked five times with each note, 60 answers a column:
+
+| | No note | "(Say exactly what it was.)" | "(If this touches something from earlier in the story, use the exact names, words and numbers from it.)" |
+|---|---|---|---|
+| Detail recalled | 33 of 60 | 45 of 60 | 29 of 60 |
+| Without the debt question | 33 of 50 | 45 of 50 | 29 of 50 |
+| Debt question: a wrong amount stated | 1 of 10 | 8 of 10 | 1 of 10 |
+
+The amount owed to Maren was missing from the prompt at the end of both adventures, so no answer could be right.
+Asked to say exactly what it was, the model made an amount up. The general note, which the app could have added to
+every turn, did not help. No reply quoted a note.
+
+**A turning point: no gain.** In "A choice" (#1454), 20 tries each from the same 10 saved campaigns, with the app's
+closing cue. The note, on the beat's first turn, was "(Edrin decides now what he wants the two of them to be, and
+says it plainly.)". Edrin made a real choice in 6 of 20 tries with it and 6 of 20 without, read by one reader who did
+not know which was which. The beat ended on its first turn in 19 tries with the note and 7 without.
+
+So a note is worth a player's while for a detail they know the story holds. Before the app adds one itself, it has
+to know that the detail is in the prompt. Two adventures and one story are a small sample.
 
 Not measured: reasoning switched on, the lorebook and card repair tools, Explicit mode beyond ten turns,
 other releases of the model, and the app itself on a device. Each run was played once, by scripted or

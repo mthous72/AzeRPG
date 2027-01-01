@@ -1,7 +1,6 @@
 // The default OpenRouter model changed from Claude Haiku 5.5 to Qwen4 35B
-// A3B (#1192), and from that to DeepSeek V4.1 Flash 1214 (#1478): what was
-// saved before a change keeps the old default where it had left the model
-// blank, and what is made after gets the new one with its profile.
+// A3B (#1192): what was saved before keeps Haiku where it had left the model
+// blank, and what is made after gets Qwen4 with its profile.
 import 'dart:convert';
 
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
@@ -24,7 +23,6 @@ import 'support/model_router.dart';
 import 'support/sse.dart';
 
 const _haiku = 'anthropic/claude-haiku-5.5';
-const _qwen = 'qwen/qwen4-35b-a3b';
 
 Map<String, dynamic> _models(Object? settings) =>
     (settings! as Map)['model_settings'] as Map<String, dynamic>;
@@ -40,7 +38,7 @@ void main() {
           'model_settings': {'model': ' '},
         },
       ]) {
-        expect(_models(pinPreviousDefault(settings, _haiku))['model'], _haiku);
+        expect(_models(pinPreviousDefault(settings))['model'], _haiku);
       }
     });
 
@@ -58,7 +56,7 @@ void main() {
             'backup': {'model': null},
             'nsfw_fallback': {'provider': 'openrouter', 'model': 'x/y'},
           },
-        }, _haiku),
+        }),
       );
       expect(models, {
         'model': 'openai/gpt-4o-mini',
@@ -83,7 +81,7 @@ void main() {
         {'model_settings': 'damaged'},
         'damaged',
       ]) {
-        expect(pinPreviousDefault(settings, _haiku), same(settings));
+        expect(pinPreviousDefault(settings), same(settings));
       }
     });
   });
@@ -98,7 +96,7 @@ void main() {
           },
           'backup': {'provider': 'openrouter', 'model': null},
         },
-      }, _haiku),
+      }),
     );
     expect(models['model'], isNull);
     expect((models['tasks'] as Map)['outline'], containsPair('model', null));
@@ -108,104 +106,98 @@ void main() {
   group('the database upgrade', () {
     final storage = useIsolatedAppStorage(perTest: true);
 
-    for (final (from, kept) in [(15, _haiku), (16, _qwen)]) {
-      test('from schema $from keeps $kept once, and never again', () async {
-        var database = await LocalDatabase.open();
-        for (final (id, settings) in [
-          ('blank', null),
-          (
-            'named',
-            {
-              'model_settings': {'model': 'openai/gpt-4o-mini'},
-            },
-          ),
-          (
-            'groq',
-            {
-              'model_settings': {'provider': 'groq', 'model': null},
-            },
-          ),
-        ]) {
-          await database.put('campaigns', id, {
-            'id': id,
-            'title': id,
-            'prompt_settings': ?settings,
-          });
-        }
-        await database.putSetting(defaultCampaignPromptSettingsKey, {
-          'model_settings': {
-            'model': null,
-            'backup': {'provider': 'openrouter', 'model': null},
+    test('to schema 16 keeps Haiku once, and never again', () async {
+      var database = await LocalDatabase.open();
+      for (final (id, settings) in [
+        ('blank', null),
+        (
+          'named',
+          {
+            'model_settings': {'model': 'openai/gpt-4o-mini'},
           },
+        ),
+        (
+          'groq',
+          {
+            'model_settings': {'provider': 'groq', 'model': null},
+          },
+        ),
+      ]) {
+        await database.put('campaigns', id, {
+          'id': id,
+          'title': id,
+          'prompt_settings': ?settings,
         });
-        await database.close();
-        final raw = await databaseFactoryFfi.openDatabase(storage.databasePath);
-        await raw.insert('campaigns', {
-          'id': 'damaged',
-          'payload': '{',
-          'updated_at': '2026-01-01T00:00:00Z',
-        });
-        await raw.setVersion(from);
-        await raw.close();
-
-        database = await LocalDatabase.open();
-        Future<Object?> model(String id) async => _models(
-          (await database.get('campaigns', id))!['prompt_settings'],
-        )['model'];
-        expect(await model('blank'), kept);
-        expect(await model('named'), 'openai/gpt-4o-mini');
-        expect(await model('groq'), isNull);
-        final defaults = _models(
-          await database.getSetting<Map<String, dynamic>>(
-            defaultCampaignPromptSettingsKey,
-          ),
-        );
-        expect(defaults['model'], isNull);
-        expect(defaults['backup'], containsPair('model', kept));
-
-        // A campaign made since stays blank: it plays the new default.
-        await database.put('campaigns', 'new', {'id': 'new', 'title': 'new'});
-        await database.close();
-        database = await LocalDatabase.open();
-        addTearDown(database.close);
-        expect(
-          (await database.get(
-            'campaigns',
-            'new',
-          ))!.containsKey('prompt_settings'),
-          isFalse,
-        );
+      }
+      await database.putSetting(defaultCampaignPromptSettingsKey, {
+        'model_settings': {
+          'model': null,
+          'backup': {'provider': 'openrouter', 'model': null},
+        },
       });
-    }
+      await database.close();
+      final raw = await databaseFactoryFfi.openDatabase(storage.databasePath);
+      await raw.insert('campaigns', {
+        'id': 'damaged',
+        'payload': '{',
+        'updated_at': '2026-01-01T00:00:00Z',
+      });
+      await raw.setVersion(15);
+      await raw.close();
+
+      database = await LocalDatabase.open();
+      Future<Object?> model(String id) async => _models(
+        (await database.get('campaigns', id))!['prompt_settings'],
+      )['model'];
+      expect(await model('blank'), _haiku);
+      expect(await model('named'), 'openai/gpt-4o-mini');
+      expect(await model('groq'), isNull);
+      final defaults = _models(
+        await database.getSetting<Map<String, dynamic>>(
+          defaultCampaignPromptSettingsKey,
+        ),
+      );
+      expect(defaults['model'], isNull);
+      expect(defaults['backup'], containsPair('model', _haiku));
+
+      // A campaign made since stays blank: it plays the new default.
+      await database.put('campaigns', 'new', {'id': 'new', 'title': 'new'});
+      await database.close();
+      database = await LocalDatabase.open();
+      addTearDown(database.close);
+      expect(
+        (await database.get(
+          'campaigns',
+          'new',
+        ))!.containsKey('prompt_settings'),
+        isFalse,
+      );
+    });
   });
 
-  test(
-    'a file keeps the default of its schema; a new one stays blank',
-    () async {
-      final database = MemoryDatabase();
-      await saveCampaignRows(database, 'campaign');
-      final document = jsonDecode(
-        utf8.decode(await CampaignPorter(database).export(['campaign'])),
-      ) as Map<String, dynamic>;
-      for (final (schema, expected) in [
-        (15, _haiku),
-        (16, _qwen),
-        (CampaignPorter.databaseSchema, null),
-      ]) {
-        final read = CampaignBundle.decode(
-          utf8.encode(jsonEncode({...document, 'database_schema': schema})),
-        );
-        final settings = read.campaigns.single.campaign['prompt_settings'];
-        expect(
-          CampaignPromptSettings.fromJson({
-            ...?settings as Map<String, dynamic>?,
-          }).modelSettings.model,
-          expected,
-          reason: 'schema $schema',
-        );
-      }
-    },
-  );
+  test('a file from before keeps Haiku; one made since stays blank', () async {
+    final database = MemoryDatabase();
+    await saveCampaignRows(database, 'campaign');
+    final document = jsonDecode(
+      utf8.decode(await CampaignPorter(database).export(['campaign'])),
+    ) as Map<String, dynamic>;
+    for (final (schema, expected) in [
+      (15, _haiku),
+      (CampaignPorter.databaseSchema, null),
+    ]) {
+      final read = CampaignBundle.decode(
+        utf8.encode(jsonEncode({...document, 'database_schema': schema})),
+      );
+      final settings = read.campaigns.single.campaign['prompt_settings'];
+      expect(
+        CampaignPromptSettings.fromJson({...?settings as Map<String, dynamic>?})
+            .modelSettings
+            .model,
+        expected,
+        reason: 'schema $schema',
+      );
+    }
+  });
 
   group('a request made outside a story turn', () {
     late List<Map<String, dynamic>> sent;
@@ -233,8 +225,8 @@ void main() {
 
         expect(made['name'], 'Ilse');
         final body = sent.single;
-        expect(body['model'], 'deepseek/deepseek-v4.1-flash-1214');
-        expect(body['max_tokens'], 2048);
+        expect(body['model'], 'qwen/qwen4-35b-a3b');
+        expect(body['max_tokens'], 4096);
         expect(body['reasoning'], {'enabled': false});
         expect((body['response_format'] as Map)['type'], 'json_schema');
       },
@@ -248,8 +240,6 @@ void main() {
             testRouter(
               keys,
               httpClient: answering('{"campaign_type": "adventure"}'),
-              // A model whose profile asks for a schema.
-              defaults: const CampaignModelSettings(model: _qwen),
             ),
           ).fillEmpty(
             cards: const [
