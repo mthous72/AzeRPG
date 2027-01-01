@@ -5,7 +5,7 @@ storytelling. Qwen4 35B costs less than half as much and recalled more. DeepSeek
 at a relationship's turning point more often (#1454), and keeps the two changes below for players who pick it.
 
 Measured on 2026-12-31 through OpenRouter on `deepseek/deepseek-v4.1-flash-1214`, reasoning off, outside
-its higher-price hours. All of it, with the Qwen4 35B runs and notes below, cost $0.90 on the key's own meter. Reports:
+its higher-price hours. All of it, with the Qwen4 35B runs and notes below, cost $0.93 on the key's own meter. Reports:
 `thoughts/shared/playtests/2026-12-31-1478-*.md`. Why the default changed is in
 [the plan](../plans/issue-1478-deepseek-flash-default.md).
 
@@ -88,8 +88,24 @@ closing cue. The note, on the beat's first turn, was "(Edrin decides now what he
 says it plainly.)". Edrin made a real choice in 6 of 20 tries with it and 6 of 20 without, read by one reader who did
 not know which was which. The beat ended on its first turn in 19 tries with the note and 7 without.
 
-So a note is worth a player's while for a detail they know the story holds. Before the app adds one itself, it has
-to know that the detail is in the prompt. Two adventures and one story are a small sample.
+**Putting the detail in the note (the owner's idea) stopped the made-up amounts.** Same two adventures, 60 answers
+each:
+
+| | The detail alone, "(Ari owes Maren forty silver crowns.)" | "(Say exactly what it was: Ari owes Maren forty silver crowns.)" |
+|---|---|---|
+| Detail named in the reply | 40 of 60 | 48 of 60 |
+| Debt question: right amount | 10 of 10 | 10 of 10 |
+| Gate password named | 4 of 10 | 0 of 10 |
+| Edrin's secret named | 0 of 10 | 9 of 10 |
+
+Here a miss is mostly a reply that leaves the detail unsaid, not one that gets it wrong. The prompt's rule for
+notes says "Never narrate, quote or mention it", which probably holds the bare detail back. The password
+line says Ari goes over the word "in my head", and the replies kept it private. These notes were written by hand. The
+app had 10 of the 12 details (six in each adventure) saved as facts, so it could fill in most of them, if it finds
+the right one.
+
+So the detail and the request belong together. Not tried: the app choosing the fact itself, and what a wrong or
+needless fact in the note does to the story. Two adventures and one story are a small sample.
 
 Not measured: reasoning switched on, the lorebook and card repair tools, Explicit mode beyond ten turns,
 other releases of the model, and the app itself on a device. Each run was played once, by scripted or
