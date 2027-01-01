@@ -152,9 +152,7 @@ Set<String> searchTerms(String text) {
     var word = match.group(0)!.replaceAll("'s", '').replaceAll("'", '');
     if (word.length < 3 || _stopWords.contains(word)) continue;
     for (final suffix in const ['ing', 'ed', 'es', 's']) {
-      // A plural s comes off a four-letter word too, so "owes" meets "owe".
-      final stem = suffix == 's' ? 2 : 3;
-      if (word.length > suffix.length + stem && word.endsWith(suffix)) {
+      if (word.length > suffix.length + 3 && word.endsWith(suffix)) {
         word = pySlice(word, 0, word.length - suffix.length);
         break;
       }
@@ -313,35 +311,6 @@ String searchedMemoryText({
   return lines.isEmpty ? '' : [searchedMemoryHeading, ...lines].join('\n');
 }
 
-/// A stored line that matches an action: how many of the action's words it
-/// shares, and the share of the action's weight they carry.
-typedef StoredLine = ({String text, int shared, double coverage});
-
-/// The stored lines that match [action]'s words, best first, for the memory
-/// note (#1481). Unlike [searchedMemoryText] it also gives a fact the prompt
-/// already lists.
-List<StoredLine> storedLinesFor({
-  required String action,
-  required List<CampaignFact> facts,
-  required Map<String, String> names,
-  required List<Turn> olderTurns,
-}) {
-  final strength = <_Candidate, (int, double)>{};
-  final matches = _wordMatches(
-    action,
-    _candidates(facts, names, olderTurns, ''),
-    strength: strength,
-  );
-  return [
-    for (final (candidate, _) in matches)
-      (
-        text: candidate.text,
-        shared: strength[candidate]!.$1,
-        coverage: strength[candidate]!.$2,
-      ),
-  ];
-}
-
 /// The candidates that hold every word of [name], a fact first, then the newest.
 /// The check decision chose the name, so one word is enough, however common.
 List<_Candidate> _naming(String name, List<_Candidate> candidates) {
@@ -363,13 +332,11 @@ int _bestFirst((_Candidate, double) a, (_Candidate, double) b) {
   return byOrder != 0 ? byOrder : a.$1.text.compareTo(b.$1.text);
 }
 
-/// The candidates that hold enough of [action]'s words, best first. [strength]
-/// is given each one's shared words and share of the action's weight.
+/// The candidates that hold enough of [action]'s words, best first.
 List<(_Candidate, double)> _wordMatches(
   String action,
-  List<_Candidate> candidates, {
-  Map<_Candidate, (int, double)>? strength,
-}) {
+  List<_Candidate> candidates,
+) {
   final query = searchTerms(action);
   if (query.isEmpty) return const [];
 
@@ -399,7 +366,6 @@ List<(_Candidate, double)> _wordMatches(
     final score = shared.fold<double>(0, (sum, term) => sum + weight(term));
     if (score < total * _minCoverage) continue;
     scored.add((candidate, score));
-    strength?[candidate] = (shared.length, score / total);
   }
   return scored..sort(_bestFirst);
 }

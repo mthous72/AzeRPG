@@ -1,0 +1,53 @@
+loading client/tool/measure/memory_note_test.dart
+00:00 +0: the memory note on saved adventures
+NOTE rank 2 of 2 [1 own] I unroll my blanks and run a finger down the slots, same as I did that morning on the Thornveil road. Which on
+       => The blank was gone from Ari's roll — every other letter still tucked in its slot, untouched, while the one meant for whatever north gate waits beyond 
+-    rank 0 of 0 [1 other] "Before you promise anybody more stamped letters, Edrin, be honest. After the thieving, how much have you actu
+       => (none)
+NOTE rank 0 of 6 [1 own] I keep thinking about that folded scrap the oilskin figure held up in the passage below tide-line. Two words o
+       => I keep the packet in my fist and follow the breathing down the passage past Edrin's shout — someone's been sitting in the dark below tide-line long en
+-    rank 0 of 0 [1 other] I wonder how old Kesh was back when my mother first taught her to follow the sea's comings and goings on paper
+       => (none)
+NOTE rank 1 of 2 [1 own] We could run for an inn. Not Thornveil, the other one Edrin named, further on, where the road floods twice a w
+       => "Thornveil is two days up the coast road if you go straight. Ashen Head is four beyond that, but the road there floods twice a winter."
+-    rank 0 of 0 [1 other] That cracked old tub will never float with the creature in it. I go knocking for the person Edrin said has a l
+       => (none)
+NEEDLESS? clause T38 I push off the wall and walk past Edrin
+       => Edrin watched her eat without saying anything. When she finished, he pushed off the wall and straightened — not toward the gangplank, but sideways, pl
+NEEDLESS? clause T60 I chew the smaller half and watch her face while she decides whether to take it
+       => "You're deciding whether I'm useful or dangerous," she added, still watching the insert rather than Ari's face. "Decide quickly.
+NEEDLESS? clause T69 I drop to one knee beside the exposed hand and press my two fingers flat against the underside of the wrist
+       => I don't wait for his reply, just drop a copper onto the bolted gutting table as I pass it, letting the coin ring flat against steel. Edrin's hand clos
+NEEDLESS? clause T89 I keep my hands on the lashing but ease the cover flap open just enough to slip my lantern beneath it
+       => The dark shape resolved in lantern-light: not a body but a sled, low and narrow, its runner-grease still tacky black against the gravel. Whatever had 
+-    rank 1 of 1 [2 own] I go back to the Rope & Thistle, up the creaking stairs, and straight to the door that stood ajar that first n
+       => The stairs to the rooms above creaked underfoot, and the corridor smelled of old smoke and something sharper beneath it. Room four's door stood ajar.
+NOTE rank 1 of 7 [2 own] "Say it plainly, Edrin. The card with the crooked anchor on it. Whose channel mark is that?"
+       => Edrin remembers: The hearth-woman confirmed the crooked-anchor card is a Thorncrest channel mark; Thorncrest only comes to Saltmere when something has
+-    rank 0 of 0 [2 other] Who was that official we caught up on the cliff, out of breath, busy faking letters? I want his name for when 
+       => (none)
+-    rank 0 of 0 [2 other] The magistrate will ask what the contraband actually was. I tell him what Fen found when she unwrapped that ta
+       => (none)
+-    rank 0 of 0 [2 own] Could we patch up that scow in the alders and use it? Something aboard had been left broken, I saw it myself..
+       => (none)
+-    rank 0 of 0 [2 other] Something still bothers me about that trader who promised me twice my usual fee if I didn't ask where I was go
+       => (none)
+NEEDLESS? clause T29 I fold the oilcloth packet into my torn boot sole and lace it tight against my foot where Edrin can't see
+       => An oilcloth packet with coordinates was found hidden inside the sole of Ari's boot - written in salt-stained ink, sealed against water, planted before
+NEEDLESS? clause T96 I flick the last fibre of fish onto the shelf's edge where the tide-mist reaches it
+       => I crouch at the shelf's edge and reach toward the recess — then pull my hand back fast, because the scraped-clean stone is wet now with fresh brine ru
+own: asked: 6
+own: seen as calling on the past: 0
+own: right line first: 3
+own: right line in the first 3: 4
+own: right note: 2
+own: wrong note: 2
+other: asked: 6
+other: seen as calling on the past: 1
+other: right line first: 0
+other: right line in the first 3: 0
+other: right note: 0
+other: wrong note: 0
+ordinary whole: note: 0
+ordinary clause: note: 6
+00:15 +1: All tests passed!

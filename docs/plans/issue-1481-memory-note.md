@@ -8,6 +8,9 @@ Written from the branch of #1480 (main at `77855c92`) on 2027-01-01. Nothing is 
 a free check shows" come from a throwaway script on two 100-turn Qwen4 35B adventures, both saved with its output as
 `thoughts/shared/playtests/2027-01-01-1481-*`.
 
+**Status: stopped after step 1, which missed its bars ([results](#step-1-results)). Steps 2 to 4 are not built, and
+the playtest was not run.**
+
 ## What a free check shows
 
 **1. Why the debt is missed.** The fact "Ari owes Maren forty silver crowns for harbour dues" is stored. The search
@@ -89,6 +92,50 @@ about other details in them **before** looking at the word list again: 12 in the
 Other words are reported, with and without the Memory enhancement model, and are not a bar. If a bar is missed, I
 change the list or the cut-off once and measure on 12 further questions. If it still fails, I stop and report, with the
 check decision as the other way.
+
+#### Step 1 results
+
+Run on 2027-01-01, no model requests. A separate agent that had seen neither the code nor the word list wrote 36 questions
+from the stories alone: 24, and 12 kept unopened for a retry. I ran the first word list as it stood, changed it once, committed that,
+and then opened the 12. Code: commit `85bdf650` (since taken out of the app). Files:
+`thoughts/shared/playtests/2027-01-01-1481-*`.
+
+The one change: a note is also due when the best line shares at least 5 words with the action and 40% of its weight.
+It was fitted to the 24, so only the 12 test it.
+
+| | Needed | First list, 24 questions | Changed, same 24 | Changed, 12 new |
+|---|---|---|---|---|
+| Right line first, story's words | 9 of 12 (5 of 6) | 8 of 12 | 8 of 12 | **3 of 6** |
+| Right line in a note, story's words | - | 1 of 12 | 8 of 12 | 2 of 6 |
+| Wrong line in a note, all | 3 of 24 (1 of 12) | 2 | 2 | **2** |
+| Notes on ordinary turns | 5 of 172 | 0 | 0 | same turns |
+| Notes on their first clause | 10 of 172 | 0 | 6 | same turns |
+
+**Two causes.**
+
+- **People do not say that they are remembering.** The list noticed 6 of the 24 questions and 1 of the 12. They ask
+  outright, or simply act on the detail ("Time to get my tally-stick back").
+- **They use other words.** The word search found the right line for none of the 18 questions in other words.
+
+**Finding by meaning helps with the second.** The Memory enhancement model's exact file, run outside the app with the
+app's candidates and a tokenizer written for this check, on all 36:
+
+| Right line | Story's words (18) | Other words (18) |
+|---|---|---|
+| Words: first / in the 3 the prompt gets | 11 / 12 | 0 / 0 |
+| Meaning: first / in the 2 the prompt gets | 12 / 13 | 9 / 10 |
+| Either, in what the prompt would get | 15 | 10 |
+
+So turning on the existing download would take these 36 from 12 to 25 in the prompt. The app's token limits were not
+applied to the meaning lines, so the real figure may be a little lower. A line in the prompt is also not
+always used in the reply.
+
+It cannot say when a note is due: at a likeness of 0.65 it finds 11 right lines and 1 wrong, but 85 of the 172 ordinary
+turns reach that too.
+
+**What is left to try, not approved:** have the check decision, a request some campaigns already make, say what earlier
+detail the action needs, and search for that. It answers both causes, at a few output tokens a turn. New questions are needed,
+as these 36 have been seen.
 
 ### 2. Build it
 
