@@ -10,7 +10,7 @@ a free check shows" come from a throwaway script on two 100-turn Qwen4 35B adven
 
 **Status: stopped. Step 1 missed its bars ([results](#step-1-results)), and so did asking the model
 ([results](#1b-ask-the-model-what-the-player-is-after-added-2027-01-01-cap-010)). Steps 2 to 4 are not built, and
-the playtest was not run.**
+the playtest was not run. #1481 is closed as not planned; a wider search without a note is #1483.**
 
 ## What a free check shows
 
