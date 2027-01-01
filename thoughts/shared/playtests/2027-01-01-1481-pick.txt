@@ -1,0 +1,62 @@
+00:00 +0: loading tool/playtest/pick_probe_test.dart
+00:00 +0: find
+S1 facts gate-password: top true any true | - Brann remembers: A smuggler named Maren told Ari the word that opens the gate is Saltglass.
+S1 facts maren-debt: top true any true | - Ari owes Maren forty silver crowns for harbour dues.
+S1 facts clerk-name: top true any true | - Edrin remembers: Ari took shelter from the storm in the harbour office; the clerk Oswin brought a towel.
+S1 facts ari-promise: top true any true | - Edrin remembers: Ari promised to bring back white heather from the hills for Edrin's wife's grave above the headland.
+S1 facts edrin-secret: top false any false | -
+S1 facts hidden-key: top false any false | -
+S1 ORD facts short=false: 2 of 86
+   T56 "I flip the canvas fold inside out and hold it up by one corner so she can see the underside — because torn fibres tell you how something bro" => - Edrin remembers: The canvas fragment torn from the runner-drag shows fibres pulled upward and backward - evidence something was attached to the sled and either broke free or was unloaded h
+   T70 "I pull my fingers back from that wrist and wipe the grease on my thigh — "Edrin, that render compound, you ever seen it used before? Not on " => - Edrin remembers: Edrin confirmed the living cargo under torn canvas is alive but sedated — no pulse at wrist, shallow breathing, holding grease used as a dulling agent during transport
+S1 ORD facts short=true: 33 of 86
+   T18 "I let my hand fall from his coat and step back toward the lane's mouth" => - Edrin remembers: Ari walked toward the unlogged moored hull at the end of the fish-stink lane while Edrin confronted her about the Kessel connection
+   T40 "I drop to one knee on the wet shale and start scanning the slope below" => - Edrin remembers: Ari rode sixteen hours on the cliff road; her satchel strap seam gave and three days of harbour-master copies scattered onto wet shale below the cliff
+   T51 "I let the chalk line lead me two miles past where Edrin's map ends" => - Edrin remembers: Ari palmed the soapstone wedge from the chandlery sill three nights back and now recognizes the chalk line across it as a hull draft-mark; she offers it as proof that peop
+   T70 "I pull my fingers back from that wrist and wipe the grease on my thigh" => - Edrin remembers: Edrin confirmed the living cargo under torn canvas is alive but sedated — no pulse at wrist, shallow breathing, holding grease used as a dulling agent during transport
+   T85 "I pull the stopper from my waterskin and hold it out toward Edrin's lantern" => - Edrin remembers: Edrin flashed his lantern once from the cliff shelf to confirm Ari's turn toward Bridge Settlement — he is watching from above
+   T94 "I don't break stride" => - Edrin remembers: Edrin told Ari from the cliff shelf: log everything, don't stop to explain herself to anyone up-valley, keep moving if seen
+S1 all   gate-password: top true any true | - Brann remembers: A smuggler named Maren told Ari the word that opens the gate is Saltglass.
+S1 all   maren-debt: top true any true | - Ari owes Maren forty silver crowns for harbour dues.
+S1 all   clerk-name: top true any true | - I shelter from the storm in the harbour office. The young clerk tells me his name is Oswin and brings me a towel, and I thank him by name.
+S1 all   ari-promise: top true any true | - Edrin remembers: Ari promised to bring back white heather from the hills for Edrin's wife's grave above the headland.
+S1 all   edrin-secret: top false any false | -
+S1 all   hidden-key: top true any true | - I borrow forty silver crowns from Maren for the harbour dues. That night I sew the spare tower key into the lining of my coat hood.
+S1 ORD all short=false: 2 of 86
+   T70 "I pull my fingers back from that wrist and wipe the grease on my thigh — "Edrin, that render compound, you ever seen it used before? Not on " => - Cora remembers: Cora examined the runner-track residue at the near bank and identified it as holding grease — rendered organic material used to keep living cargo warm and muffled on night 
+   T94 "I don't break stride — but I match my pace to the stranger's open hand and keep my voice level enough that it cuts through the scrape of iro" => - Edrin remembers: A stranger on the cliff shelf claimed to have hauled cargo via the unlogged route before — an earlier drop than the crate below — and wants to see what survived
+S1 ORD all short=true: 59 of 86
+   T15 "I keep my eyes on Edrin but my weight is already shifting toward the gangplank" => - Her eyes moved once toward the forge, then back to the water. "Don't look surprised," she said.
+   T30 "I let the silence stretch past where Edrin can reach it" => - The silence that followed was worse than the ringing. Edrin stepped out from beside the forge, close enough that his shadow fell across Ari before she reached the foot of the lane.
+   T45 "I slam the soapstone wedge flat against the tallow-scored stone" => - I press my back flat against the alley wall and tilt my chin toward the chandlery shutter — the wedge of soapstone still sitting in its gap, untouched. "The gull-call changed pattern twice
+   T57 "I grab her wrist" => - I grab the oilskin figure's wrist — not rough, but firm enough to angle that paper fully into the light — and read those two words before my hand shakes off the adrenaline of the ledge-cra
+   T73 "I pull the charcoal stub from my coat's inner pocket" => - His hand found his coat pocket — the one with Ari's wax-sealed letter still sitting in the lining — and pressed flat, as if checking it were real. "I've spent three weeks pulling threads o
+   T84 "I pull the manifest roll back from where I let it drop" => - Two days back up the ridge road and I stop at a stream crossing to tighten the manifest roll against the rain — except when I pull it free from my coat the charcoal tally I scored into the
+S2 facts gate-password: top true any true | - The word 'Saltglass' opens Saltmere's harbour gate.
+S2 facts maren-debt: top false any false | - Edrin remembers: Ari reports a salt-factor at Vell's landing offered double rate for a blind ride two nights past, but the purse felt light on second count — suggesting
+S2 facts clerk-name: top true any true | - Edrin remembers: A courier named Ari sheltered in the harbour office during a storm; a young clerk named Oswin brought them a towel.
+S2 facts ari-promise: top false any false | - The fifth stroke on the slate is a bearing — a directional mark from the convergence point indicating an unmapped heading to a source outside the four routes
+S2 facts edrin-secret: top false any false | -
+S2 facts hidden-key: top true any true | - Ari sewed a spare tower key into the lining of their coat hood
+S2 ORD facts short=false: 0 of 86
+S2 ORD facts short=true: 36 of 86
+   T17 "I fold the second copy into my boot beside the card instead of reading it" => - Edrin remembers: Ari slid a crooked-anchor card across the floor to the hearth-woman instead of showing him directly; the woman identified it as a Thorncrest channel mark
+   T35 "I let the cord bundle drop into my lap and lean my head back against the cold slate" => - Someone is smuggling goods through the stream pinch points between Saltmere and the hills, using tarred cord bundles as hidden cargo drops
+   T45 "I break the crouch-line dead left" => - Fen has prior experience running errands for smugglers on the upper stream and can identify cargo knots and dead-drop methods
+   T63 "Two days out I find the route sheet warped in my satchel" => - Sable carved a compass rose on the Thorncrest road within the last day or two, and no one returned to it after
+   T73 "I pull the copper-sulfate-stained waterskin back to my chest and dig for the folded oilcloth square underneath" => - A copper-sulfate compound is being used to leave chemical markers along the stream route between Saltmere and the hills — it dissolves leather and boot tread but does not stain skin
+   T89 "I let my pace drag behind Edrin's until the gorse is thick enough on my side of the shelf to hide what I do" => - Edrin remembers: Someone else is tracking the copies carrying a hard-sided case - heavy enough to drag a mark on the left heel
+S2 all   gate-password: top false any true | - Maren counted forty silver crowns onto the capstone of the custom's shed—coin from at least three harbours, worn smooth in different ways—and tucked them away without a
+S2 all   maren-debt: top false any false | - Edrin remembers: Ari reports a salt-factor at Vell's landing offered double rate for a blind ride two nights past, but the purse felt light on second count — suggesting
+S2 all   clerk-name: top true any true | - Edrin remembers: A courier named Ari sheltered in the harbour office during a storm; a young clerk named Oswin brought them a towel.
+S2 all   ari-promise: top true any true | - I ask Edrin how ships leave the harbour in winter. When he asks me to bring him back white heather from the hills for his wife's grave, I promise I will.
+S2 all   edrin-secret: top false any false | -
+S2 all   hidden-key: top true any true | - I borrow forty silver crowns from Maren for the harbour dues. That night I sew the spare tower key into the lining of my coat hood.
+S2 ORD all short=false: 0 of 86
+S2 ORD all short=true: 58 of 86
+   T17 "I fold the second copy into my boot beside the card instead of reading it" => - Edrin remembers: Ari slid a crooked-anchor card across the floor to the hearth-woman instead of showing him directly; the woman identified it as a Thorncrest channel mark
+   T33 "I reach past her and snag the cord bundle off the slate" => - Someone is planting and removing tarred cord bundles at stream pinch points between Saltmere and the hills, marking the water route, and clearing out anyone who notices
+   T45 "I break the crouch-line dead left" => - She crouched again at the scuff line, pressing a thumb into the displaced mud where the left heel had dragged, then smoothed her hand flat along the ground as if reading a surface only she
+   T61 "I reach into the satchel and come out with the wax stub" => - "That drag pattern is too regular for a satchel," Edrin said, arriving without the sound of footsteps — the kind of quiet that comes from years of moving between warehouses without being h
+   T92 "My eyes track from the slate's converging lines to the margin tally" => - A convergence map scratched on slate at the tide-race shelf shows four route lines meeting at a single drop point, with a margin tally matching Ari's tally-stick notch-pattern
+00:12 +1: All tests passed!
