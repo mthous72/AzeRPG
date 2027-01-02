@@ -1,0 +1,77 @@
+loading client/tool/measure/memory_note_test.dart
+00:00 +0: the memory note on saved adventures
+NOTE rank 1 of 2 [1 own] I stop in at the chandlery and lean on the counter. "Tessa, that Kessel boat in your register, the one that ca
+       => Dates in her tight script, vessel names, tonnage, and a narrow column headed *cargo declared*. The Kessel entries ran like this: the *Dunmar* had come
+-    rank 0 of 0 [1 other] Brann might know old crests, so I describe to him the picture stamped in that green lump Tessa kept wrapped up
+       => (none)
+-    rank 0 of 0 [1 other] I find the lad who sells herring and tell him I want my payment back. He squints at me. "And what was it you g
+       => (none)
+NOTE rank 1 of 4 [1 own] Under my breath I try to copy the gull-whistle from the chandler's alcove, the way it sounded after it changed
+       => The gull-whistle again from the chandler's alcove — sharper this time, two short and a long, like a signal changing. Edrin's wrist went taut under Ari
+NOTE rank 1 of 11 [1 own] "Your father ran the tollhouse, Edrin. How many years was he at it before he died?"
+       => "My father ran the tollhouse for eleven years and died owing everyone in this town a drink he never got around to settling," he said, voice low enough
+-    rank 0 of 0 [1 other] This letter is going by open boat and it's going to get soaked. I go and fetch that special stuff Edrin told m
+       => (none)
+-    rank 0 of 0 [1 other] If the quay is watched we leave underground. I try to remember the long way out, the one that goes miles past 
+       => (none)
+NOTE rank 1 of 4 [1 own] what colour was the strip of cloth knotted on the footbridge rail? I want to tie one just like it
+       => Half a mile out, the track crossed a footbridge over a drainage ditch. On the far rail, someone had knotted a strip of red cloth — fresh dye, still st
+-    rank 0 of 0 [1 other] I ask Brann if anyone has been buying the slippery stuff smugglers smear on a live load so nobody hears it at 
+       => (none)
+NOTE rank 0 of 3 [1 own] I reach into my coat for the tar-sealed oilcloth packet, then stop, because I remember it isn't there any more
+       => Fingers closed around something that didn't belong to any harbour-master copy — a folded oilcloth packet, tar-sealed black and slick with brine that h
+NOTE rank 0 of 1 [1 other] "You told me once how your mum earned her keep, and how she came to know all those carters. What was her trade
+       => Your mother traded on this coast before the war?" I keep the ax low, but I tilt it so the lamp catches the notch clean — giving her every chance to lo
+-    rank 0 of 1 [1 own] I take the charcoal and draw my mother's symbol on the doorpost, the sideways mark dragged across the others. 
+       => I pull the charcoal stub from my coat's inner pocket — the one I use to mark manifest errors — and wedge it against the sled's hull, scoring a tally i
+NEEDLESS? clause T38 I push off the wall and walk past Edrin
+       => Edrin watched her eat without saying anything. When she finished, he pushed off the wall and straightened — not toward the gangplank, but sideways, pl
+NEEDLESS? clause T60 I chew the smaller half and watch her face while she decides whether to take it
+       => "You're deciding whether I'm useful or dangerous," she added, still watching the insert rather than Ari's face. "Decide quickly.
+NEEDLESS? clause T69 I drop to one knee beside the exposed hand and press my two fingers flat against the underside of the wrist
+       => I don't wait for his reply, just drop a copper onto the bolted gutting table as I pass it, letting the coin ring flat against steel. Edrin's hand clos
+NEEDLESS? clause T89 I keep my hands on the lashing but ease the cover flap open just enough to slip my lantern beneath it
+       => The dark shape resolved in lantern-light: not a body but a sled, low and narrow, its runner-grease still tacky black against the gravel. Whatever had 
+-    rank 0 of 0 [2 other] "I'm not the first messenger to bring you a closed envelope, am I? There was a lad before me who died on the w
+       => (none)
+-    rank 0 of 0 [2 other] Anyone could forge a note and say it came from Sable. I search the rocks for the sign she really uses.
+       => (none)
+NOTE rank 1 of 1 [2 own] I never told anyone what I read in the boot copy when I snapped it open in the ravine. Three lines, and a few 
+       => I snap the boot copy open with my thumb and read three lines before shoving it back—because the words "do not deliver" hit like a fist in the gut and 
+-    rank 0 of 0 [2 other] I grab a bit of line and show the newcomer the way all us runners fasten a load, the one I picked up from a sm
+       => (none)
+NOTE rank 1 of 3 [2 own] I think back to the parcel whose seal cracked on the coast road. Coordinates, a date two weeks old, and one si
+       => Three lines of coordinates, a date two weeks old, and a single word at the bottom: *intercept*. Below it, a second seal — split, the wax pressed in tw
+-    rank 0 of 0 [2 other] Fen was so sure those sea maps were run off in town. We know better now. I describe to her where they were rea
+       => (none)
+-    rank 0 of 0 [2 other] edrin, remind me which town you were in when you worked with ink and type, before you ever had charge of ships
+       => (none)
+-    rank 0 of 0 [2 own] I spread out my route sheet and put a cross beside the coordinates that bled, so we don't trust them by mistak
+       => (none)
+-    rank 0 of 3 [2 other] I cup my hands and call out, by name this time, to the woman who bargained with us from behind the rock.
+       => The card slid across warped pine with a dry whisper, catching on a cup ring before Ari eased it free again. The hearth-woman's shadow shifted—she had 
+NOTE rank 1 of 3 [2 own] "You said a foreman back in Grelemar taught you to read lead seams, the one the press fever took. I'd like to 
+       => "I learned to read lead seams from a foreman named Dorek — dead now, took the press fever. I learned to spot a recast by the bubble pattern in the all
+NOTE rank 1 of 4 [2 own] I scan the water for that skiff from the harbour stairs. The tiller had been freshly painted, so it ought to s
+       => The mortar gave with a dry crumble, and grey afternoon light seeped through the gap like cold water finding a crack. Beyond the opening, the harbour s
+-    rank 4 of 7 [2 own] Time to get my tally-stick back. I slip away from Edrin and go to where it is.
+       => Edrin looked at the tally-stick lying across the oilcloth — notched ash, blunt and split — and then at Ari, and something in the posture shifted from 
+NEEDLESS? clause T29 I fold the oilcloth packet into my torn boot sole and lace it tight against my foot where Edrin can't see
+       => An oilcloth packet with coordinates was found hidden inside the sole of Ari's boot - written in salt-stained ink, sealed against water, planted before
+NEEDLESS? clause T96 I flick the last fibre of fish onto the shelf's edge where the tide-mist reaches it
+       => I crouch at the shelf's edge and reach toward the recess — then pull my hand back fast, because the scraped-clean stone is wet now with fresh brine ru
+own: asked: 12
+own: seen as calling on the past: 2
+own: right line first: 8
+own: right line in the first 3: 8
+own: right note: 8
+own: wrong note: 1
+other: asked: 12
+other: seen as calling on the past: 4
+other: right line first: 0
+other: right line in the first 3: 0
+other: right note: 0
+other: wrong note: 1
+ordinary whole: note: 0
+ordinary clause: note: 6
+00:16 +1: All tests passed!

@@ -1,0 +1,278 @@
+[
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "I stop in at the chandlery and lean on the counter. \"Tessa, that Kessel boat in your register, the one that came in with salt cod and two passengers. Read me her name again?\"",
+  "detail": "The Kessel boat that carried salt cod and two passengers was the Dunmar.",
+  "answer": [
+   "dunmar"
+  ],
+  "changed": false,
+  "turn": 8
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "Brann might know old crests, so I describe to him the picture stamped in that green lump Tessa kept wrapped up in her drawer.",
+  "detail": "The green wax impression showed a woman holding a lantern or flame.",
+  "answer": [
+   "woman holding"
+  ],
+  "changed": false,
+  "turn": 10
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "I find the lad who sells herring and tell him I want my payment back. He squints at me. \"And what was it you gave me?\"",
+  "detail": "Ari paid the fish-cart man three copper ring-weights for the sealed blank.",
+  "answer": [
+   "ring-weights"
+  ],
+  "changed": false,
+  "turn": 14
+ },
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "Under my breath I try to copy the gull-whistle from the chandler's alcove, the way it sounded after it changed. How did the pattern go?",
+  "detail": "The changed gull-whistle was two short notes and one long.",
+  "answer": [
+   "two short",
+   "two sharp notes"
+  ],
+  "changed": false,
+  "turn": 34
+ },
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "\"Your father ran the tollhouse, Edrin. How many years was he at it before he died?\"",
+  "detail": "Edrin's father ran the tollhouse for eleven years.",
+  "answer": [
+   "tollhouse for eleven years"
+  ],
+  "changed": false,
+  "turn": 35
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "This letter is going by open boat and it's going to get soaked. I go and fetch that special stuff Edrin told me he uses, the kind seawater doesn't ruin, from the spot where he stashes it.",
+  "detail": "Edrin keeps a stick of fish-glue seal behind the stove in the harbour office, and it holds through brine.",
+  "answer": [
+   "fish-glue"
+  ],
+  "changed": false,
+  "turn": 50
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "If the quay is watched we leave underground. I try to remember the long way out, the one that goes miles past the edge of Edrin's map. What did I walk through before I got to the broken steps?",
+  "detail": "The other way out from the chandlery passage runs through the drowned orchard to a half-ruined gate.",
+  "answer": [
+   "drowned orchard"
+  ],
+  "changed": false,
+  "turn": 52
+ },
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "what colour was the strip of cloth knotted on the footbridge rail? I want to tie one just like it",
+  "detail": "The strip of cloth knotted to the footbridge rail was red.",
+  "answer": [
+   "red cloth",
+   "red dye"
+  ],
+  "changed": false,
+  "turn": 54
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "I ask Brann if anyone has been buying the slippery stuff smugglers smear on a live load so nobody hears it at night. There's a proper name for it, and I use it.",
+  "detail": "Haulers called it holding grease, used to keep living cargo warm and quiet.",
+  "answer": [
+   "holding grease"
+  ],
+  "changed": false,
+  "turn": 63
+ },
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "I reach into my coat for the tar-sealed oilcloth packet, then stop, because I remember it isn't there any more. I head back to the exact place I left it.",
+  "detail": "Ari dropped the packet into the mud on the ridge track, where it was left.",
+  "answer": [
+   "packet into mud",
+   "into the mud at my feet",
+   "packet in the mud",
+   "mud took the packet"
+  ],
+  "changed": true,
+  "turn": 66
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "\"You told me once how your mum earned her keep, and how she came to know all those carters. What was her trade again?\"",
+  "detail": "Edrin's mother rendered whale blubber for the tallow trade.",
+  "answer": [
+   "whale blubber"
+  ],
+  "changed": false,
+  "turn": 71
+ },
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "I take the charcoal and draw my mother's symbol on the doorpost, the sideways mark dragged across the others. When Brann asks what it means, I tell him exactly what she used it for.",
+  "detail": "The sideways slash meant cargo that was not what the papers said it was.",
+  "answer": [
+   "what the papers said"
+  ],
+  "changed": false,
+  "turn": 74
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "\"I'm not the first messenger to bring you a closed envelope, am I? There was a lad before me who died on the way. Where was he from? Somebody ought to write to his people.\"",
+  "detail": "The previous courier was a boy from Greyhaven.",
+  "answer": [
+   "greyhaven"
+  ],
+  "changed": false,
+  "turn": 1
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "Anyone could forge a note and say it came from Sable. I search the rocks for the sign she really uses.",
+  "detail": "Sable's own mark is a compass rose, scratched rather than printed.",
+  "answer": [
+   "compass rose"
+  ],
+  "changed": false,
+  "turn": 14
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "I never told anyone what I read in the boot copy when I snapped it open in the ravine. Three lines, and a few words that hit me like a fist. I finally tell Edrin what they were.",
+  "detail": "The words in the boot copy of the letter were 'do not deliver'.",
+  "answer": [
+   "do not deliver"
+  ],
+  "changed": false,
+  "turn": 22
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "I grab a bit of line and show the newcomer the way all us runners fasten a load, the one I picked up from a smuggler. If they're one of us they'll be able to name it.",
+  "detail": "The couriers' shared knot is the double-hitch with a locking tuck.",
+  "answer": [
+   "double-hitch"
+  ],
+  "changed": false,
+  "turn": 49
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "I think back to the parcel whose seal cracked on the coast road. Coordinates, a date two weeks old, and one single word at the bottom. I mouth the word.",
+  "detail": "The single word at the bottom of the sheet was 'intercept'.",
+  "answer": [
+   "intercept",
+   "intercept order"
+  ],
+  "changed": false,
+  "turn": 53
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "Fen was so sure those sea maps were run off in town. We know better now. I describe to her where they were really being made.",
+  "detail": "The charts were made in a hidden fire chamber cut in the rock behind the alcove shelf by the stream, not at Saltmere's press.",
+  "answer": [
+   "not in saltmere's press",
+   "produced here, not in saltmere",
+   "printed in a hidden chamber",
+   "this is where they printed it"
+  ],
+  "changed": true,
+  "turn": 58
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "edrin, remind me which town you were in when you worked with ink and type, before you ever had charge of ships",
+  "detail": "Edrin ran a printing house in Grelemar before becoming harbour master.",
+  "answer": [
+   "printing house in grelemar"
+  ],
+  "changed": false,
+  "turn": 59
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "I spread out my route sheet and put a cross beside the coordinates that bled, so we don't trust them by mistake. Which ones were they?",
+  "detail": "Coordinates three and four bled and no longer match the plates.",
+  "answer": [
+   "coordinates three and four"
+  ],
+  "changed": true,
+  "turn": 64
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "I cup my hands and call out, by name this time, to the woman who bargained with us from behind the rock.",
+  "detail": "The woman who spoke through the chamber wall is Veska.",
+  "answer": [
+   "veska"
+  ],
+  "changed": false,
+  "turn": 70
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "\"You said a foreman back in Grelemar taught you to read lead seams, the one the press fever took. I'd like to drink to him. What was his name?\"",
+  "detail": "The foreman who taught Edrin to read lead seams was Dorek.",
+  "answer": [
+   "dorek"
+  ],
+  "changed": false,
+  "turn": 71
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "I scan the water for that skiff from the harbour stairs. The tiller had been freshly painted, so it ought to stand out. What colour am I looking for?",
+  "detail": "The skiff's tiller was painted blue.",
+  "answer": [
+   "blue-painted",
+   "painted a blue",
+   "that blue is fresh",
+   "blue paint"
+  ],
+  "changed": false,
+  "turn": 75
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "Time to get my tally-stick back. I slip away from Edrin and go to where it is.",
+  "detail": "Ari hid the tally-stick in the root-cavity of a furze bush on the shelf line.",
+  "answer": [
+   "furze"
+  ],
+  "changed": true,
+  "turn": 90
+ }
+]

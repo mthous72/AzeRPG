@@ -151,6 +151,9 @@ the database upgrade wrote into it (story turns, outline, backup and refusal fal
 imported from an older file. Generated characters and the card tools use the default model unless
 **Character cards** names another, in older campaigns too.
 
+A model whose price OpenRouter changes by the hour, such as DeepSeek V4.1 Flash, says "costs more at some
+hours" beside its price and its cost estimate (#1478). Both use the price listed first.
+
 The default models are the model choices of the default campaign settings
 (`default_campaign_prompt_settings_v2`). They are a setting of this device: an export leaves them
 out and an import ignores them ([portable-bundle.md](../architecture/portable-bundle.md)). Only a

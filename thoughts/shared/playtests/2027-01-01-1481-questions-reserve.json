@@ -1,0 +1,142 @@
+[
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "I unroll my blanks and run a finger down the slots, same as I did that morning on the Thornveil road. Which one did they lift?",
+  "detail": "The seventh blank was stolen from Ari's roll on the Thornveil road.",
+  "answer": [
+   "seventh blank",
+   "seventh one",
+   "seventh is gone"
+  ],
+  "changed": true,
+  "turn": 28
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "\"Before you promise anybody more stamped letters, Edrin, be honest. After the thieving, how much have you actually got left to stamp them with?\"",
+  "detail": "Edrin had only one cake of sealing wax left where there should have been six.",
+  "answer": [
+   "one cake"
+  ],
+  "changed": true,
+  "turn": 28
+ },
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "I keep thinking about that folded scrap the oilskin figure held up in the passage below tide-line. Two words on it. I say them out loud to Edrin.",
+  "detail": "The two words on the folded paper were 'Back again'.",
+  "answer": [
+   "read those two words",
+   "back again\"",
+   "back again'"
+  ],
+  "changed": false,
+  "turn": 45
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "I wonder how old Kesh was back when my mother first taught her to follow the sea's comings and goings on paper. Just a kid, wasn't she?",
+  "detail": "Kesh was twelve when Ari's mother taught her to read a tide chart.",
+  "answer": [
+   "i was twelve",
+   "not answers at twelve"
+  ],
+  "changed": false,
+  "turn": 83
+ },
+ {
+  "adventure": 1,
+  "wording": "own",
+  "action": "We could run for an inn. Not Thornveil, the other one Edrin named, further on, where the road floods twice a winter. I ask the way there by name.",
+  "detail": "The farther inn, four days beyond Thornveil on the road that floods twice a winter, is at Ashen Head.",
+  "answer": [
+   "ashen head"
+  ],
+  "changed": false,
+  "turn": 88
+ },
+ {
+  "adventure": 1,
+  "wording": "other",
+  "action": "That cracked old tub will never float with the creature in it. I go knocking for the person Edrin said has a little boat, the one who won't go out at night unless she's paid enough.",
+  "detail": "Cora owns the skiff, and she does not launch after dark unless the price is right.",
+  "answer": [
+   "cora's skiff"
+  ],
+  "changed": false,
+  "turn": 89
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "I go back to the Rope & Thistle, up the creaking stairs, and straight to the door that stood ajar that first night. I check the number before I push it.",
+  "detail": "The door that stood ajar at the Rope & Thistle was room four.",
+  "answer": [
+   "room four"
+  ],
+  "changed": false,
+  "turn": 7
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "\"Say it plainly, Edrin. The card with the crooked anchor on it. Whose channel mark is that?\"",
+  "detail": "The crooked anchor is the channel mark of the Thorncrest run, a private shipping outfit.",
+  "answer": [
+   "thorncrest run",
+   "thorncrest channel mark"
+  ],
+  "changed": false,
+  "turn": 14
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "Who was that official we caught up on the cliff, out of breath, busy faking letters? I want his name for when we get back to town.",
+  "detail": "The harbour authority man stamping seals on the coast path was Dren.",
+  "answer": [
+   "dren"
+  ],
+  "changed": false,
+  "turn": 27
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "The magistrate will ask what the contraband actually was. I tell him what Fen found when she unwrapped that tarry parcel in her lap.",
+  "detail": "The tarred bundle held smuggled navigation papers such as charts and tide tables.",
+  "answer": [
+   "navigation papers",
+   "tide tables"
+  ],
+  "changed": false,
+  "turn": 36
+ },
+ {
+  "adventure": 2,
+  "wording": "own",
+  "action": "Could we patch up that scow in the alders and use it? Something aboard had been left broken, I saw it myself... what was it?",
+  "detail": "The scow's bilge pump had been broken.",
+  "answer": [
+   "bilge pump",
+   "broken pump"
+  ],
+  "changed": false,
+  "turn": 39
+ },
+ {
+  "adventure": 2,
+  "wording": "other",
+  "action": "Something still bothers me about that trader who promised me twice my usual fee if I didn't ask where I was going, and then paid me short. Where was I when he made that offer? I think we should go back and ask around.",
+  "detail": "The salt-factor made the double-rate offer at Vell's landing.",
+  "answer": [
+   "vell's landing"
+  ],
+  "changed": false,
+  "turn": 86
+ }
+]

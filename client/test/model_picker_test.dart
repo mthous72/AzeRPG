@@ -257,6 +257,33 @@ void main() {
     expect(_text(tester, 'model-chosen'), 'Default: Qwen: Qwen4 35B A3B');
   });
 
+  testWidgets('says when a model costs more at some hours (#1478)', (
+    tester,
+  ) async {
+    const model = OpenRouterModel(
+      id: 'a/b',
+      name: 'B',
+      promptPrice: 0.00000015,
+      completionPrice: 0.0000006,
+      priceVariesByTime: true,
+    );
+    expect(
+      priceLine(model),
+      r'$0.15 in, $0.60 out per million tokens, costs more at some hours',
+    );
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ModelCostEstimate(model: model, outputTokens: 2048),
+        ),
+      ),
+    );
+    expect(
+      find.textContaining('This model costs more at some hours.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('an offline build keeps the typed model field', (tester) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;

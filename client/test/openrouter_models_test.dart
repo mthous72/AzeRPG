@@ -64,6 +64,48 @@ OpenRouterClient modelsClient({
 
 void main() {
   group('OpenRouterModel', () {
+    test('says when a price changes by the hour, also once kept (#1478)', () {
+      OpenRouterModel read(Object? overrides) => OpenRouterModel.tryParse({
+        'id': 'a/b',
+        'pricing': {
+          'prompt': '0.00000015',
+          'completion': '0.0000006',
+          'overrides': ?overrides,
+        },
+      })!;
+      const same = {'prompt': '0.00000015', 'completion': '0.0000006'};
+      const dearer = {'prompt': '0.0000003', 'completion': '0.0000012'};
+      final timed = read([
+        {'utc_days': <Object?>[], ...same},
+        {'utc_start': 100, 'utc_end': 400, ...dearer},
+      ]);
+      expect(timed.priceVariesByTime, isTrue);
+      expect(timed.promptPrice, closeTo(0.00000015, 1e-15));
+      expect(
+        OpenRouterModel.tryParse(timed.toJson())!.priceVariesByTime,
+        isTrue,
+      );
+      for (final overrides in <Object?>[
+        null,
+        'soon',
+        ['soon', null],
+        [
+          {'utc_start': 100, 'prompt': 'soon', 'completion': null},
+        ],
+        [
+          {'utc_start': 100, ...same},
+        ],
+        // Another price for long prompts is not one for some hours.
+        [
+          {'min_prompt_tokens': 200000, ...dearer},
+        ],
+      ]) {
+        final model = read(overrides);
+        expect(model.priceVariesByTime, isFalse, reason: '$overrides');
+        expect(model.hasPrice, isTrue, reason: '$overrides');
+      }
+    });
+
     test('reads prices, context and free models from the list', () {
       final mini = OpenRouterModel.tryParse({
         'id': 'openai/gpt-4o-mini',

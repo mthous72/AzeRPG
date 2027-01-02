@@ -1,0 +1,60 @@
+1 1291
+q own   rank   5 top 0.57 | I stop in at the chandlery and lean on the counter. "Tessa, that Kesse => I keep the packet in my fist and follow the breathing down the passage past Edrin's shout 
+q other rank   1 top 0.58 | Brann might know old crests, so I describe to him the picture stamped  => She reached under the counter again, this time for a folded scrap of oilcloth she pulled f
+q other rank   1 top 0.54 | I find the lad who sells herring and tell him I want my payment back.  => I flag down a fish cart on the way to the quay and trade three of my copper ring-weights f
+q own   rank   2 top 0.65 | Under my breath I try to copy the gull-whistle from the chandler's alc => I let the silence stretch past where Edrin can reach it, then follow the gull-call I've be
+q own   rank   1 top 0.73 | "Your father ran the tollhouse, Edrin. How many years was he at it bef => Edrin remembers: Edrin's father ran the tollhouse for eleven years before Edrin became har
+q other rank   8 top 0.60 | This letter is going by open boat and it's going to get soaked. I go a => But I need to know how far this passage runs below waterline before I lose what's left up 
+q other rank   9 top 0.60 | If the quay is watched we leave underground. I try to remember the lon => Edrin remembers: Edrin called out from the cliff shelf while Ari descended into the chandl
+q own   rank   1 top 0.62 | what colour was the strip of cloth knotted on the footbridge rail? I w => Half a mile out, the track crossed a footbridge over a drainage ditch. On the far rail, so
+q other rank   1 top 0.60 | I ask Brann if anyone has been buying the slippery stuff smugglers sme => "My father called it holding grease. Haulers used it to keep cargo warm and quiet on night
+q own   rank  39 top 0.68 | I reach into my coat for the tar-sealed oilcloth packet, then stop, be => I settle against the passage wall with my back to the drip-line, pack across both knees, a
+q other rank   9 top 0.55 | "You told me once how your mum earned her keep, and how she came to kn => Your mother traded on this coast before the war?" I keep the ax low, but I tilt it so the 
+q own   rank  60 top 0.59 | I take the charcoal and draw my mother's symbol on the doorpost, the s => "That symbol — your mother's? She used it for mislabeled cargo specifically, or for anythi
+r own   rank   1 top 0.55 | I unroll my blanks and run a finger down the slots, same as I did that => "The blank they took was the seventh one, and the one they *left* means they didn't want t
+r other rank 750 top 0.60 | "Before you promise anybody more stamped letters, Edrin, be honest. Af => Edrin remembers: Edrin confirmed that the phantom clearances are likely rendezvous codes w
+r own   rank  50 top 0.62 | I keep thinking about that folded scrap the oilskin figure held up in  => "Edrin, you take the upper shelf along the cliff base, I'll work the tide line — if any sh
+r other rank   1 top 0.60 | I wonder how old Kesh was back when my mother first taught her to foll => "She taught me how to read a tide chart when I was twelve. Said a woman who knows where th
+r own   rank   1 top 0.66 | We could run for an inn. Not Thornveil, the other one Edrin named, fur => "Thornveil is two days up the coast road if you go straight. Ashen Head is four beyond tha
+r other rank   1 top 0.60 | That cracked old tub will never float with the creature in it. I go kn => "That hull won't carry weight through open water again — not with a living thing shifting 
+2 1345
+q other rank   2 top 0.56 | "I'm not the first messenger to bring you a closed envelope, am I? The => "You are not the first person I've hired off a road. You're just the first one carrying so
+q other rank   1 top 0.67 | Anyone could forge a note and say it came from Sable. I search the roc => Sable's mark is a compass rose scratched into stone
+q own   rank   1 top 0.67 | I never told anyone what I read in the boot copy when I snapped it ope => I snap the boot copy open with my thumb and read three lines before shoving it back—becaus
+q other rank   1 top 0.64 | I grab a bit of line and show the newcomer the way all us runners fast => Edrin remembers: Ari mentioned a shared courier knot (double-hitch with locking tuck) lear
+q own   rank   1 top 0.70 | I think back to the parcel whose seal cracked on the coast road. Coord => Three lines of coordinates, a date two weeks old, and a single word at the bottom: *interc
+q other rank  46 top 0.58 | Fen was so sure those sea maps were run off in town. We know better no => Edrin remembers: Fen was a Saltmere-contracted coastal erosion surveyor — she found the dr
+q other rank   1 top 0.65 | edrin, remind me which town you were in when you worked with ink and t => Edrin remembers: Edrin ran a printing house in Grelemar for nine years before becoming har
+q own   rank   1 top 0.65 | I spread out my route sheet and put a cross beside the coordinates tha => Two days out I find the route sheet warped in my satchel — not damaged, just *changed*, th
+q other rank  54 top 0.56 | I cup my hands and call out, by name this time, to the woman who barga => "Trade you this for what you actually came here to say," I murmur, because she's been circ
+q own   rank   1 top 0.69 | "You said a foreman back in Grelemar taught you to read lead seams, th => "I learned to read lead seams from a foreman named Dorek — dead now, took the press fever.
+q own   rank   1 top 0.72 | I scan the water for that skiff from the harbour stairs. The tiller ha => From here I can see the harbour stairs, the moored skiff with the blue-painted tiller, and
+q own   rank   1 top 0.60 | Time to get my tally-stick back. I slip away from Edrin and go to wher => I let my pace drag behind Edrin's until the gorse is thick enough on my side of the shelf 
+r own   rank   3 top 0.57 | I go back to the Rope & Thistle, up the creaking stairs, and straight  => I leave the card where it slid and back out the door without a word to the hearth-woman—Ed
+r own   rank   1 top 0.68 | "Say it plainly, Edrin. The card with the crooked anchor on it. Whose  => Edrin remembers: Ari slid a crooked-anchor card across the floor to the hearth-woman inste
+r other rank  12 top 0.50 | Who was that official we caught up on the cliff, out of breath, busy f => "Saltmere doesn't get sealed letters without a name attached," Edrin said, his voice low a
+r other rank  42 top 0.60 | The magistrate will ask what the contraband actually was. I tell him w => I don't answer Edrin right away—I turn the spyglass over once on the blotter, feel the wei
+r own   rank   1 top 0.66 | Could we patch up that scow in the alders and use it? Something aboard => Someone beat me to it, but they left the bilge pump broken and the hull still floating, wh
+r other rank   1 top 0.59 | Something still bothers me about that trader who promised me twice my  => A salt-factor at Vell's landing offered a courier double rate for a blind ride, but the pa
+(('questions', 'own', 'asked'), 12)
+(('questions', 'own', 'first'), 8)
+(('questions', 'own', 'top3'), 9)
+(('questions', 'own', 'top10'), 10)
+(('questions', 'other', 'asked'), 12)
+(('questions', 'other', 'first'), 6)
+(('questions', 'other', 'top3'), 7)
+(('questions', 'other', 'top10'), 10)
+(('reserve', 'own', 'asked'), 6)
+(('reserve', 'own', 'first'), 4)
+(('reserve', 'own', 'top3'), 5)
+(('reserve', 'own', 'top10'), 5)
+(('reserve', 'other', 'asked'), 6)
+(('reserve', 'other', 'first'), 3)
+(('reserve', 'other', 'top3'), 3)
+(('reserve', 'other', 'top10'), 3)
+0.47 right 21 wrong 15 ordinary over 172 of 172
+0.55 right 20 wrong 13 ordinary over 171 of 172
+0.6 right 15 wrong 4 ordinary over 156 of 172
+0.65 right 11 wrong 1 ordinary over 85 of 172
+0.7 right 3 wrong 0 ordinary over 25 of 172
+0.75 right 0 wrong 0 ordinary over 7 of 172
