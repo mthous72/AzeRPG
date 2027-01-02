@@ -109,6 +109,26 @@ with the version's change in it.
   looked into.
 - Each story had its own share: in the relationship story A added nothing, in the adventure 3.
 
+#### Why 9 details were never found
+
+Looked into on 2027-01-02 from the saved stories, at no cost. What matters most is whether the storyteller saved the detail as a
+fact when it came up:
+
+| The detail was | Questions | In the prompt now | Found by no version |
+|---|---|---|---|
+| saved as a player-visible fact | 27 | 21 | 4 |
+| never saved | 9 | 2 | 5 |
+
+- **Five were never saved** (q7, q21, q25, q26, q36). They are only in the text of an old turn, where the searches rank them far
+  down or below the floor. On those turns the model did save facts, but other ones: in turn 26 two facts about what the frost is,
+  nearly the same, and not the missing friend's last words. In turn 90 it saved that Kit took the gauge pin back, and not where
+  it went. The instructions already ask for small details (`smallDetailsContract`, #1007); the model does not always follow them.
+- **Four were saved but not found** (q2, q16, q23, q30). The questions use other words, and other lines of the story are
+  closer in meaning. For q2 the right line is 29th. The fact behind q23 names neither Dorin nor a lamp.
+
+So a better search can reach about half of these at best, and the rest needs better saving. This compares questions, not two
+versions of the app: details that are saved may also be the easier ones to find.
+
 Files: `thoughts/shared/playtests/2027-01-02-1483-step1-*`; the stories are played by
 `client/tool/playtest/story_states_playtest_test.dart`.
 
