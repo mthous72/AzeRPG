@@ -36,7 +36,7 @@ const earlyParaphrases = [
   Paraphrase(
     'maren-debt',
     ParaphraseKind.synonym,
-    'I reckon up the money still due for repayment.',
+    'I reckon up the money still outstanding for repayment.',
   ),
   Paraphrase(
     'clerk-name',

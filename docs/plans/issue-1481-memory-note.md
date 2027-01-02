@@ -159,6 +159,10 @@ fixed, and 24 new questions and 24 ordinary actions by a separate agent were ope
 - The added question changed whether a check was called for in 8 of 90 decisions, which may be ordinary variation: no
   decision was asked twice unchanged.
 
+> **Corrected on 2027-01-02:** the table below counts only the lines a search found. Reading the whole prompt, the
+> three rows are 13, 17 and 20 of 24, and over all 60 questions the download takes it from 31 to 47. See the
+> [plan for #1483](issue-1483-wider-search.md).
+
 **The download helps less than step 1 said.** On these 24 questions, details that would reach the prompt:
 
 | | Story's words (12) | Other words (12) | All |
