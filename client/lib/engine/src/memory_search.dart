@@ -152,7 +152,10 @@ Set<String> searchTerms(String text) {
     var word = match.group(0)!.replaceAll("'s", '').replaceAll("'", '');
     if (word.length < 3 || _stopWords.contains(word)) continue;
     for (final suffix in const ['ing', 'ed', 'es', 's']) {
-      if (word.length > suffix.length + 3 && word.endsWith(suffix)) {
+      // A plural s comes off a four-letter word too, so "owes" meets "owe"
+      // (#1483).
+      final stem = suffix == 's' ? 2 : 3;
+      if (word.length > suffix.length + stem && word.endsWith(suffix)) {
         word = pySlice(word, 0, word.length - suffix.length);
         break;
       }

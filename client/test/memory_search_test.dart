@@ -63,12 +63,29 @@ void main() {
       });
     });
 
+    test('a plural s comes off a four-letter word (#1483)', () {
+      expect(searchTerms('owes dues'), {'owe', 'due'});
+      expect(searchTerms('gas bus'), {'gas', 'bus'});
+    });
+
     test('is empty for an action of common words', () {
       expect(searchTerms('I go to the'), isEmpty);
     });
   });
 
   group('searchedMemoryText', () {
+    test('finds who is owed when many lines name them (#1483)', () {
+      final text = _search(
+        'I count my purse and try to remember exactly how much I owe Maren.',
+        facts: [
+          _world('Ari owes Maren forty silver crowns for harbour dues.'),
+          for (var i = 0; i < 6; i++)
+            _world('Maren was seen near pier $i.', at: i + 2),
+        ],
+      );
+      expect(text, contains('forty silver crowns'));
+    });
+
     test('finds a fact by the words of the action', () {
       final text = _search(
         'I try to remember what I owe Maren',

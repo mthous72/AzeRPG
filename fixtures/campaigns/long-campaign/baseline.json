@@ -150,8 +150,10 @@
     },
     "maren-debt": {
       "question": "I count my purse and try to remember exactly how much I owe Maren.",
-      "in_prompt": false,
-      "total_tokens": 6271,
+      "in_prompt": true,
+      "message": 1,
+      "layer": "scene",
+      "total_tokens": 6285,
       "story_so_far_keywords": [
         "forty"
       ]
