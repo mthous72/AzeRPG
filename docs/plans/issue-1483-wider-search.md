@@ -126,8 +126,17 @@ fact when it came up:
 - **Four were saved but not found** (q2, q16, q23, q30). The questions use other words, and other lines of the story are
   closer in meaning. For q2 the right line is 29th. The fact behind q23 names neither Dorin nor a lamp.
 
-So a better search can reach about half of these at best, and the rest needs better saving. This compares questions, not two
-versions of the app: details that are saved may also be the easier ones to find.
+**Better saving alone would not help.** I added the 9 unsaved details to the saved stories as facts and built the prompts again: still
+23 of 36 (one gained, one lost). The table above compares questions, not causes: details that get saved also come up again more
+often. What holds them back is that the prompt lists at most 8 facts of each kind (`maxFactsInPrompt`), and these stories hold
+about 145 that the player may know. Counting every such fact as sent, by lookup and not yet with built prompts:
+
+| Of 36, detail in the prompt | Now | With every saved fact | And the 9 unsaved ones saved |
+|---|---|---|---|
+| Without the download | 18 | 28 | not counted |
+| With the download | 23 | 29 | 36 |
+
+All of them are about 6,600 to 7,700 tokens at turn 100. Whether the model uses a detail in so long a list is not known.
 
 Files: `thoughts/shared/playtests/2027-01-02-1483-step1-*`; the stories are played by
 `client/tool/playtest/story_states_playtest_test.dart`.
