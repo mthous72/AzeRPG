@@ -1,0 +1,7 @@
+none     18 of 36 {'own': 15, 'clock-house': 10, 'other': 3, 'marigold': 8} search tokens/turn 32
+now      23 of 36 {'own': 15, 'clock-house': 15, 'other': 8, 'marigold': 8} search tokens/turn 95
+lines    26 of 36 {'own': 16, 'clock-house': 15, 'other': 10, 'marigold': 11} search tokens/turn 368
+phrase   25 of 36 {'own': 17, 'clock-house': 15, 'other': 8, 'marigold': 10} search tokens/turn 185
+phrase0  20 of 36 {'own': 16, 'clock-house': 11, 'other': 4, 'marigold': 9} search tokens/turn 69
+gained by lines ['q31', 'q32', 'q35'] lost []
+by phrase over now ['q20', 'q32'] phrase0 over none ['q17', 'q32']

@@ -5,7 +5,10 @@ request before each turn that says what to look up. A free check made for this p
 to the search the app already has gets nearly the same, with no request and no wait**. So this plan tests that first,
 and the request only as a rival that has to earn its wait.
 
-Written from `main` at `9afc388a`. Nothing is built.
+Written from `main` at `9afc388a`.
+
+**Status: stopped after step 1, which missed its marks ([results](#step-1-results)). Only the short word fix is in; steps 2
+to 4 were not run.**
 
 ## What a free check shows
 
@@ -74,6 +77,40 @@ below are fixed now, and the 8 lines and B's wording (`2027-01-01-1481-step1b-wo
 | B, against the app without the download | at least 6 more, and the same wait |
 
 B's wait is timed on 40 requests. If neither passes, I stop, put in the short word fix alone and report.
+
+#### Step 1 results
+
+Run on 2027-01-02: $0.085 of the $0.60 cap. Two new 100-turn stories on Qwen4 35B, a relationship story ("The Room Above the
+Clocks") and an adventure ("The Long Haul of the Marigold"), 36 questions by a separate agent, each prompt built by the app itself
+with the version's change in it.
+
+| Of 36 questions, detail in the prompt | Story's words (18) | Other words (18) | All | Search tokens a turn |
+|---|---|---|---|---|
+| Without the download, as now | 15 | 3 | 18 | 32 |
+| The same, and the request (B) | 16 | 4 | 20 | 69 |
+| With the download, as now | 15 | 8 | 23 | 95 |
+| **Eight lines by meaning (A)** | 16 | 10 | **26** | 368 |
+| With the download, and the request (B) | 17 | 8 | 25 | 185 |
+
+| Mark | Needed | Got |
+|---|---|---|
+| A, against the app with the download as now | 4 more | **3 more** |
+| B, against A | 4 more | **1 fewer** |
+| B, against the app without the download | 6 more | **2 more** |
+| B's wait, half of the turns | at most 1.5 s | 0.4 s |
+
+- **A missed by one question.** I read all 36 against the prompts, and the scoring was right. The mark was set to rule out a
+  gain that could be chance, and 3 of 36 for four times the search tokens is such a gain. Together with the
+  24 questions of #1481 it is 6 of 60, in the same direction both times, so it may be real but is small.
+- **B is fast and sure of itself** (it stayed silent on all 20 ordinary actions, and spoke on 30 of 36 questions) but finds
+  little that the other searches miss.
+- **The download helps again:** 18 to 23 of 36. Over all 96 questions, 49 to 70.
+- **In 9 of 36 cases no version brought the detail back.** Each is stated in the story. Why they stay out was not
+  looked into.
+- Each story had its own share: in the relationship story A added nothing, in the adventure 3.
+
+Files: `thoughts/shared/playtests/2027-01-02-1483-step1-*`; the stories are played by
+`client/tool/playtest/story_states_playtest_test.dart`.
 
 ### 2. Do the replies get better? (about $0.18)
 
